@@ -1,0 +1,25 @@
+"""The ONE place that turns settings (LLM_PROVIDER, LLM_MODEL, LLM_API_KEY) into an LLMService."""
+from functools import lru_cache
+from typing import Optional
+
+from ai.config import AISettings, get_settings
+from ai.services.llm.base import LLMService
+
+
+def build_llm_service(settings: Optional[AISettings] = None) -> LLMService:
+    s = settings or get_settings()
+    if s.llm_provider == "mock":
+        from ai.services.llm.mock_llm import MockLLMService
+        return MockLLMService()
+    if s.llm_provider == "anthropic":
+        from ai.services.llm.anthropic_llm import AnthropicLLMService
+        return AnthropicLLMService(s.llm_model, s.llm_api_key, s.llm_max_tokens, s.llm_timeout_seconds)
+    if s.llm_provider == "openai":
+        from ai.services.llm.openai_llm import OpenAILLMService
+        return OpenAILLMService(s.llm_model, s.llm_api_key, s.llm_timeout_seconds)
+    raise ValueError(f"Unknown llm_provider: {s.llm_provider!r}")
+
+
+@lru_cache
+def get_llm_service() -> LLMService:
+    return build_llm_service()

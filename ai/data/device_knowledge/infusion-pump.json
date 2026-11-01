@@ -1,0 +1,81 @@
+{
+  "category": "Infusion Pump",
+  "aliases": [
+    "infusion pump",
+    "iv pump",
+    "syringe pump",
+    "volumetric pump",
+    "infusomat"
+  ],
+  "description": "Device that delivers fluids, drugs or nutrition into a patient at a controlled rate.",
+  "intended_use": "Controlled intravenous, enteral or epidural delivery in wards, ICU and operating rooms.",
+  "key_components": [
+    "Pumping mechanism (peristaltic or syringe driver)",
+    "Occlusion and air-in-line sensors",
+    "Door or latch and tubing-set interface",
+    "Battery and power supply",
+    "Drug library and display"
+  ],
+  "common_issues": [
+    {
+      "issue": "Occlusion alarm",
+      "typical_causes": [
+        "Kinked or clamped tubing",
+        "Blocked cannula",
+        "Sensor fault"
+      ],
+      "first_checks": [
+        "Check the line and clamps along the whole path",
+        "Reload the tubing set",
+        "If alarms continue with a clear line, test the occlusion sensor"
+      ]
+    },
+    {
+      "issue": "Air-in-line alarm",
+      "typical_causes": [
+        "Air bubbles in the set",
+        "Dirty or faulty sensor"
+      ],
+      "first_checks": [
+        "Prime and clear the line per protocol",
+        "Clean the sensor area"
+      ]
+    },
+    {
+      "issue": "Flow-rate inaccuracy",
+      "typical_causes": [
+        "Worn pump mechanism",
+        "Wrong or non-approved tubing set",
+        "Calibration drift"
+      ],
+      "first_checks": [
+        "Use only the manufacturer-approved set",
+        "Verify flow with an infusion-device analyzer",
+        "Send for service if out of tolerance"
+      ]
+    },
+    {
+      "issue": "Door or latch error",
+      "typical_causes": [
+        "Broken latch or door sensor",
+        "Debris in the mechanism"
+      ],
+      "first_checks": [
+        "Inspect and clean the latch area",
+        "Replace the pump if the latch is damaged"
+      ]
+    }
+  ],
+  "routine_checks": [
+    "Check display, alarms and battery before use",
+    "Inspect the case, door and clamp for damage",
+    "Flow-accuracy and occlusion-pressure testing with an analyzer at the facility's interval",
+    "Keep the drug library up to date",
+    "Clean per infection-control policy"
+  ],
+  "safety_notes": [
+    "An infusion pump with an unexplained alarm or inaccurate flow must be removed from service",
+    "Only use the manufacturer-approved tubing sets",
+    "Verify programmed rates and drug-library entries before starting"
+  ]
+}

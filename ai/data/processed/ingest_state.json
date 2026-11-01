@@ -1,0 +1,125 @@
+{
+  "embedder": "mock:512",
+  "documents": {
+    "manuals-anesthesia-machine-anesthesia": {
+      "rel_path": "manuals/anesthesia-machine/Anesthesia.pdf",
+      "fingerprint": "216f51aaad9ee351ee79d338296b5d1bb8712121aa7ea87c28c8150d84990b56",
+      "chunks": 649,
+      "document": {
+        "document_id": "manuals-anesthesia-machine-anesthesia",
+        "document_name": "Anesthesia",
+        "document_type": "pdf",
+        "device_category": "anesthesia-machine",
+        "manufacturer": null,
+        "model": null,
+        "source": null,
+        "created_at": null
+      }
+    },
+    "manuals-lifepak-lifepak-20e": {
+      "rel_path": "manuals/lifepak/LIFEPAK 20e.pdf",
+      "fingerprint": "132dda32189f3081c4a02a154e60321f41f0f8d7ab6fbbf739f84d813e9043ed",
+      "chunks": 619,
+      "document": {
+        "document_id": "manuals-lifepak-lifepak-20e",
+        "document_name": "LIFEPAK 20e",
+        "document_type": "pdf",
+        "device_category": "lifepak",
+        "manufacturer": null,
+        "model": null,
+        "source": null,
+        "created_at": null
+      }
+    },
+    "manuals-magnetom-magnetom": {
+      "rel_path": "manuals/magnetom/MAGNETOM.pdf",
+      "fingerprint": "656e8b557f6c60f364528d685c4a879992f8e7dc3f8317e91b770f6c0bba90bd",
+      "chunks": 152,
+      "document": {
+        "document_id": "manuals-magnetom-magnetom",
+        "document_name": "MAGNETOM",
+        "document_type": "pdf",
+        "device_category": "magnetom",
+        "manufacturer": null,
+        "model": null,
+        "source": null,
+        "created_at": null
+      }
+    },
+    "manuals-monitoring-patient-monitoring": {
+      "rel_path": "manuals/Monitoring/Patient Monitoring.pdf",
+      "fingerprint": "248c3557b258f0b466731db9fdd6f8d216b98cc4d982444430d58c33ad566890",
+      "chunks": 2203,
+      "document": {
+        "document_id": "manuals-monitoring-patient-monitoring",
+        "document_name": "Patient Monitoring",
+        "document_type": "pdf",
+        "device_category": "Monitoring",
+        "manufacturer": null,
+        "model": null,
+        "source": null,
+        "created_at": null
+      }
+    },
+    "sops-computerized-maintenance-management-system": {
+      "rel_path": "sops/Computerized maintenance management system.pdf",
+      "fingerprint": "34e377a129f72fe629f75b73369c26b9db01f741643b3120dff8fbf1c0cda949",
+      "chunks": 118,
+      "document": {
+        "document_id": "sops-computerized-maintenance-management-system",
+        "document_name": "Computerized maintenance management system",
+        "document_type": "pdf",
+        "device_category": null,
+        "manufacturer": null,
+        "model": null,
+        "source": null,
+        "created_at": null
+      }
+    },
+    "sops-decommissioning-medical-devices": {
+      "rel_path": "sops/Decommissioning medical devices.pdf",
+      "fingerprint": "ca2c4c41de464f456d27ad25844649dac1d451392ad7111aefc1fedb71659974",
+      "chunks": 221,
+      "document": {
+        "document_id": "sops-decommissioning-medical-devices",
+        "document_name": "Decommissioning medical devices",
+        "document_type": "pdf",
+        "device_category": null,
+        "manufacturer": null,
+        "model": null,
+        "source": null,
+        "created_at": null
+      }
+    },
+    "sops-introduction-to-medical-equipment-inventory-management": {
+      "rel_path": "sops/Introduction to medical equipment inventory management.pdf",
+      "fingerprint": "3acc8e7e14e1c6e65e8ba6fb092d0c4065a0b013e4fc85c694b4bd77f1e60964",
+      "chunks": 114,
+      "document": {
+        "document_id": "sops-introduction-to-medical-equipment-inventory-management",
+        "document_name": "Introduction to medical equipment inventory management",
+        "document_type": "pdf",
+        "device_category": null,
+        "manufacturer": null,
+        "model": null,
+        "source": null,
+        "created_at": null
+      }
+    },
+    "sops-medical-equipment-maintenance-programme-overview": {
+      "rel_path": "sops/Medical equipment maintenance programme overview.pdf",
+      "fingerprint": "4bec3a9b3d9818c086ced5a486a2991354f56fa6b29bf7f16d71d43e4f7f4953",
+      "chunks": 296,
+      "document": {
+        "document_id": "sops-medical-equipment-maintenance-programme-overview",
+        "document_name": "Medical equipment maintenance programme overview",
+        "document_type": "pdf",
+        "device_category": null,
+        "manufacturer": null,
+        "model": null,
+        "source": null,
+        "created_at": null
+      }
+    }
+  }
+}

@@ -19,20 +19,25 @@ def registry():
 # ---------------------------------------------------------------------
 # Registry integrity
 # ---------------------------------------------------------------------
+NON_PROVIDER_CATEGORIES = {"analytics", "knowledge", "rag"}  # tools that don't mirror a DataProvider method
+
+
 def _provider_tool_names(registry):
-    return {n for n in registry.names() if registry.get(n).category != "analytics"}
+    return {n for n in registry.names() if registry.get(n).category not in NON_PROVIDER_CATEGORIES}
 
 
 def test_registry_exposes_one_tool_per_provider_method(registry):
     assert len(_provider_tool_names(registry)) == 34
     assert len(registry.by_category("analytics")) == 8  # Phase AI-4
-    assert len(ALL_TOOLS) == 34 + 8
+    assert len(registry.by_category("knowledge")) == 3  # Phase AI-5
+    assert len(registry.by_category("rag")) == 2  # Phase AI-6
+    assert len(ALL_TOOLS) == len(registry.names()) == 34 + 8 + 3 + 2
 
 
 def test_every_tool_has_a_description_and_category(registry):
     for spec in registry.describe():
         assert spec["description"], f"{spec['name']} has no description"
-        assert spec["category"] in {"device", "maintenance", "ticket", "risk", "qa", "inventory", "analytics"}
+        assert spec["category"] in {"device", "maintenance", "ticket", "risk", "qa", "inventory", "analytics", "knowledge", "rag"}
 
 
 def test_expected_tool_names_from_the_project_brief_all_exist(registry):

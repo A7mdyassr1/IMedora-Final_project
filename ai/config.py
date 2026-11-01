@@ -9,9 +9,13 @@ implementations with no external calls at all, so the AI layer works
 out of the box before any provider is configured.
 """
 from functools import lru_cache
+from pathlib import Path
 from typing import Literal, Optional
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+_DEFAULT_DATA_DIR = Path(__file__).resolve().parent / "data"
 
 
 class AISettings(BaseSettings):
@@ -24,6 +28,8 @@ class AISettings(BaseSettings):
     llm_provider: Literal["mock", "anthropic", "openai"] = "mock"
     llm_model: str = "mock-model"
     llm_api_key: Optional[str] = None
+    llm_max_tokens: int = 1024
+    llm_timeout_seconds: float = 60.0
 
     # Embedding provider configuration (Phase AI-6/7).
     embedding_provider: Literal["mock", "openai", "local"] = "mock"
@@ -34,6 +40,28 @@ class AISettings(BaseSettings):
 
     # Backend API base URL - only used once data_provider="backend" (not built yet).
     backend_api_base_url: Optional[str] = None
+
+    # Knowledge base + RAG (Phases AI-5/6). Folder layout under ai_data_dir:
+    #   device_knowledge/  curated general knowledge (JSON)     manuals/  manufacturer manuals
+    #   sops/              WHO guidance + SOPs                   documents/  anything else
+    #   processed/         generated index (gitignored)          manifest.json  per-file metadata
+    ai_data_dir: Path = _DEFAULT_DATA_DIR
+    rag_chunk_size: int = 800
+    rag_chunk_overlap: int = 120
+    rag_top_k: int = 5
+    mock_embedding_dimensions: int = 512
+
+    @property
+    def knowledge_path(self) -> Path:
+        return self.ai_data_dir / "device_knowledge"
+
+    @property
+    def processed_path(self) -> Path:
+        return self.ai_data_dir / "processed"
+
+    @property
+    def manifest_path(self) -> Path:
+        return self.ai_data_dir / "manifest.json"
 
 
 @lru_cache

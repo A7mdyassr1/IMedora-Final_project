@@ -1,0 +1,80 @@
+{
+  "category": "Dialysis Machine",
+  "aliases": [
+    "dialysis machine",
+    "hemodialysis",
+    "haemodialysis",
+    "dialysis",
+    "kidney machine"
+  ],
+  "description": "Device that cleans a patient's blood outside the body by pumping it through a dialyzer together with dialysate, and removes excess fluid.",
+  "intended_use": "Hemodialysis treatment for patients with kidney failure in dialysis units and ICU.",
+  "key_components": [
+    "Blood pump and bloodline interface",
+    "Dialysate preparation and conductivity/temperature control",
+    "Pressure sensors (arterial, venous, transmembrane)",
+    "Blood-leak and air detectors",
+    "Heater, degasser and fluid pumps",
+    "Disinfection system"
+  ],
+  "common_issues": [
+    {
+      "issue": "Conductivity or temperature alarm",
+      "typical_causes": [
+        "Concentrate problem",
+        "Sensor drift",
+        "Heater fault"
+      ],
+      "first_checks": [
+        "Check the concentrate and water supply",
+        "Verify with a calibrated conductivity meter",
+        "Calibrate or replace the sensor"
+      ]
+    },
+    {
+      "issue": "Blood-leak alarm",
+      "typical_causes": [
+        "Dialyzer leak",
+        "Detector dirty or faulty"
+      ],
+      "first_checks": [
+        "Follow clinical protocol first",
+        "Clean the detector and test it as the manual allows"
+      ]
+    },
+    {
+      "issue": "Venous or arterial pressure alarms",
+      "typical_causes": [
+        "Clotted or kinked lines",
+        "Pressure transducer fault"
+      ],
+      "first_checks": [
+        "Check the lines clinically",
+        "Test the transducer"
+      ]
+    },
+    {
+      "issue": "Failed disinfection or rinse cycle",
+      "typical_causes": [
+        "Water-supply problem",
+        "Valve or pump fault"
+      ],
+      "first_checks": [
+        "Check water pressure and quality",
+        "Rerun the cycle and check the logs"
+      ]
+    }
+  ],
+  "routine_checks": [
+    "Self-test before each treatment",
+    "Disinfect and rinse after each treatment per the manufacturer",
+    "Check alarms and sensors",
+    "Verify water-treatment system quality at the required interval",
+    "Preventive maintenance and calibration at the manufacturer's interval"
+  ],
+  "safety_notes": [
+    "Do not start treatment if the self-test fails",
+    "Water and dialysate quality directly affect patient safety",
+    "Follow clinical protocol for any blood-related alarm before troubleshooting"
+  ]
+}

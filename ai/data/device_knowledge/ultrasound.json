@@ -1,0 +1,79 @@
+{
+  "category": "Ultrasound",
+  "aliases": [
+    "ultrasound",
+    "ultrasound machine",
+    "sonography",
+    "sonar",
+    "us machine"
+  ],
+  "description": "Imaging device that uses high-frequency sound waves from a transducer to produce real-time images, and Doppler measurements of blood flow.",
+  "intended_use": "Diagnostic imaging in obstetrics, cardiology, abdominal, vascular and emergency settings.",
+  "key_components": [
+    "Transducer probes",
+    "Transmit and receive electronics",
+    "Display and control panel",
+    "Image processing computer",
+    "Power supply, battery and cart"
+  ],
+  "common_issues": [
+    {
+      "issue": "Image dropouts or dark lines",
+      "typical_causes": [
+        "Damaged probe elements or cable",
+        "Probe connector contact problem"
+      ],
+      "first_checks": [
+        "Test the probe on another system",
+        "Inspect the probe lens and cable for damage",
+        "Replace or repair the probe through the vendor"
+      ]
+    },
+    {
+      "issue": "Poor image quality across probes",
+      "typical_causes": [
+        "Wrong preset or gain settings",
+        "System or image-processing fault"
+      ],
+      "first_checks": [
+        "Reset to the default presets",
+        "Run the system's self-test",
+        "Contact service"
+      ]
+    },
+    {
+      "issue": "Probe not detected",
+      "typical_causes": [
+        "Connector or port fault",
+        "Software issue"
+      ],
+      "first_checks": [
+        "Reseat the probe and try another port",
+        "Restart the system"
+      ]
+    },
+    {
+      "issue": "Overheating or noisy fan",
+      "typical_causes": [
+        "Dust-blocked vents",
+        "Fan failure"
+      ],
+      "first_checks": [
+        "Clean air filters and vents",
+        "Replace the fan through authorised service"
+      ]
+    }
+  ],
+  "routine_checks": [
+    "Inspect probes, cables and lenses for cracks or damage before use",
+    "Clean and disinfect probes per the manufacturer and infection-control policy",
+    "Check air filters and cooling vents",
+    "Image-quality check with a test phantom at the facility's interval",
+    "Electrical-safety testing at the facility's interval"
+  ],
+  "safety_notes": [
+    "Do not use probes with cracked lenses or damaged cables",
+    "Follow the correct disinfection level for the probe type",
+    "Keep fluids away from the control panel and ports"
+  ]
+}

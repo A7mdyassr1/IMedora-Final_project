@@ -1,0 +1,83 @@
+{
+  "category": "Patient Monitor",
+  "aliases": [
+    "patient monitor",
+    "bedside monitor",
+    "vital signs monitor",
+    "multiparameter monitor",
+    "monitor"
+  ],
+  "description": "Bedside device that continuously displays and alarms on vital signs such as ECG, heart rate, blood pressure, oxygen saturation and temperature.",
+  "intended_use": "Continuous or spot monitoring of patients in ICU, operating rooms, emergency and general wards.",
+  "key_components": [
+    "Parameter modules (ECG, SpO2, NIBP, temperature, invasive pressure)",
+    "Patient cables, leads, cuffs and probes",
+    "Display and alarm system",
+    "Internal battery and power supply",
+    "Network interface to a central station"
+  ],
+  "common_issues": [
+    {
+      "issue": "ECG noise or lead-off alarms",
+      "typical_causes": [
+        "Poor electrode contact",
+        "Damaged lead wire or cable",
+        "Electrical interference"
+      ],
+      "first_checks": [
+        "Replace electrodes and re-prep the skin",
+        "Swap the lead set to isolate a bad cable",
+        "Move nearby interference sources away"
+      ]
+    },
+    {
+      "issue": "SpO2 reading missing or unstable",
+      "typical_causes": [
+        "Damaged or dirty sensor",
+        "Poor perfusion or motion",
+        "Faulty extension cable"
+      ],
+      "first_checks": [
+        "Try another sensor and site",
+        "Clean the sensor window",
+        "Test the cable on another monitor"
+      ]
+    },
+    {
+      "issue": "Blood pressure cuff will not inflate or reads erratically",
+      "typical_causes": [
+        "Leaking cuff or hose",
+        "Loose connector",
+        "Pump or valve wear"
+      ],
+      "first_checks": [
+        "Inspect the cuff and tubing for leaks",
+        "Run the manufacturer's NIBP leak test",
+        "Check the pump and valve if leaks are ruled out"
+      ]
+    },
+    {
+      "issue": "Central station connection lost",
+      "typical_causes": [
+        "Network cable or port fault",
+        "Configuration or IP change"
+      ],
+      "first_checks": [
+        "Check cable and link lights",
+        "Verify network settings with IT"
+      ]
+    }
+  ],
+  "routine_checks": [
+    "Inspect cables, leads, cuffs and probes for damage",
+    "Verify alarms and alarm limits",
+    "Check battery operation",
+    "Performance and electrical-safety testing at the interval set by policy and the manufacturer",
+    "Clean and disinfect according to infection-control policy"
+  ],
+  "safety_notes": [
+    "Never silence or disable alarms permanently",
+    "Remove from service if any parameter cannot be verified",
+    "Do not use damaged cables or probes"
+  ]
+}

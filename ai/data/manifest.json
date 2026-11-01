@@ -1,0 +1,50 @@
+{
+  "manuals/Anesthesia.pdf": {
+    "device_category": null,
+    "manufacturer": null,
+    "model": null,
+    "source": null
+  },
+  "manuals/LIFEPAK 20e.pdf": {
+    "device_category": null,
+    "manufacturer": null,
+    "model": null,
+    "source": null
+  },
+  "manuals/MAGNETOM.pdf": {
+    "device_category": null,
+    "manufacturer": null,
+    "model": null,
+    "source": null
+  },
+  "manuals/Patient Monitoring.pdf": {
+    "device_category": null,
+    "manufacturer": null,
+    "model": null,
+    "source": null
+  },
+  "sops/Computerized maintenance management system.pdf": {
+    "device_category": null,
+    "manufacturer": null,
+    "model": null,
+    "source": null
+  },
+  "sops/Decommissioning medical devices.pdf": {
+    "device_category": null,
+    "manufacturer": null,
+    "model": null,
+    "source": null
+  },
+  "sops/Introduction to medical equipment inventory management.pdf": {
+    "device_category": null,
+    "manufacturer": null,
+    "model": null,
+    "source": null
+  },
+  "sops/Medical equipment maintenance programme overview.pdf": {
+    "device_category": null,
+    "manufacturer": null,
+    "model": null,
+    "source": null
+  }
+}

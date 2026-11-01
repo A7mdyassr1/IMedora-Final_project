@@ -1,0 +1,83 @@
+{
+  "category": "Ventilator",
+  "aliases": [
+    "ventilator",
+    "mechanical ventilator",
+    "icu ventilator",
+    "respirator",
+    "vent"
+  ],
+  "description": "Life-support device that moves air and oxygen into and out of a patient's lungs when they cannot breathe adequately on their own.",
+  "intended_use": "Invasive and non-invasive respiratory support in ICU, emergency, operating-room and transport settings.",
+  "key_components": [
+    "Gas delivery unit (turbine or compressed-gas driven)",
+    "Flow and pressure sensors",
+    "Oxygen blender and oxygen sensor cell",
+    "Breathing circuit, humidifier and filters",
+    "Alarm system and internal battery",
+    "Display and control interface"
+  ],
+  "common_issues": [
+    {
+      "issue": "Low-pressure or leak alarms",
+      "typical_causes": [
+        "Loose or cracked circuit connections",
+        "Worn exhalation valve or flow-sensor membrane",
+        "Leak at the patient interface"
+      ],
+      "first_checks": [
+        "Inspect and reseat the whole breathing circuit",
+        "Replace the exhalation valve or flow sensor if the manufacturer allows it",
+        "Run the device's built-in circuit or leak test"
+      ]
+    },
+    {
+      "issue": "Inaccurate flow or volume readings",
+      "typical_causes": [
+        "Dirty, wet or damaged flow sensor",
+        "Sensor out of calibration"
+      ],
+      "first_checks": [
+        "Clean or replace the sensor as the manual describes",
+        "Run the manufacturer's sensor calibration",
+        "Verify against a calibrated gas-flow analyzer"
+      ]
+    },
+    {
+      "issue": "Oxygen concentration alarm or mismatch",
+      "typical_causes": [
+        "Oxygen sensor cell near end of life",
+        "Low or unstable oxygen supply pressure",
+        "Blender fault"
+      ],
+      "first_checks": [
+        "Check the oxygen supply pressure",
+        "Calibrate or replace the oxygen cell",
+        "Compare delivered oxygen with an independent oxygen analyzer"
+      ]
+    },
+    {
+      "issue": "Battery does not hold charge",
+      "typical_causes": [
+        "Aged battery",
+        "Charging circuit fault"
+      ],
+      "first_checks": [
+        "Run on battery and note the runtime",
+        "Replace the battery at the manufacturer's recommended interval"
+      ]
+    }
+  ],
+  "routine_checks": [
+    "Self-test or pre-use check before every patient",
+    "Inspect circuits, filters and humidifier and replace them per infection-control policy",
+    "Verify alarm function and alarm limits",
+    "Check battery runtime and charge indicator",
+    "Preventive maintenance and calibration at the interval set by the manufacturer"
+  ],
+  "safety_notes": [
+    "A ventilator that fails its self-test or has an unresolved alarm must not be used on a patient",
+    "Keep a manual resuscitation bag and backup oxygen available",
+    "Only trained and authorised staff should open or service the device"
+  ]
+}
