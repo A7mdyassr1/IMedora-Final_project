@@ -23,11 +23,29 @@ class Intent(str, Enum):
     GENERAL_QUERY = "GENERAL_QUERY"
 
 
+class ToolErrorCode(str, Enum):
+    """Why a tool call produced no usable data (Phase AI-8.1).
+
+    DATA_NOT_FOUND is the only one with success=True: the call worked and nothing matched.
+    All the others are failures (success=False) and must never be presented as an empty result.
+    DATA_CONFLICT is raised by agents when two records disagree, not by individual tools.
+    """
+    DATA_NOT_FOUND = "DATA_NOT_FOUND"
+    INVALID_INPUT = "INVALID_INPUT"
+    PERMISSION_DENIED = "PERMISSION_DENIED"
+    TOOL_EXECUTION_ERROR = "TOOL_EXECUTION_ERROR"
+    SERVICE_UNAVAILABLE = "SERVICE_UNAVAILABLE"
+    DATA_CONFLICT = "DATA_CONFLICT"
+
+
 class ToolResult(BaseModel):
     tool_name: str
     success: bool
     data: Optional[Dict[str, Any]] = None
     error: Optional[str] = None
+    error_code: Optional[ToolErrorCode] = Field(
+        default=None, description="None when data was returned; otherwise the reason there is none."
+    )
 
 
 class AgentResult(BaseModel):

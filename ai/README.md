@@ -36,6 +36,7 @@ python -m pytest ai/tests/ -v
 | Run just one phase's tests | `python -m pytest ai/tests/test_models.py -v` |
 | Get a working DataProvider in a script/REPL | `from ai.services.data.factory import get_data_provider` |
 | Call a tool by name | `build_registry(get_data_provider()).call("get_device", device_id="dev-001")` |
+| Ask the chatbot | `from ai.agents.chatbot import build_chatbot_agent; build_chatbot_agent().chat("Status of DEV-001?")` |
 
 ## Progress
 
@@ -64,16 +65,69 @@ python -m pytest ai/tests/ -v
   tools to a provider (`build_registry(provider)`) and is the only
   thing agents will use. Also fixed the mock provider silently ignoring
   department/date filters in its statistics methods. 55 new tests.
-- **Phase AI-4 (next):** deterministic analytics tools.
-- **Phase AI-5:** general medical-device knowledge base.
-- **Phase AI-6:** RAG pipeline (ingestion → chunking → embeddings →
-  vector store → retrieval).
-- **Phase AI-7:** LLM service implementation(s).
-- **Phase AI-8 – AI-12:** Chatbot, Knowledge, Analytics, Report, and
+- **Phase AI-4 (done):** 8 deterministic analytics tools
+  (`ai/tools/analytics_tools/`, maths in `ai/services/analytics/`) -
+  every number is computed in Python, the LLM only explains it.
+  33 tests (`test_analytics.py`).
+- **Phase AI-5 (done):** general device knowledge base - one JSON per
+  device type in `ai/data/device_knowledge/`, 3 knowledge tools, always
+  labeled as general knowledge. 18 tests (`test_knowledge.py`).
+- **Phase AI-6 (done):** RAG pipeline (`ai/services/rag/`: loaders →
+  chunker → embeddings → local vector store → retriever), indexed with
+  `python -m ai.services.rag.ingest`, 2 RAG tools. 32 tests
+  (`test_rag.py`).
+- **Phase AI-7 (done):** LLM services (`ai/services/llm/`): mock,
+  Anthropic, and OpenAI-compatible (`LLM_BASE_URL` for e.g. Gemini),
+  shared JSON/structured output with one correction retry, provider
+  error reasons shown with the API key removed. 30 tests (`test_llm.py`).
+- **Phase AI-8 (done):** Chatbot Agent (`ai/agents/chatbot/`). One
+  message = PLAN (the LLM picks tools from the registry as `ToolPlan`
+  JSON) → ACT (the agent runs them; unknown tools, unknown/missing
+  arguments and repeated calls become failed `ToolResult`s the model
+  sees, never exceptions; at most `max_rounds` rounds and
+  `max_tool_calls` calls) → ANSWER (the LLM writes the reply from the
+  tool results only). `source_type`, `sources` and `data_available` on
+  the `ChatResponse` are decided in code from which tools actually
+  returned data - never by the model: hospital-data tools →
+  `structured_data`, knowledge → `general_knowledge`, RAG →
+  `rag_document` (plus the cited document ids), several → `mixed`,
+  nothing → `unavailable`. Accepts an optional `device_id` (chat opened
+  from a device) and conversation history, matching the mobile app's
+  `AiRequest`. `chat()` returns a `ChatResponse`; `run()` returns the
+  common `AgentResult` and never raises. Prompts live in
+  `ai/prompts/chatbot/*.md`. `ToolRegistry.describe()` now also lists
+  each tool's required parameters. 21 tests (`test_chatbot.py` + 1 in
+  `test_tools.py`).
+- **Phase AI-8.1 (done):** chatbot hardening.
+  - *Untrusted text:* the user's message, earlier turns and every tool
+    result sit in labelled blocks with a random per-request boundary
+    (`ai/agents/untrusted.py`); rules live only in the system prompt;
+    earlier turns are context, never a source of facts; planning rounds
+    see tool results with all free text removed.
+  - *Permissions and validation:* `allowed_tools` limits what the agent
+    may call (others are `PERMISSION_DENIED`, and are not even offered);
+    every call's arguments are validated before the tool runs
+    (`ai/tools/validation.py`: ids, types, ISO dates, enum values,
+    numeric ranges such as `limit` 1-100) - this is input checking, not
+    hospital-level authorization.
+  - *Error categories:* every `ToolResult` has an `error_code`
+    (`DATA_NOT_FOUND`, `INVALID_INPUT`, `PERMISSION_DENIED`,
+    `TOOL_EXECUTION_ERROR`, `SERVICE_UNAVAILABLE`; agents add
+    `DATA_CONFLICT`). If lookups fail and no data comes back, the chatbot
+    returns a fixed "could not retrieve" reply without asking the model.
+  - *Conflicts:* values cached on a device record (next maintenance due
+    date, current risk level) are cross-checked in code against the
+    schedule / latest assessment, and a schedule's last-performed date
+    against the full history (`ai/agents/chatbot/consistency.py`).
+    Conflicts and unconfirmed values are listed in `ChatResponse.issues`,
+    given to the model, and appended to the reply if it didn't state them.
+  - 78 new tests (`test_chatbot_security.py` + 41 in `test_tools.py`).
+- **Phase AI-9 – AI-12 (next):** Knowledge, Analytics, Report, and
   Orchestrator agents.
 - **Phase AI-13:** evaluation framework.
 - **Phase AI-14:** CLI.
 - **Phase AI-15:** final integration test.
 
-**121 tests passing** against the mock implementation, no external
-services required.
+**333 tests passing** against the mock implementation, no external
+services required. Passing tests show what the code guarantees with a
+scripted mock model; they do not show how a real model behaves.

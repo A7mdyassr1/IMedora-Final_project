@@ -8,9 +8,11 @@ UI (and the person reading it) always knows how much to trust it.
 """
 from datetime import datetime, timezone
 from enum import Enum
-from typing import List
+from typing import Any, Dict, List, Optional
 
 from pydantic import BaseModel, Field
+
+from ai.models.agent import ToolErrorCode
 
 
 class ChatRole(str, Enum):
@@ -33,6 +35,15 @@ class SourceType(str, Enum):
     unavailable = "unavailable"  # the needed data doesn't exist - said so, not guessed
 
 
+class ResponseIssue(BaseModel):
+    """Something the reader must know about the data behind an answer (Phase AI-8.1)."""
+    code: ToolErrorCode
+    message: str
+    tool_name: Optional[str] = None
+    device_id: Optional[str] = None
+    details: Dict[str, Any] = Field(default_factory=dict)
+
+
 class ChatResponse(BaseModel):
     message: str
     source_type: SourceType
@@ -41,4 +52,8 @@ class ChatResponse(BaseModel):
     )
     data_available: bool = Field(
         default=True, description="False when the answer had to say 'that data isn't available' instead of answering."
+    )
+    issues: List[ResponseIssue] = Field(
+        default_factory=list,
+        description="Failed lookups, missing data and conflicting records found while answering. Empty = none.",
     )
