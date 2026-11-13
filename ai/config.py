@@ -28,6 +28,7 @@ class AISettings(BaseSettings):
     llm_provider: Literal["mock", "anthropic", "openai"] = "mock"
     llm_model: str = "mock-model"
     llm_api_key: Optional[str] = None
+    llm_base_url: Optional[str] = None  # only for OpenAI-compatible services (Gemini, local models...)
     llm_max_tokens: int = 1024
     llm_timeout_seconds: float = 60.0
 

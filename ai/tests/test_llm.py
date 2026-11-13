@@ -154,6 +154,27 @@ def test_anthropic_errors_become_llmerror_without_leaking_secrets():
     assert "RuntimeError" in str(exc.value)
 
 
+class FakeAPIError(Exception):
+    """Looks like the SDK's API errors: has an HTTP status and the provider's own message."""
+    def __init__(self, status_code, message):
+        super().__init__(message)
+        self.status_code, self.message = status_code, message
+
+
+def test_api_errors_show_the_providers_reason_with_the_key_removed():
+    svc, _ = anthropic_service(error=FakeAPIError(400, "Your credit balance is too low. key=sk-secret-123"))
+    with pytest.raises(LLMError) as exc:
+        svc.generate("patient data")
+    msg = str(exc.value)
+    assert "HTTP 400" in msg and "credit balance is too low" in msg
+    assert "sk-secret-123" not in msg and "patient data" not in msg
+
+
+def test_openai_api_errors_also_show_the_reason():
+    with pytest.raises(LLMError, match="HTTP 404.*model not found"):
+        OpenAILLMService("m", client=FakeOpenAI(error=FakeAPIError(404, "model not found"))).generate("Q")
+
+
 def test_anthropic_empty_answer_is_an_error():
     svc, _ = anthropic_service(reply=[NS(type="text", text="   ")])
     with pytest.raises(LLMError, match="empty"):
@@ -256,3 +277,18 @@ def test_factory_builds_the_configured_provider(monkeypatch):
 def test_factory_without_a_model_name_explains_what_to_set():
     with pytest.raises(LLMNotConfiguredError, match="LLM_MODEL"):
         build_llm_service(AISettings(_env_file=None, llm_provider="openai"))
+
+
+def test_openai_compatible_services_work_through_base_url(monkeypatch):
+    """Gemini and similar services use the OpenAI client with a different address."""
+    made = {}
+
+    class FakeSDK:
+        def __init__(self, **kw):
+            made.update(kw)
+    monkeypatch.setitem(sys.modules, "openai", NS(OpenAI=FakeSDK))
+    svc = build_llm_service(AISettings(
+        _env_file=None, llm_provider="openai", llm_model="some-model", llm_api_key="k",
+        llm_base_url="https://example.test/v1beta/openai/"))
+    assert isinstance(svc, OpenAILLMService)
+    assert made["base_url"] == "https://example.test/v1beta/openai/" and made["api_key"] == "k"

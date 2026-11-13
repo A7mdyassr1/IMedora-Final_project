@@ -37,6 +37,22 @@ def extract_json_object(text: str) -> Dict[str, Any]:
     return value
 
 
+def describe_api_error(exc: Exception, api_key: str = None) -> str:
+    """What to show when a provider call fails.
+
+    API errors (they carry an HTTP status) include the provider's own explanation, e.g. "credit balance
+    too low" or "model not found", with the API key removed. Any other exception shows only its type,
+    because its text could contain request data.
+    """
+    status, message = getattr(exc, "status_code", None), getattr(exc, "message", None)
+    if status is None or not isinstance(message, str):
+        return type(exc).__name__
+    text = " ".join(message.split())
+    if api_key:
+        text = text.replace(api_key, "***")
+    return f"{type(exc).__name__} (HTTP {status}): {text[:300]}"
+
+
 class BaseLLMService(LLMService):
     provider_name = "base"
 

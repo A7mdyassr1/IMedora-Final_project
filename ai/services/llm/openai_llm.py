@@ -1,25 +1,31 @@
-"""OpenAI chat models via the official `openai` SDK (pip install openai). Model name always comes from LLM_MODEL."""
+"""OpenAI chat models via the official `openai` SDK (pip install openai). Model name always comes from LLM_MODEL.
+
+Any service that speaks the OpenAI chat format works too (e.g. Gemini, local models): set LLM_BASE_URL.
+"""
 import time
 from typing import Any, Iterator, Optional
 
-from ai.services.llm.common import BaseLLMService
+from ai.services.llm.common import BaseLLMService, describe_api_error
 from ai.services.llm.errors import LLMError, LLMNotConfiguredError
 
 
 class OpenAILLMService(BaseLLMService):
     provider_name = "openai"
 
-    def __init__(self, model: str, api_key: Optional[str] = None, timeout: float = 60.0, client: Any = None):
+    def __init__(
+        self, model: str, api_key: Optional[str] = None, timeout: float = 60.0, client: Any = None,
+        base_url: Optional[str] = None,
+    ):
         if not model or model == "mock-model":
             raise LLMNotConfiguredError("Set LLM_MODEL in .env to the OpenAI model name you want to use.")
-        self.model = model
+        self.model, self._api_key = model, api_key
         if client is None:
             try:
                 import openai
             except ImportError:
                 raise LLMNotConfiguredError("LLM_PROVIDER=openai needs `pip install openai`.") from None
             try:
-                client = openai.OpenAI(api_key=api_key, timeout=timeout)  # no key given -> SDK reads OPENAI_API_KEY
+                client = openai.OpenAI(api_key=api_key, timeout=timeout, base_url=base_url)  # no key given -> SDK reads OPENAI_API_KEY
             except Exception as exc:  # noqa: BLE001
                 raise LLMNotConfiguredError(f"Could not create the OpenAI client: {type(exc).__name__}") from None
         self._client = client
@@ -34,7 +40,7 @@ class OpenAILLMService(BaseLLMService):
             response = self._client.chat.completions.create(**self._params(prompt, system, kwargs))
             text = response.choices[0].message.content or ""
         except Exception as exc:  # noqa: BLE001
-            raise LLMError(f"OpenAI request failed: {type(exc).__name__}") from None
+            raise LLMError(f"OpenAI request failed: {describe_api_error(exc, self._api_key)}") from None
         self._log(self.provider_name, self.model, time.perf_counter() - started, getattr(response, "usage", None))
         if not text.strip():
             raise LLMError("OpenAI returned an empty answer.")
@@ -46,4 +52,4 @@ class OpenAILLMService(BaseLLMService):
                 if chunk.choices and chunk.choices[0].delta.content:
                     yield chunk.choices[0].delta.content
         except Exception as exc:  # noqa: BLE001
-            raise LLMError(f"OpenAI streaming failed: {type(exc).__name__}") from None
+            raise LLMError(f"OpenAI streaming failed: {describe_api_error(exc, self._api_key)}") from None

@@ -2,7 +2,7 @@
 import time
 from typing import Any, Iterator, Optional
 
-from ai.services.llm.common import BaseLLMService
+from ai.services.llm.common import BaseLLMService, describe_api_error
 from ai.services.llm.errors import LLMError, LLMNotConfiguredError
 
 
@@ -14,7 +14,7 @@ class AnthropicLLMService(BaseLLMService):
     ):
         if not model or model == "mock-model":
             raise LLMNotConfiguredError("Set LLM_MODEL in .env to the Anthropic model name you want to use.")
-        self.model, self.max_tokens = model, max_tokens
+        self.model, self.max_tokens, self._api_key = model, max_tokens, api_key
         if client is None:
             try:
                 import anthropic
@@ -37,8 +37,8 @@ class AnthropicLLMService(BaseLLMService):
         started = time.perf_counter()
         try:
             response = self._client.messages.create(**self._params(prompt, system, kwargs))
-        except Exception as exc:  # noqa: BLE001 - the SDK's own messages can echo request details; keep only the type
-            raise LLMError(f"Anthropic request failed: {type(exc).__name__}") from None
+        except Exception as exc:  # noqa: BLE001
+            raise LLMError(f"Anthropic request failed: {describe_api_error(exc, self._api_key)}") from None
         text = "".join(b.text for b in response.content if getattr(b, "type", None) == "text")
         self._log(self.provider_name, self.model, time.perf_counter() - started, getattr(response, "usage", None))
         if not text.strip():
@@ -51,4 +51,4 @@ class AnthropicLLMService(BaseLLMService):
                 for chunk in events.text_stream:
                     yield chunk
         except Exception as exc:  # noqa: BLE001
-            raise LLMError(f"Anthropic streaming failed: {type(exc).__name__}") from None
+            raise LLMError(f"Anthropic streaming failed: {describe_api_error(exc, self._api_key)}") from None

@@ -16,7 +16,7 @@ def build_llm_service(settings: Optional[AISettings] = None) -> LLMService:
         return AnthropicLLMService(s.llm_model, s.llm_api_key, s.llm_max_tokens, s.llm_timeout_seconds)
     if s.llm_provider == "openai":
         from ai.services.llm.openai_llm import OpenAILLMService
-        return OpenAILLMService(s.llm_model, s.llm_api_key, s.llm_timeout_seconds)
+        return OpenAILLMService(s.llm_model, s.llm_api_key, s.llm_timeout_seconds, base_url=s.llm_base_url)
     raise ValueError(f"Unknown llm_provider: {s.llm_provider!r}")
 
 
