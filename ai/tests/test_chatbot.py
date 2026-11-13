@@ -24,6 +24,15 @@ from ai.tools.registry import build_registry
 
 NO_MORE_TOOLS = '{"tool_calls": []}'
 
+from ai.security.testing import LocalContextIssuer  # noqa: E402
+
+ISSUER = LocalContextIssuer()
+
+
+def ctx(**overrides):
+    """A verified (Ed25519-signed) context: org-1 user with every read permission in h1 and h2 (AI-9)."""
+    return ISSUER.trusted(**overrides)
+
 
 def plan(*calls):
     """ToolPlan JSON for a scripted planning round: plan(("get_device", {"device_id": "dev-001"}), ...)."""
@@ -37,7 +46,7 @@ def registry():
 
 def agent_with(registry, *replies, **options):
     llm = MockLLMService(responses=list(replies))
-    return ChatbotAgent(llm, registry, **options), llm
+    return ChatbotAgent(llm, registry, **{"context": ctx(), **options}), llm
 
 
 # ---------------------------------------------------------------------
@@ -45,7 +54,7 @@ def agent_with(registry, *replies, **options):
 # ---------------------------------------------------------------------
 def test_unconfigured_mock_llm_answers_without_inventing_data(registry):
     llm = MockLLMService()
-    response = ChatbotAgent(llm, registry).chat("hello")
+    response = ChatbotAgent(llm, registry, context=ctx()).chat("hello")
     assert isinstance(response, ChatResponse)
     assert response.message.startswith("[mock-llm]")
     assert response.source_type == SourceType.unavailable
@@ -231,7 +240,7 @@ def test_empty_question_is_rejected(registry):
 
 
 def test_llm_failure_raises_from_chat_and_is_reported_by_run(registry):
-    agent = ChatbotAgent(FailingLLM(), registry)
+    agent = ChatbotAgent(FailingLLM(), registry, context=ctx())
     with pytest.raises(LLMError):
         agent.chat("status of dev-001?")
     result = agent.run("status of dev-001?")

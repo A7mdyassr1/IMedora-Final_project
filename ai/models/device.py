@@ -28,6 +28,7 @@ class DeviceContext(BaseModel):
     name: str
     hospital_id: str
     hospital_name: Optional[str] = None
+    organization_id: Optional[str] = None
     department_name: Optional[str] = None
     status: DeviceStatus
 
@@ -40,6 +41,8 @@ class DeviceProfile(BaseModel):
     name: str
     serial_number: Optional[str] = None
     qr_identifier: str
+    hospital_id: Optional[str] = Field(default=None, description="Tenant scope: hospital that owns this record.")
+    organization_id: Optional[str] = Field(default=None, description="Tenant scope: organization that owns the hospital.")
     manufacturer: Optional[str] = None
     model_name: Optional[str] = None
     category: Optional[str] = None

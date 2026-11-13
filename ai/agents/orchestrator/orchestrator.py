@@ -1,0 +1,129 @@
+"""
+Orchestrator (Phase AI-9): runs one user task end to end.
+
+    AgentRequest (question + verified TrustedAuthContext)
+      1. context check            -> DENIED if missing / unverified / expired / inactive
+      2. agent selection          -> explicit `agent` or the registry default; unknown -> INVALID_INPUT
+      3. agent authorization      -> DENIED if the context holds none of the agent's required permissions
+      4. agent built per request  -> factory(deps, session): an immutable ToolSession bound to the SAME context and
+                                     to the agent's tools that this user may use
+      5. agent.run with a timeout -> SERVICE_UNAVAILABLE on timeout; any crash -> TOOL_ERROR (never raised)
+      6. OrchestrationResult      -> status, response (ChatResponse with sources/issues), structured error
+
+Routing between several agents by intent is AI-12; today the default agent is the chatbot.
+Note: Python threads cannot be killed - a timed-out agent finishes in the background and its result is discarded.
+"""
+import logging
+from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import TimeoutError as FutureTimeout
+from typing import Any, Dict, List, Optional
+
+from pydantic import BaseModel, Field
+
+from ai.agents.base import AgentDependencies, AgentRequest
+from ai.agents.registry import AgentRegistry
+from ai.models.agent import AgentResult, ExecutionStatus, ToolResult
+from ai.models.chat import ChatResponse
+from ai.security.audit import log_security_event
+from ai.security.context import TrustedAuthContext
+from ai.security.errors import PUBLIC_MESSAGES, AuthErrorCode
+from ai.services.llm.base import LLMService
+from ai.tools.registry import ToolRegistry
+
+logger = logging.getLogger("imedora.ai.orchestrator")
+
+
+class OrchestrationResult(BaseModel):
+    correlation_id: Optional[str] = None
+    status: ExecutionStatus
+    agent_name: Optional[str] = None
+    message: Optional[str] = None
+    response: Optional[ChatResponse] = None
+    error_code: Optional[str] = None
+    error_message: Optional[str] = None
+    tool_results: List[ToolResult] = Field(default_factory=list, description="Internal: for backend audit, not for users.")
+
+    def public_dict(self) -> Dict[str, Any]:
+        """What the backend may forward to the client: no tool payloads."""
+        return self.model_dump(mode="json", exclude={"tool_results"})
+
+
+class Orchestrator:
+    def __init__(self, agents: AgentRegistry, tools: ToolRegistry, llm: LLMService,
+                 timeout_seconds: float = 120.0, max_workers: int = 4):
+        agents.validate_tools(tools)
+        if agents.default is None:
+            raise ValueError("The agent registry has no default agent")
+        self._agents, self._tools, self._llm = agents, tools, llm
+        self._engine = tools.engine
+        self._timeout = timeout_seconds
+        self._pool = ThreadPoolExecutor(max_workers=max_workers, thread_name_prefix="imedora-agent")
+
+    def close(self) -> None:
+        self._pool.shutdown(wait=False, cancel_futures=True)
+
+    def handle(self, request: AgentRequest) -> OrchestrationResult:
+        trusted = getattr(request, "context", None)
+        cid = trusted.correlation_id if isinstance(trusted, TrustedAuthContext) else None
+        user = trusted.context.user_id if isinstance(trusted, TrustedAuthContext) else None
+        agent_name: Optional[str] = None
+        try:
+            checked = self._engine.check_context(trusted)
+            if not checked.allowed:
+                return self._refuse(cid, user, None, ExecutionStatus.DENIED, checked.code, checked.detail)
+            agent_name = request.agent or self._agents.default
+            if not isinstance(agent_name, str) or not self._agents.has(agent_name):
+                return self._refuse(cid, user, None, ExecutionStatus.INVALID_INPUT, AuthErrorCode.ORCHESTRATION_FAILED,
+                                    "unknown agent", message="Unknown assistant.")
+            spec = self._agents.get(agent_name)
+            decision = self._engine.authorize_agent(trusted, agent_name, spec.required_permissions_any)
+            if not decision.allowed:
+                return self._refuse(cid, user, agent_name, ExecutionStatus.DENIED, decision.code, decision.detail, logged=True)
+
+            session = self._tools.session(trusted, self._tools.usable_tools(trusted, spec.permitted_tools))
+            agent = spec.factory(AgentDependencies(self._llm, self._tools), session)
+            future = self._pool.submit(agent.run, request.question, request.device_id, tuple(request.history))
+            try:
+                result = future.result(timeout=self._timeout)
+            except FutureTimeout:
+                future.cancel()
+                return self._refuse(cid, user, agent_name, ExecutionStatus.SERVICE_UNAVAILABLE,
+                                    AuthErrorCode.AGENT_EXECUTION_FAILED, "timeout",
+                                    message="The assistant took too long to answer. Please try again.", outcome="error")
+        except Exception as exc:  # noqa: BLE001 - nothing escapes the orchestrator
+            logger.exception("orchestration failed")
+            return self._refuse(cid, user, agent_name, ExecutionStatus.TOOL_ERROR, AuthErrorCode.ORCHESTRATION_FAILED,
+                                type(exc).__name__, outcome="error")
+        return self._from_agent(cid, user, agent_name, result)
+
+    # ---- helpers ----
+    def _refuse(self, cid: Optional[str], user: Optional[str], agent: Optional[str], status: ExecutionStatus,
+                code: AuthErrorCode, detail: str, message: Optional[str] = None, logged: bool = False,
+                outcome: str = "deny") -> OrchestrationResult:
+        if not logged:
+            log_security_event("orchestration", outcome=outcome, code=code.value, correlation_id=cid, user_id=user,
+                               agent=agent, detail=detail)
+        return OrchestrationResult(correlation_id=cid, status=status, agent_name=agent, error_code=code.value,
+                                   error_message=message or PUBLIC_MESSAGES[code])
+
+    def _from_agent(self, cid: Optional[str], user: Optional[str], agent: str, result: Any) -> OrchestrationResult:
+        if not isinstance(result, AgentResult):
+            return self._refuse(cid, user, agent, ExecutionStatus.TOOL_ERROR, AuthErrorCode.AGENT_EXECUTION_FAILED,
+                                "agent returned no AgentResult", outcome="error")
+        status = result.status or (ExecutionStatus.SUCCESS if result.success else ExecutionStatus.TOOL_ERROR)
+        code = result.error_code
+        if result.success:
+            error_message = None
+        elif code in AuthErrorCode.__members__:
+            error_message = PUBLIC_MESSAGES[AuthErrorCode(code)]
+        elif status == ExecutionStatus.INVALID_INPUT:
+            error_message = result.error  # e.g. "The question is too long" - safe and useful
+        else:
+            error_message = PUBLIC_MESSAGES[AuthErrorCode.AGENT_EXECUTION_FAILED]
+        log_security_event("orchestration", outcome="allow" if result.success else ("deny" if status == ExecutionStatus.DENIED else "error"),
+                           code=code, correlation_id=cid, user_id=user, agent=agent, detail=status.value)
+        return OrchestrationResult(
+            correlation_id=cid, status=status, agent_name=agent, message=result.output,
+            response=result.response if isinstance(result.response, ChatResponse) else None,
+            error_code=code, error_message=error_message, tool_results=result.tool_results,
+        )

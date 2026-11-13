@@ -93,7 +93,7 @@ class KnownProvider(MockDataProvider):
 
 @pytest.fixture
 def reg():
-    return build_registry(KnownProvider())
+    return build_registry(KnownProvider(), allow_unscoped_calls=True)
 
 
 def value(res):
@@ -279,7 +279,7 @@ def test_provider_fault_becomes_failed_toolresult():
         def get_devices_by_status(self, status):
             raise ConnectionError("backend unreachable")
 
-    res = build_registry(Down()).call("get_mttr")
+    res = build_registry(Down(), allow_unscoped_calls=True).call("get_mttr")
     assert res.success is False and "backend unreachable" in res.error
 
 
@@ -288,7 +288,7 @@ def test_provider_fault_becomes_failed_toolresult():
 # ---------------------------------------------------------------------
 @pytest.fixture
 def mock_reg():
-    return build_registry(MockDataProvider())
+    return build_registry(MockDataProvider(), allow_unscoped_calls=True)
 
 
 def test_ticket_total_matches_provider_statistics(mock_reg):

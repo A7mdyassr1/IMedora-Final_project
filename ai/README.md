@@ -122,12 +122,37 @@ python -m pytest ai/tests/ -v
     Conflicts and unconfirmed values are listed in `ChatResponse.issues`,
     given to the model, and appended to the reply if it didn't state them.
   - 78 new tests (`test_chatbot_security.py` + 41 in `test_tools.py`).
-- **Phase AI-9 – AI-12 (next):** Knowledge, Analytics, Report, and
-  Orchestrator agents.
+- **Phase AI-9 (done):** identity, authorization and agent architecture.
+  - `ai/security/`: `AuthContext` (immutable, validated: user, organization,
+    per-hospital permission grants, active hospital, expiry, correlation id)
+    and `TrustedAuthContext`, which only a verifier can create. The backend
+    signs contexts with Ed25519; the AI holds only the public key
+    (`AI_AUTH_PUBLIC_KEY_FILE` - no key configured = every request refused).
+  - `AuthorizationEngine`: deny by default, explicit permission codes
+    (`ai/security/permissions.py`), hospital scope from the trusted
+    context only; a hospital id from the LLM is a request, checked and
+    never trusted; spanning hospitals needs `cross_hospital:read`.
+  - Tool permission matrix for all 47 tools (`tool_policies.py`); every
+    execution goes through `ToolRegistry.session(context).execute(...)`
+    and runs on a `ScopedDataProvider` that only returns the authorized
+    hospitals' records. Unscoped `registry.call()` is refused unless a
+    registry is built with `allow_unscoped_calls=True` (tests only).
+  - `ai/agents/`: `AgentSpec` / `AgentRegistry` / `Orchestrator`
+    (per-request agents, immutable tool sessions, timeouts, structured
+    `ExecutionStatus`), and `ai/integration/handler.py` - the one entry
+    point for the backend (`handle(payload, auth_token)`).
+  - Security events on logger `imedora.ai.security` with correlation ids.
+  - Mock records now carry `hospital_id` / `organization_id`.
+  - 117 new tests (`test_auth_context.py`, `test_authorization.py`,
+    `test_agent_architecture.py`).
+  - Isolation still depends on the backend and database: see the AI-9
+    report.
+- **Phase AI-10 – AI-12 (next):** grounding verification; Knowledge,
+  Analytics and Report agents; orchestrator routing.
 - **Phase AI-13:** evaluation framework.
 - **Phase AI-14:** CLI.
 - **Phase AI-15:** final integration test.
 
-**333 tests passing** against the mock implementation, no external
+**450 tests passing** against the mock implementation, no external
 services required. Passing tests show what the code guarantees with a
 scripted mock model; they do not show how a real model behaves.

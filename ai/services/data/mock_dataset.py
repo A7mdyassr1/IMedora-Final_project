@@ -13,9 +13,14 @@ fictional worlds.
 """
 from datetime import datetime, timezone
 
+# Both mock hospitals belong to one organization (Phase AI-9: tenant metadata).
+ORGANIZATIONS = {
+    "org-1": {"name": "Egypt Health Group"},
+}
+
 HOSPITALS = {
-    "h1": {"name": "Cairo Medical Center"},
-    "h2": {"name": "Alexandria General Hospital"},
+    "h1": {"name": "Cairo Medical Center", "organization_id": "org-1"},
+    "h2": {"name": "Alexandria General Hospital", "organization_id": "org-1"},
 }
 
 DEPARTMENTS = {

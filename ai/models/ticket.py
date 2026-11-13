@@ -13,6 +13,8 @@ TicketStatus = Literal[
 class TicketContext(BaseModel):
     ticket_id: str
     device_id: str
+    hospital_id: Optional[str] = Field(default=None, description="Tenant scope: hospital that owns this record.")
+    organization_id: Optional[str] = Field(default=None, description="Tenant scope: organization that owns the hospital.")
     device_code: Optional[str] = None
     problem_description: str
     priority: TicketPriority

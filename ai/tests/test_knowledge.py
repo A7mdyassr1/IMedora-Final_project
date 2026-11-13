@@ -23,7 +23,7 @@ def kb():
 
 @pytest.fixture
 def registry():
-    return build_registry(MockDataProvider())
+    return build_registry(MockDataProvider(), allow_unscoped_calls=True)
 
 
 def test_every_json_file_loads(kb):

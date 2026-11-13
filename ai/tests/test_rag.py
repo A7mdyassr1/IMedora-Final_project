@@ -337,7 +337,7 @@ def rag_registry(indexed, monkeypatch):
     retriever, _, store, processed = indexed
     runtime = rag_factory.RagRuntime(retriever, store, load_registry(processed))
     monkeypatch.setattr("ai.tools.rag_tools.rag_tools.get_rag_runtime", lambda: runtime)
-    return build_registry(MockDataProvider())
+    return build_registry(MockDataProvider(), allow_unscoped_calls=True)
 
 
 def test_search_documents_tool_returns_labeled_hits(rag_registry):
@@ -363,7 +363,7 @@ def test_empty_index_tells_the_user_how_to_index_instead_of_inventing(tmp_path, 
     store = LocalVectorStore()
     runtime = rag_factory.RagRuntime(RAGRetriever(MockEmbeddingService(64), store), store, {})
     monkeypatch.setattr("ai.tools.rag_tools.rag_tools.get_rag_runtime", lambda: runtime)
-    res = build_registry(MockDataProvider()).call("search_documents", query="anything")
+    res = build_registry(MockDataProvider(), allow_unscoped_calls=True).call("search_documents", query="anything")
     assert res.success is True and res.data["count"] == 0 and "ai.services.rag.ingest" in res.data["message"]
 
 
@@ -371,5 +371,5 @@ def test_a_real_fault_becomes_a_failed_toolresult(monkeypatch):
     def boom():
         raise RuntimeError("index corrupted")
     monkeypatch.setattr("ai.tools.rag_tools.rag_tools.get_rag_runtime", boom)
-    res = build_registry(MockDataProvider()).call("search_documents", query="x")
+    res = build_registry(MockDataProvider(), allow_unscoped_calls=True).call("search_documents", query="x")
     assert res.success is False and "index corrupted" in res.error

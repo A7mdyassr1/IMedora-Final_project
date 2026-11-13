@@ -38,6 +38,27 @@ class ToolErrorCode(str, Enum):
     DATA_CONFLICT = "DATA_CONFLICT"
 
 
+class ExecutionStatus(str, Enum):
+    """Outcome of an agent or orchestrated run (Phase AI-9). Failures are never reported as empty results."""
+    SUCCESS = "SUCCESS"
+    DENIED = "DENIED"
+    INVALID_INPUT = "INVALID_INPUT"
+    NOT_FOUND = "NOT_FOUND"
+    DATA_CONFLICT = "DATA_CONFLICT"
+    TOOL_ERROR = "TOOL_ERROR"
+    SERVICE_UNAVAILABLE = "SERVICE_UNAVAILABLE"
+
+
+STATUS_FOR_TOOL_ERROR = {
+    ToolErrorCode.DATA_NOT_FOUND: ExecutionStatus.NOT_FOUND,
+    ToolErrorCode.INVALID_INPUT: ExecutionStatus.INVALID_INPUT,
+    ToolErrorCode.PERMISSION_DENIED: ExecutionStatus.DENIED,
+    ToolErrorCode.TOOL_EXECUTION_ERROR: ExecutionStatus.TOOL_ERROR,
+    ToolErrorCode.SERVICE_UNAVAILABLE: ExecutionStatus.SERVICE_UNAVAILABLE,
+    ToolErrorCode.DATA_CONFLICT: ExecutionStatus.DATA_CONFLICT,
+}
+
+
 class ToolResult(BaseModel):
     tool_name: str
     success: bool
@@ -45,6 +66,12 @@ class ToolResult(BaseModel):
     error: Optional[str] = None
     error_code: Optional[ToolErrorCode] = Field(
         default=None, description="None when data was returned; otherwise the reason there is none."
+    )
+    reason_code: Optional[str] = Field(
+        default=None, description="Authorization/validation reason (AI-9), e.g. HOSPITAL_SCOPE_DENIED."
+    )
+    scope: Optional[Dict[str, Any]] = Field(
+        default=None, description="Trusted scope the call ran under: scope level, hospital_ids, organization_id."
     )
 
 
@@ -54,3 +81,8 @@ class AgentResult(BaseModel):
     output: Optional[str] = None
     tool_results: List[ToolResult] = Field(default_factory=list)
     error: Optional[str] = None
+    status: Optional[ExecutionStatus] = None
+    error_code: Optional[str] = Field(default=None, description="Structured error code when not successful (AI-9).")
+    response: Optional[Any] = Field(
+        default=None, description="The agent's full response object (for the chatbot: a ChatResponse with sources)."
+    )

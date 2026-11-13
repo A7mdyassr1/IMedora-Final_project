@@ -38,6 +38,13 @@ class MockDataProvider(DataProvider):
         h = data.HOSPITALS.get(hospital_id)
         return h["name"] if h else None
 
+    def _tenant(self, device_id: str) -> dict:
+        """hospital_id / organization_id of the device a record belongs to (Phase AI-9)."""
+        device = data.DEVICES.get(device_id) or {}
+        hospital_id = device.get("hospital_id")
+        hospital = data.HOSPITALS.get(hospital_id) or {}
+        return {"hospital_id": hospital_id, "organization_id": hospital.get("organization_id")}
+
     def _department_name(self, department_id: Optional[str]) -> Optional[str]:
         d = data.DEPARTMENTS.get(department_id) if department_id else None
         return d["name"] if d else None
@@ -57,13 +64,14 @@ class MockDataProvider(DataProvider):
         return DeviceContext(
             device_id=raw["device_id"], device_code=raw["device_code"], name=raw["name"],
             hospital_id=raw["hospital_id"], hospital_name=self._hospital_name(raw["hospital_id"]),
+            organization_id=self._tenant(raw["device_id"])["organization_id"],
             department_name=self._department_name(raw.get("department_id")), status=raw["status"],
         )
 
     def _to_device_profile(self, raw: dict) -> DeviceProfile:
         return DeviceProfile(
             device_id=raw["device_id"], device_code=raw["device_code"], name=raw["name"],
-            serial_number=raw.get("serial_number"), qr_identifier=raw["qr_identifier"],
+            serial_number=raw.get("serial_number"), qr_identifier=raw["qr_identifier"], **self._tenant(raw["device_id"]),
             manufacturer=raw.get("manufacturer"), model_name=raw.get("model_name"), category=raw.get("category"),
             status=raw["status"], criticality=raw["criticality"],
             current_risk_level=self._current_risk_level(raw["device_id"]),
@@ -78,7 +86,8 @@ class MockDataProvider(DataProvider):
 
     def _to_maintenance_event(self, raw: dict) -> MaintenanceEvent:
         return MaintenanceEvent(
-            record_id=raw["record_id"], device_id=raw["device_id"], maintenance_type=raw["maintenance_type"],
+            record_id=raw["record_id"], device_id=raw["device_id"], **self._tenant(raw["device_id"]),
+            maintenance_type=raw["maintenance_type"],
             description=raw["description"], performed_at=_parse_dt(raw["performed_at"]),
             performed_by=raw.get("performed_by"), ticket_id=raw.get("ticket_id"),
             schedule_id=raw.get("schedule_id"), parts_used=raw.get("parts_used", []),
@@ -87,7 +96,7 @@ class MockDataProvider(DataProvider):
     def _to_ticket_context(self, raw: dict) -> TicketContext:
         device = data.DEVICES.get(raw["device_id"])
         return TicketContext(
-            ticket_id=raw["ticket_id"], device_id=raw["device_id"],
+            ticket_id=raw["ticket_id"], device_id=raw["device_id"], **self._tenant(raw["device_id"]),
             device_code=device["device_code"] if device else None,
             problem_description=raw["problem_description"], priority=raw["priority"], status=raw["status"],
             reported_by=raw.get("reported_by"), created_at=_parse_dt(raw["created_at"]),
@@ -96,13 +105,15 @@ class MockDataProvider(DataProvider):
 
     def _to_risk_context(self, raw: dict) -> RiskContext:
         return RiskContext(
-            assessment_id=raw["assessment_id"], device_id=raw["device_id"], risk_level=raw["risk_level"],
+            assessment_id=raw["assessment_id"], device_id=raw["device_id"], **self._tenant(raw["device_id"]),
+            risk_level=raw["risk_level"],
             assessed_at=_parse_dt(raw["assessed_at"]), assessed_by=raw.get("assessed_by"), notes=raw.get("notes"),
         )
 
     def _to_qa_context(self, raw: dict) -> QAContext:
         return QAContext(
-            qa_id=raw["qa_id"], device_id=raw["device_id"], record_type=raw["record_type"], status=raw["status"],
+            qa_id=raw["qa_id"], device_id=raw["device_id"], **self._tenant(raw["device_id"]),
+            record_type=raw["record_type"], status=raw["status"],
             performed_at=_parse_dt(raw["performed_at"]), performed_by=raw.get("performed_by"),
             findings=raw.get("findings"), next_due_date=_parse_date(raw.get("next_due_date")),
         )
@@ -112,6 +123,7 @@ class MockDataProvider(DataProvider):
         return InventoryContext(
             part_id=raw["part_id"], part_name=part["part_name"], part_number=part["part_number"],
             hospital_id=raw["hospital_id"], hospital_name=self._hospital_name(raw["hospital_id"]),
+            organization_id=(data.HOSPITALS.get(raw["hospital_id"]) or {}).get("organization_id"),
             quantity_on_hand=raw["quantity_on_hand"], reorder_threshold=raw.get("reorder_threshold"),
         )
 
@@ -183,13 +195,13 @@ class MockDataProvider(DataProvider):
     def get_next_maintenance(self, device_id: str) -> Optional[MaintenanceSchedule]:
         for s in data.MAINTENANCE_SCHEDULES.values():
             if s["device_id"] == device_id:
-                return MaintenanceSchedule(**s)
+                return MaintenanceSchedule(**s, **self._tenant(s["device_id"]))
         return None
 
     def get_preventive_maintenance_status(self, device_id: str) -> Optional[MaintenanceSchedule]:
         for s in data.MAINTENANCE_SCHEDULES.values():
             if s["device_id"] == device_id and s["maintenance_type"] == "preventive":
-                return MaintenanceSchedule(**s)
+                return MaintenanceSchedule(**s, **self._tenant(s["device_id"]))
         return None
 
     def get_corrective_maintenance_history(self, device_id: str) -> List[MaintenanceEvent]:

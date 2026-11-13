@@ -13,7 +13,7 @@ from ai.tools.registry import ALL_TOOLS, build_registry
 
 @pytest.fixture
 def registry():
-    return build_registry(MockDataProvider())
+    return build_registry(MockDataProvider(), allow_unscoped_calls=True)
 
 
 # ---------------------------------------------------------------------
@@ -186,7 +186,7 @@ class ExplodingProvider(MockDataProvider):
 
 
 def test_provider_exception_becomes_failed_toolresult():
-    registry = build_registry(ExplodingProvider())
+    registry = build_registry(ExplodingProvider(), allow_unscoped_calls=True)
     result = registry.call("get_device", device_id="dev-001")
     assert result.success is False
     assert "ConnectionError" in result.error
@@ -222,7 +222,7 @@ def _raising(exc):
     class P(MockDataProvider):
         def get_device(self, device_id):
             raise exc
-    return build_registry(P())
+    return build_registry(P(), allow_unscoped_calls=True)
 
 
 @pytest.mark.parametrize("exc, code", [
@@ -280,7 +280,7 @@ class CountingProvider(MockDataProvider):
 ])
 def test_invalid_arguments_are_rejected_before_the_tool_runs(kwargs, message):
     provider = CountingProvider()
-    result = build_registry(provider).call("search_devices", **kwargs)
+    result = build_registry(provider, allow_unscoped_calls=True).call("search_devices", **kwargs)
     assert result.success is False and result.error_code == ToolErrorCode.INVALID_INPUT
     assert message in result.error
     assert provider.calls == 0
@@ -289,7 +289,7 @@ def test_invalid_arguments_are_rejected_before_the_tool_runs(kwargs, message):
 @pytest.mark.parametrize("limit", ["5", 5.0, "  5 "])
 def test_numbers_given_as_text_or_whole_floats_are_accepted(limit):
     provider = CountingProvider()
-    result = build_registry(provider).call("search_devices", query="vent", limit=limit)
+    result = build_registry(provider, allow_unscoped_calls=True).call("search_devices", query="vent", limit=limit)
     assert result.success is True and provider.calls == 1
 
 
