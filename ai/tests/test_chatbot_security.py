@@ -268,8 +268,11 @@ def test_a_cached_value_without_a_source_record_is_unconfirmed():
 
 
 def test_an_unconfirmed_value_the_reply_does_not_use_adds_no_note():
-    agent, _ = agent_with(None, plan(("get_device_profile", {"device_id": "dev-004"})), NO_MORE_TOOLS, "It is active.")
-    assert agent.chat("Is DEV-004 active?").message == "It is active."
+    # AI-10: the scripted reply was "It is active.", which contradicts DEV-004's record (under_maintenance) and is now
+    # flagged by the grounding check (see test_grounding_chatbot.py). A correct reply keeps this test's AI-8.1 intent.
+    agent, _ = agent_with(None, plan(("get_device_profile", {"device_id": "dev-004"})), NO_MORE_TOOLS,
+                          "It is under maintenance.")
+    assert agent.chat("Is DEV-004 active?").message == "It is under maintenance."
 
 
 def test_consistent_records_raise_no_issues():

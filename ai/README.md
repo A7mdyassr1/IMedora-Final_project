@@ -147,12 +147,151 @@ python -m pytest ai/tests/ -v
     `test_agent_architecture.py`).
   - Isolation still depends on the backend and database: see the AI-9
     report.
-- **Phase AI-10 – AI-12 (next):** grounding verification; Knowledge,
-  Analytics and Report agents; orchestrator routing.
+- **Phase AI-10 (implemented; acceptance pending - not approved yet):**
+  grounded answers and anti-hallucination checks (`ai/grounding/`,
+  internal - the public `ChatResponse` is unchanged). Delivered as AI-10
+  and four corrective sub-phases (AI-10.1 - AI-10.4) below.
+  - After the model answers, the reply is checked in code, sentence by
+    sentence, against the evidence of that request: database records from
+    the AI-9 tool session, retrieved document passages, the knowledge base,
+    the lookups that were made, and the conversation. No tool and no model
+    is called by the check, so it cannot widen scope or be steered by text.
+  - Checked: dates (matched to the kind of date: due / last performed /
+    warranty / installation / created / resolved / assessed; times compared
+    in the stated timezone), numbers with units (exact conversions only;
+    months, years and temperatures are never converted; rounding to the
+    reply's precision is accepted and marked), counts, totals and shares
+    recomputed from the lists returned, calculations written in the reply,
+    ids, statuses / risk levels / priorities / QA results, "there are no
+    ..." statements, document and page citations, and claims that the
+    records or a document were consulted.
+  - Hospital facts are supported only by records; documents only by a
+    retrieved passage that contains the value AND is about the same thing;
+    what the user said is `USER_PROVIDED`, never verified; general
+    statements are allowed as general knowledge. Conflicts between records
+    or between documents are reported with every value, never resolved.
+  - The reply is never rewritten: problems are appended as a
+    "Fact check (added automatically)" note. The `GroundingResult` (claims,
+    evidence references with tool / record / field / hospital /
+    organization or document / page / chunk, statuses) is on `ChatTurn`
+    and logged as counts only.
+  - 67 new tests (`test_grounding.py`, `test_grounding_chatbot.py`).
+  - *AI-10 limitations:* the checks are rule-based. A sentence with no
+    checkable value (a date, number, id, status, citation, calculation or
+    "none" statement) is not verified; paraphrased or implied facts,
+    wrong reasoning and wrong advice are not detected; English only.
+    Document scoping by hospital/organization is still a backend
+    dependency (AI-9).
+- **Phase AI-10.1:** grounding reliability and Arabic safety, from the
+  AI-10 audit (D1-D12, F1-F5).
+  - *Arabic safety:* a reply containing any Arabic-script character
+    (Arabic or mixed with English) gets no automatic verdict at all, and a
+    fixed bilingual "not checked automatically" note when the request used
+    records/documents or the reply has digits or ids. Extraction is
+    ASCII-only, so Arabic-Indic digits, ٫ and ٪ are never parsed.
+  - *Numbers:* a number is verified only by the field the sentence names,
+    by an explicit non-count unit (hours, days, %...) against a value the
+    records hold, or as a count of the same thing ("3 open tickets" is
+    never a count of devices). Digits inside text count only with their
+    label ("Room 201"). Tool arguments and their echoes (`filters_applied`,
+    `min_tickets`, `limit`, `within_days`...) are never evidence.
+  - *Records and dates:* "it" refers to the device named before (else the
+    device the chat was opened from); an unnamed subject with disagreeing
+    records is ambiguous. Calibration/inspection due dates are distinct
+    from maintenance due dates; a bare year is checked against the
+    record's date of that kind; "current risk" is the latest assessment;
+    maintenance records are no longer typed as tickets; ids without digits
+    returned by the request (`part-filter`) are recognised.
+  - *"There are none":* needs a successful lookup that covered the device
+    (device-specific or a complete list - not a search or a capped list)
+    AND a record of the request showing the device is in the user's
+    hospitals. Tool arguments alone never suffice; out-of-scope devices
+    (which AI-9 answers with an empty list) stay unverified.
+  - *Whole reply:* a conflict counts as reported when all its values
+    appear anywhere in the reply; a reply giving two values for the same
+    record field is flagged as contradicting itself. "As you mentioned X"
+    no longer hides a contradiction unless the sentence distances itself.
+  - *Provenance:* document references keep retrieval score, query and a
+    cleaned title; every retrieved document is listed; document ids are
+    valid citations (an unretrieved `doc-...` id is a fabricated source).
+  - *Other:* UTC offsets are converted, named local zones are left
+    unchecked, rate units (mL/h) are never matched to plain volumes,
+    ambiguous slash dates (01/12/2026) get a note, shares do not span
+    clauses. The answer prompt no longer claims every reply is checked.
+  - Tests: `test_grounding_regressions.py` (69), `test_grounding_tools.py`
+    (137: every registry tool on its real output, through the AI-9
+    session).
+- **Phase AI-10.2:** subject resolution, units and hospital counts.
+  - "It" / "the device" is the device named before (in the reply, the
+    question, then earlier turns), else the device the chat was opened
+    from; records can be named by name ("the HEPA Filter"). When several
+    devices could be meant and disagree, statuses, dates and numbers are
+    all flagged as ambiguous.
+  - A measured value (hours, days, %) is verified only with its unit
+    stated ("The MTTR is 48" -> missing unit); counts need none.
+  - Hospital counts ("12 ventilators in the ICU") are recounted only from
+    a complete list returned by the AI-9 session whose filters match what
+    the sentence counts; another tenant's hospital is never counted.
+  - Tests: `test_grounding_ai102.py` (36).
+- **Phase AI-10.3:** per-device binding and context.
+  - "DEV-010 and DEV-011 are active" is checked against each device's own
+    records; one device never validates another.
+  - A device named earlier whose records were not returned for this
+    request makes "it" UNVERIFIABLE - it is never silently replaced by
+    the opened device; several such devices -> AMBIGUOUS.
+  - Units must match the named field's dimension (incompatible and
+    unrecognised units are rejected); hospitals are identified only
+    through records inside the trusted scope; unknown places, unverifiable
+    department/status/risk filters and search counts are UNVERIFIABLE.
+  - Tests: `test_grounding_ai103.py` (34).
+- **Phase AI-10.4:** the two false-VERIFIED defects of the AI-10.3 audit.
+  - Joint counts: "together / combined / in total" is the sum across the
+    devices, "each / both" is checked per device, and a plain joint count
+    ("DEV-010 and DEV-011 have 2 open tickets") is AMBIGUOUS. Per-device
+    counts come only from complete lists (a confirmed device with no
+    matching record counts as 0); searches and analytics totals are
+    never added up.
+  - Identifying the subject is not verifying the claim: a sentence is
+    graded on its claim checks, and a qualifier IMedora does not record
+    ("operational", "broken", "new", "overdue") is UNVERIFIABLE - it is
+    not mapped to a status. Log summaries count verified ids as
+    `subject_identified`, not `supported`.
+  - Tests: `test_grounding_ai104.py` (50, including the final user-visible
+    answer through the backend entry point).
+- *What the final answer guarantees:* the model's text is kept exactly as
+  written (no rewriting has been approved); every flagged claim -
+  contradicted, misattributed, ambiguous, unverifiable, unsupported - gets
+  a line in the "Fact check (added automatically)" note with its real
+  status. The answer body can therefore still contain a wrong sentence,
+  followed by the note that marks it. The public status stays `SUCCESS`
+  and the public contract has no per-claim verdicts, so a client can only
+  detect a flagged answer through the note.
+- *Known limitations (AI-10 as a whole):* rule-based and English-only
+  (Arabic/mixed replies are left unchecked with a note); sentences with no
+  recognised claim pattern are not checked (they are graded UNVERIFIABLE
+  internally, but get no note); qualifier synonyms are not interpreted
+  ("operational" is not read as "active"); places are only recognised when
+  capitalised after "at/in/within/across"; record names must be written as
+  stored; joint counts are limited to records (tickets, assessments,
+  calibrations, maintenance events); document relevance is word overlap;
+  document isolation by hospital/organization is still a backend
+  dependency.
+- *Real-model validation: NOT done.* All grounding results above come from
+  a scripted mock model with real tools on mock data. A real-provider
+  procedure exists but has not passed (the configured provider account had
+  no credit when it was attempted):
+
+      IMEDORA_REAL_MODEL_TEST=1 python -m pytest ai/tests/test_real_model_integration.py -v -rs
+
+  It is skipped by default, calls the paid API in `ai/.env`, and fails
+  (never skips) if the provider errors.
+- **Phase AI-11 – AI-12 (next):** Knowledge, Analytics and Report agents;
+  orchestrator routing.
 - **Phase AI-13:** evaluation framework.
 - **Phase AI-14:** CLI.
 - **Phase AI-15:** final integration test.
 
-**450 tests passing** against the mock implementation, no external
-services required. Passing tests show what the code guarantees with a
-scripted mock model; they do not show how a real model behaves.
+**849 tests: 844 passing and 5 skipped** (the opt-in real-provider tests)
+against the mock implementation, no external services required. Passing
+tests show what the code guarantees with a scripted mock model; they do
+not show how a real model behaves.

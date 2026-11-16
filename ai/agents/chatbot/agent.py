@@ -13,6 +13,11 @@ Chatbot Agent (Phase AI-8; hardened in AI-8.1): answers one user message, ground
              untrusted blocks (ai/agents/untrusted.py); system rules are only in the system prompt. If lookups
              FAILED and no data came back, a fixed message is returned and the model is not asked at all.
 5. ENFORCE - a conflict the reply doesn't state, or an unconfirmed value it uses, is appended as a data-check note.
+6. GROUND  - (AI-10, ai/grounding/) the model's reply is checked in code, claim by claim, against the evidence of
+             this request: dates, numbers and units, ids, statuses, calculations, document/page citations and
+             "there are none" statements. Contradicted, misattributed, unsupported or conversation-only facts,
+             conflicts and citations of things that were not retrieved are appended as a "Fact check" note - the
+             reply itself is never rewritten. The GroundingResult is kept on ChatTurn (internal).
 
 source_type, sources, data_available and issues on the ChatResponse are decided in code, never by the model.
 
@@ -20,7 +25,8 @@ The agent refuses to run without a valid TrustedAuthContext (fail closed); the c
 created and the same object is used for every tool call. The model sees only the authorized hospital ids - never
 the user's identity, permissions or the signed token.
 
-Not covered here: claim-by-claim verification of the reply against the data (planned for AI-10).
+Grounding is deterministic and conservative: it checks what can be checked in code and does not understand free
+prose (see "AI-10 limitations" in ai/README.md).
 """
 import json
 import logging
@@ -34,6 +40,7 @@ from pydantic import BaseModel, Field
 from ai.agents.chatbot.consistency import cross_check_calls, find_issues
 from ai.agents.prompts import load_prompt
 from ai.agents.untrusted import fence, new_boundary, planner_view
+from ai.grounding import Grounder, GroundingResult, render_note
 from ai.models.agent import AgentResult, ExecutionStatus, ToolErrorCode, ToolResult
 from ai.models.chat import ChatMessage, ChatResponse, ChatRole, ResponseIssue, SourceType
 from ai.services.llm.base import LLMService
@@ -87,6 +94,7 @@ class ChatTurn:
     response: ChatResponse
     tool_results: List[ToolResult]
     retrieval_failed: bool = False  # no data because lookups failed; a fixed reply was returned
+    grounding: Optional[GroundingResult] = None  # AI-10, internal: claim-by-claim check of the model's reply
 
 
 @dataclass
@@ -199,6 +207,7 @@ class ChatbotAgent:
         issues = self._tool_issues(executed) + find_issues([(e.call.tool, e.call.arguments, e.result) for e in executed])
         source_type, sources, available = classify_sources(self.registry, results)
         failed = not available and any(result_status(r) in SYSTEM_FAILURES for r in results)
+        grounding: Optional[GroundingResult] = None
         if failed:
             message = self._retrieval_failed_message(executed)  # nothing to ground an answer on: don't ask the model
         else:
@@ -207,15 +216,20 @@ class ChatbotAgent:
             message = self.llm.generate(prompt, system).strip()
             if not message:
                 raise LLMError("The model returned an empty answer.")
+            grounding = self._ground(message, executed, question, history, issues, device_id)  # the model's own words
             message = self._enforce_data_checks(message, issues)
+            note = render_note(grounding)
+            if note:
+                message = f"{message}\n\n{note}"
 
         logger.info(
-            "chatbot tools=%s source_type=%s data_available=%s issues=%s retrieval_failed=%s",
+            "chatbot tools=%s source_type=%s data_available=%s issues=%s retrieval_failed=%s grounding=%s",
             [r.tool_name for r in results], source_type.value, available, [i.code.value for i in issues], failed,
+            grounding.summary() if grounding else None,  # counts only: no reply text, no evidence values
         )
         response = ChatResponse(message=message, source_type=source_type, sources=sources,
                                 data_available=available, issues=issues)
-        return ChatTurn(response, results, retrieval_failed=failed)
+        return ChatTurn(response, results, retrieval_failed=failed, grounding=grounding)
 
     def run(self, question: str, device_id: Optional[str] = None, history: Sequence[ChatMessage] = ()) -> AgentResult:
         """Same as respond(), in the common AgentResult envelope. Never raises."""
@@ -301,6 +315,22 @@ class ChatbotAgent:
             if tool in self.allowed_tools and self.registry.has(tool):
                 done.append(_Executed(ToolCall(tool=tool, arguments=args), session.execute(tool, args), True))
         return done
+
+    # ---- grounding (AI-10) ----
+    def _ground(self, message: str, executed: Sequence[_Executed], question: str, history: Sequence[ChatMessage],
+                issues: Sequence[ResponseIssue], device_id: Optional[str]) -> GroundingResult:
+        """Reads only this request's evidence (already authorized and scoped by the ToolSession); calls nothing."""
+        registry = self.registry
+
+        def category_of(tool: str) -> Optional[str]:
+            return registry.get(tool).category if registry.has(tool) else None
+
+        turns = [("user" if m.role == ChatRole.user else "assistant", m.content)
+                 for m in history if m.role in (ChatRole.user, ChatRole.assistant)]
+        return Grounder(category_of).ground(
+            message, [(e.call.tool, e.call.arguments, e.result, e.cross_check) for e in executed],
+            question=question, history=turns, issues=issues, focus_ids=[device_id] if device_id else [],
+        )
 
     # ---- issues and safeguards ----
     def _tool_issues(self, executed: Sequence[_Executed]) -> List[ResponseIssue]:
