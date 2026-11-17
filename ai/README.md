@@ -19,8 +19,34 @@ cp ai/.env.example ai/.env
 ```
 
 Every setting defaults to a mock implementation, so this step isn't
-required until a real LLM/embedding provider is wired up in a later
-phase.
+required until a real LLM/embedding provider is wired up.
+
+**Which `.env` is read (Phase AI-11.1).**
+
+- `AI_ENV_FILE` (absolute path) if set; otherwise `ai/.env` in
+  development; no file at all in `test` and `production` (process
+  environment variables only). The working directory never selects a
+  file.
+- Environment variables always override the file. `AI_ENVIRONMENT`
+  (`development` - the default -, `test`, `production`) and
+  `AI_ENV_FILE` are read from the process environment, never from a file.
+- One rule for every entry point: `ai/runtime/environment.py` decides,
+  `ai/config.py` applies it (`get_settings()` / `load_settings()`), and
+  the startup, `build_chatbot_agent()`, `build_request_handler()`, the
+  provider factories, scripts and tests all go through `get_settings()`.
+  `AISettings()` built directly reads no file at all.
+- The test suite runs with `AI_ENVIRONMENT=test` by default
+  (`ai/tests/conftest.py`), so it never reads `ai/.env` or the root
+  `.env`, and provider variables exported in your shell are removed for
+  the test process.
+
+The root `.env` is for `DATABASE_URL` (Alembic and the seed scripts load
+it with `load_dotenv()`). `docker-compose.yml` also passes the root
+`.env` to the `frontend`, `backend` and `ai` services, so an
+`LLM_API_KEY` there would reach all three containers. Keep AI settings
+(`LLM_*`, `DATA_PROVIDER`, `EMBEDDING_*`...) out of it: the AI layer no
+longer reads it, and the guarded startup reports AI settings found there
+(a warning in development, a refusal in production).
 
 ## 3. Run the tests
 
@@ -37,6 +63,7 @@ python -m pytest ai/tests/ -v
 | Get a working DataProvider in a script/REPL | `from ai.services.data.factory import get_data_provider` |
 | Call a tool by name | `build_registry(get_data_provider()).call("get_device", device_id="dev-001")` |
 | Ask the chatbot | `from ai.agents.chatbot import build_chatbot_agent; build_chatbot_agent().chat("Status of DEV-001?")` |
+| Build the backend entry point (guarded) | `from ai.runtime.startup import build_guarded_request_handler; build_guarded_request_handler()` |
 
 ## Progress
 
@@ -147,7 +174,8 @@ python -m pytest ai/tests/ -v
     `test_agent_architecture.py`).
   - Isolation still depends on the backend and database: see the AI-9
     report.
-- **Phase AI-10 (implemented; acceptance pending - not approved yet):**
+- **Phase AI-10 (accepted - AI-10 through AI-10.4 committed as `b6c574b`;
+  acceptance was still pending when this entry was first written):**
   grounded answers and anti-hallucination checks (`ai/grounding/`,
   internal - the public `ChatResponse` is unchanged). Delivered as AI-10
   and four corrective sub-phases (AI-10.1 - AI-10.4) below.
@@ -175,7 +203,7 @@ python -m pytest ai/tests/ -v
     evidence references with tool / record / field / hospital /
     organization or document / page / chunk, statuses) is on `ChatTurn`
     and logged as counts only.
-  - 67 new tests (`test_grounding.py`, `test_grounding_chatbot.py`).
+  - 68 new tests (`test_grounding.py`, `test_grounding_chatbot.py`).
   - *AI-10 limitations:* the checks are rule-based. A sentence with no
     checkable value (a date, number, id, status, citation, calculation or
     "none" statement) is not verified; paraphrased or implied facts,
@@ -281,17 +309,79 @@ python -m pytest ai/tests/ -v
   procedure exists but has not passed (the configured provider account had
   no credit when it was attempted):
 
-      IMEDORA_REAL_MODEL_TEST=1 python -m pytest ai/tests/test_real_model_integration.py -v -rs
+      AI_ENV_FILE=<absolute path to ai/.env> IMEDORA_REAL_MODEL_TEST=1 python -m pytest ai/tests/test_real_model_integration.py -v -rs
 
-  It is skipped by default, calls the paid API in `ai/.env`, and fails
-  (never skips) if the provider errors.
+  It is skipped by default and fails (never skips) if the provider
+  errors. Since AI-11.1 the test suite runs with `AI_ENVIRONMENT=test`,
+  which reads no env file: `AI_ENV_FILE` (or the settings exported in
+  the shell) is **required** - without it the model is the mock and the
+  test fails on purpose. (Before AI-11.1 this procedure read the `.env`
+  of the working directory - the root `.env` from the root - not
+  `ai/.env`.)
+- **Phase AI-11.1:** configuration resolution, secret protection and
+  production guard (`ai/runtime/`, `ai/config.py` - changed with explicit
+  approval - and `ai/tests/conftest.py`; `ai/security/`,
+  `ai/integration/`, `ai/grounding/` and the public contracts are
+  unchanged).
+  - *Resolution*: one rule ("Which `.env` is read" above), decided in
+    `ai/runtime/environment.py` (pure: no `ai.config` import) and applied
+    in `ai/config.py` - dependencies run one way, `config ->
+    runtime.environment -> runtime.errors`. Nothing is mutated at
+    runtime: no class configuration, no process environment (a first
+    version changed `AISettings.model_config["env_file"]` at startup; the
+    AI-11.1 review removed it - it was process-global, order-dependent
+    and not thread-safe). `get_settings()` stays an `lru_cache`; the
+    startup and, in production, the factories refuse cached settings
+    that no longer match a fresh load (`SETTINGS_MISMATCH`, e.g. loaded
+    as development before `AI_ENVIRONMENT=production` was set).
+  - *Secret protection*: `llm_api_key` is a `SecretStr`, masked in
+    `repr`/`str`/f-strings/logging, `model_dump()` and
+    `model_dump_json()`; `llm_api_key_value()` unwraps it only where the
+    provider SDK is created. `hide_input_in_errors` keeps rejected values
+    out of pydantic errors, and `get_settings()` raises
+    `INVALID_SETTINGS` naming the variables only, with no chained error.
+  - *Guard* (`guard.py`): with `AI_ENVIRONMENT=production` the startup
+    refuses mock LLM / data / embedding providers, placeholder model
+    names, a missing `LLM_API_KEY`, a missing `AI_AUTH_PUBLIC_KEY_FILE`,
+    the local test issuer, an injected verifier, an unselected `.env`
+    that defines AI settings, and a document index built with mock (or
+    different) embeddings - all checked before anything is built, then
+    again on the built instances, identified by exact class against an
+    allow-list. An unknown `AI_ENVIRONMENT` value is an error.
+  - *Other entry points* (`build_request_handler`, `build_chatbot_agent`,
+    `get_llm_service`, `get_data_provider`, `build_embedding_service`,
+    scripts): in production the three factories refuse a mock setting
+    and settings that differ from a fresh load, and the
+    mock classes refuse to be constructed at all (`__new__`, so
+    subclasses too) - a mock cannot be injected into
+    `build_request_handler(llm=..., provider=...)` either.
+  - *Diagnostics* (`startup.py`, logger `imedora.ai.runtime`): one line
+    with the environment, env-file source, provider settings and
+    implementation classes, a sanitised model id, the endpoint host only,
+    embedder identifiers, guard result and violation codes. Never keys,
+    tokens, URLs with credentials, or environment dumps.
+  - **Production is still refused today:** no production `DataProvider`
+    exists (the backend is not built) and the shipped document index uses
+    mock embeddings. The guard reports exactly that.
+  - **Production blocker (AI-9, not fixed):** `build_request_handler()`
+    called directly in production still accepts an injected
+    `LocalContextIssuer` (test) verifier and skips the startup's auth
+    and index checks. Closing it needs a change in `ai/security/` or
+    `ai/integration/`. Only `build_guarded_request_handler()` refuses an
+    injected verifier.
+  - *Residual:* only the API key is a secret type. `llm_base_url` and
+    `backend_api_base_url` are plain strings (diagnostics log the host
+    only); `llm_api_key_value()` and `get_secret_value()` return the key
+    by design; pickling a settings object keeps the key.
+  - Tests: `test_runtime_config.py` (154; the six former strict `xfail`
+    leak tests now pass unchanged).
 - **Phase AI-11 – AI-12 (next):** Knowledge, Analytics and Report agents;
   orchestrator routing.
 - **Phase AI-13:** evaluation framework.
 - **Phase AI-14:** CLI.
 - **Phase AI-15:** final integration test.
 
-**849 tests: 844 passing and 5 skipped** (the opt-in real-provider tests)
+**1003 tests: 998 passing and 5 skipped** (the opt-in real-provider tests)
 against the mock implementation, no external services required. Passing
 tests show what the code guarantees with a scripted mock model; they do
 not show how a real model behaves.

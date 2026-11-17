@@ -17,6 +17,11 @@ from ai.services.text_utils import tokenize
 
 
 class MockEmbeddingService(EmbeddingService):
+    def __new__(cls, *args, **kwargs):
+        from ai.runtime.guard import refuse_mock_construction
+        refuse_mock_construction("embedding", cls)  # AI-11.1: no mock exists when AI_ENVIRONMENT=production
+        return super().__new__(cls)
+
     def __init__(self, dimensions: int = 512):
         if dimensions < 8:
             raise ValueError("dimensions must be >= 8")
@@ -62,6 +67,8 @@ class LocalEmbeddingService(EmbeddingService):
 
 def build_embedding_service(settings: AISettings = None) -> EmbeddingService:
     s = settings or get_settings()
+    from ai.runtime.guard import check_factory_settings
+    check_factory_settings(s, "EMBEDDING_PROVIDER")  # AI-11.1: production refuses mocks and stale or forged settings
     if s.embedding_provider == "mock":
         return MockEmbeddingService(s.mock_embedding_dimensions)
     if s.embedding_provider == "local":

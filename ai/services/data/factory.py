@@ -13,6 +13,8 @@ from ai.services.data.mock_provider import MockDataProvider
 
 def get_data_provider() -> DataProvider:
     settings = get_settings()
+    from ai.runtime.guard import check_factory_settings
+    check_factory_settings(settings, "DATA_PROVIDER")  # AI-11.1: production refuses mocks and stale or forged settings
     if settings.data_provider == "mock":
         return MockDataProvider()
     if settings.data_provider == "backend":

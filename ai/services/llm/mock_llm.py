@@ -21,6 +21,11 @@ from ai.services.llm.errors import LLMNotConfiguredError
 class MockLLMService(BaseLLMService):
     provider_name = "mock"
 
+    def __new__(cls, *args: Any, **kwargs: Any):
+        from ai.runtime.guard import refuse_mock_construction
+        refuse_mock_construction("llm", cls)  # AI-11.1: no mock exists when AI_ENVIRONMENT=production
+        return super().__new__(cls)
+
     def __init__(self, responses: Optional[List[str]] = None, handler: Optional[Callable[[str, Optional[str]], str]] = None):
         self._responses = list(responses or [])
         self._handler = handler

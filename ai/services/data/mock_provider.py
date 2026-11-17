@@ -31,6 +31,11 @@ def _parse_date(value: Optional[str]) -> Optional[date]:
 
 
 class MockDataProvider(DataProvider):
+    def __new__(cls, *args, **kwargs):
+        from ai.runtime.guard import refuse_mock_construction
+        refuse_mock_construction("data_provider", cls)  # AI-11.1: no mock exists when AI_ENVIRONMENT=production
+        return super().__new__(cls)
+
     # ------------------------------------------------------------------
     # internal helpers
     # ------------------------------------------------------------------
