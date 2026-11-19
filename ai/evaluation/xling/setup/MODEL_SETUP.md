@@ -140,3 +140,33 @@ facts, not retrieval results. CPU: Windows 11, 8 torch threads.
 Expected to work with the same pins (`torch` CPU wheels for cp313 manylinux from the same index; all other packages
 publish manylinux wheels), and Smart App Control does not exist there. Not executed: validate on Linux / in a container
 before relying on it (the Stage 6 symlink and POSIX RSS paths are also unverified there).
+
+## Truncation findings and options (Stage 7.2; policy decision pending)
+
+`setup/truncation_report.py` -> `setup/truncation_report.json` (chunk ids, pages and counts only; regression tests
+`tests/test_truncation_report.py`, opt-in exact reproduction and adapter cross-check). Counting = the adapter's:
+document prefix + chunk text, special tokens included, no truncation; truncated when > 512.
+
+| | E5 | BGE |
+|---|---|---|
+| Chunks over 512 tokens | 31 / 4,372 | 37 / 4,372 |
+| Max tokens / tokens lost (max) | 633 / 121 | 672 / 160 |
+| Max share of a chunk lost | 19 % | 24 % |
+| Documents (pages) | Anesthesia (267-271) | Anesthesia (5, 6, 15, 35, 72), LIFEPAK 20e (5-8), Decommissioning SOP (5-6) |
+
+Every truncated chunk is a table-of-contents / index page made of dot leaders (dot share 29-73 % against a corpus
+median of 0.9 %); the two models truncate disjoint sets (68 chunks in total) because E5's sentencepiece and BGE's
+WordPiece tokenise spaced and unspaced leaders differently. What is cut off is the tail of navigation lists (heading
+names, page numbers), not procedural text. The frozen corpus (`e03f461a...`) is unchanged.
+
+Options (none implemented; the choice is a human decision):
+
+1. **Keep and record** (current harness behaviour): truncation is counted per index and per query and reported; the
+   lost tail costs only navigation-page heading terms. No change to corpus, index or production. Recommended for the
+   pilot.
+2. **Collapse dot leaders at embedding time** (corpus untouched): changes the embedded text of 144 chunks (3.3 %) and
+   removes truncation completely (max 633 -> 367 E5, 672 -> 388 BGE). Production embeds raw chunk text, so this needs
+   the same normalisation in production to stay comparable, plus a recorded change of the index `document_text` rule.
+3. **Smaller chunking or controlled overlap**: requires re-ingestion, a new corpus version and hash, and production
+   ingestion changes, to fix pages that are navigation-only. Not recommended.
+4. **Longer context**: not available - both models have `max_position_embeddings` 512 (architectural limit).
