@@ -79,6 +79,12 @@ def corpus_reference_errors(dataset: Dataset, corpus: CorpusInfo) -> List[str]:
             for ref in doc.pages:
                 if not corpus.has_page(doc.document_id, ref.page):
                     errors.append(f"{topic.topic_id}: {doc.document_id} page {ref.page} has no chunks in the frozen corpus")
+        for variant in ("EN", "AR", "MIX"):
+            validation = getattr(topic.queries, variant).validation
+            for ref in (validation.evidence_checked if validation else ()):
+                if not corpus.has_page(ref.document_id, ref.page):
+                    errors.append(f"{topic.topic_id}-{variant}: validation evidence {ref.document_id} page {ref.page} "
+                                  "is not in the frozen corpus")
     return errors
 
 

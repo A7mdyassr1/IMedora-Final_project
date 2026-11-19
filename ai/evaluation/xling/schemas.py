@@ -25,7 +25,7 @@ from ai.evaluation.xling.constants import (
 )
 from ai.evaluation.xling.prompt_variants import PromptVariantId
 from ai.evaluation.xling.rules import (
-    BLOCKING, approval_problems, has_arabic, has_latin, iter_free_text, patient_information_findings,
+    BLOCKING, approval_problems, has_arabic, has_latin, iter_free_text, patient_information_findings, trivial_rationale,
 )
 
 _DATASET_SCHEMA_LITERAL = "imedora.xling.dataset/1"
@@ -85,6 +85,11 @@ class QueryOrigin(str, Enum):
     # Stage 8.1: drafted by an AI assistant for human review. Never approvable (rules.approval_problems) and so never
     # final-gate eligible; a human author (a native Arabic speaker for AR / MIX) must write or adopt the query first.
     AI_DRAFT = "ai_draft"
+    # Stage 8.2 (approved decision): an AI draft that a qualified, independent human reviewer has verified (information
+    # need, answerability against the corpus, technical correctness, language / terminology / dialect), possibly
+    # edited, and explicitly accepted responsibility for. The original draft stays recorded (`ai_draft`) for good;
+    # this is never relabelled as human_authored.
+    AI_ASSISTED_HUMAN_VALIDATED = "ai_assisted_human_validated"
 
 
 class Dialect(str, Enum):
@@ -155,6 +160,54 @@ class InformationNeed(_Strict):
         return self
 
 
+class AiDraftRecord(_Strict):
+    """The original AI draft of a query, preserved verbatim once a human has validated it (Stage 8.2)."""
+    text: Text
+    author_id: Identifier
+    dialect: Optional[Dialect] = None
+    code_switched_terms: Tuple[Text, ...] = ()
+    source_dataset_id: Identifier
+    source_dataset_sha256: Sha256
+
+
+class EvidenceRef(_Strict):
+    document_id: Identifier
+    page: int = Field(ge=1)
+
+
+class HumanValidation(_Strict):
+    """A human's validation of an AI draft. Every check must be explicitly affirmed and the rationale must say what was
+    checked: a rubber stamp is rejected. The validator becomes the query's responsible author (`author_id`), so the
+    existing approval rules still require independent approvers on top of the validator."""
+    validator_id: Identifier
+    native_arabic: bool
+    biomedical_role: str = Field(max_length=200)
+    information_need_verified: bool
+    answerability_verified: bool
+    technical_correctness_verified: bool
+    language_dialect_verified: bool
+    responsibility_accepted: bool
+    evidence_checked: Tuple[EvidenceRef, ...] = Field(min_length=1)
+    flags_acknowledged: Tuple[Identifier, ...] = ()
+    rationale: Text
+    at: AwareDatetime
+    packet_id: Identifier
+    row_digest: Sha256
+
+    @model_validator(mode="after")
+    def _not_a_rubber_stamp(self) -> "HumanValidation":
+        unchecked = [name for name in ("information_need_verified", "answerability_verified",
+                                       "technical_correctness_verified", "language_dialect_verified",
+                                       "responsibility_accepted") if getattr(self, name) is not True]
+        if unchecked:
+            raise ValueError(f"validation by {self.validator_id} is incomplete: {', '.join(unchecked)} not affirmed")
+        if not self.biomedical_role.strip():
+            raise ValueError(f"validation by {self.validator_id}: the validator's biomedical role is required")
+        if trivial_rationale(self.rationale):
+            raise ValueError(f"validation by {self.validator_id}: the rationale does not describe a meaningful review")
+        return self
+
+
 class AuthoredQuery(_Strict):
     query_id: Identifier
     text: Text
@@ -162,11 +215,30 @@ class AuthoredQuery(_Strict):
     author_id: Identifier
     dialect: Optional[Dialect] = None
     code_switched_terms: Tuple[Text, ...] = ()
+    ai_draft: Optional[AiDraftRecord] = None          # Stage 8.2: only for ai_assisted_human_validated
+    validation: Optional[HumanValidation] = None      # Stage 8.2: only for ai_assisted_human_validated
 
     @field_validator("text")
     @classmethod
     def _text(cls, value: str) -> str:
         return _non_blank(value, "query text")
+
+    @model_validator(mode="after")
+    def _provenance(self) -> "AuthoredQuery":
+        validated = self.origin is QueryOrigin.AI_ASSISTED_HUMAN_VALIDATED
+        if not validated:
+            if self.ai_draft is not None or self.validation is not None:
+                raise ValueError(f"{self.query_id}: ai_draft / validation records belong only to "
+                                 "ai_assisted_human_validated queries (no silent relabelling of AI content)")
+            return self
+        if self.ai_draft is None or self.validation is None:
+            raise ValueError(f"{self.query_id}: an ai_assisted_human_validated query must keep its original AI draft "
+                             "and the human validation record")
+        if self.validation.validator_id != self.author_id:
+            raise ValueError(f"{self.query_id}: the validator must be the responsible author (author_id)")
+        if self.validation.validator_id == self.ai_draft.author_id:
+            raise ValueError(f"{self.query_id}: the AI drafter cannot validate its own draft")
+        return self
 
 
 class Queries(_Strict):
@@ -179,9 +251,10 @@ class Queries(_Strict):
         en, ar, mix = self.EN, self.AR, self.MIX
         if has_arabic(en.text):
             raise ValueError("EN query must not contain Arabic script")
-        if en.origin not in (QueryOrigin.HUMAN_AUTHORED, QueryOrigin.AI_DRAFT) or en.dialect or en.code_switched_terms:
-            raise ValueError("EN query: origin must be human_authored (or ai_draft), with no dialect or "
-                             "code_switched_terms")
+        if en.origin not in (QueryOrigin.HUMAN_AUTHORED, QueryOrigin.AI_DRAFT, QueryOrigin.AI_ASSISTED_HUMAN_VALIDATED) \
+                or en.dialect or en.code_switched_terms:
+            raise ValueError("EN query: origin must be human_authored (or ai_draft / ai_assisted_human_validated), "
+                             "with no dialect or code_switched_terms")
         if not has_arabic(ar.text):
             raise ValueError("AR query must contain Arabic script")
         if ar.code_switched_terms:
@@ -194,9 +267,12 @@ class Queries(_Strict):
             if term.casefold() not in mix.text.casefold():
                 raise ValueError(f"MIX code_switched_term {term!r} does not occur in the MIX query text")
         for variant in (ar, mix):
-            if variant.origin not in (QueryOrigin.HUMAN_AUTHORED_NATIVE, QueryOrigin.AI_DRAFT):
+            if variant.origin not in (QueryOrigin.HUMAN_AUTHORED_NATIVE, QueryOrigin.AI_DRAFT,
+                                      QueryOrigin.AI_ASSISTED_HUMAN_VALIDATED):
                 raise ValueError("AR and MIX queries must be human_authored_native (authored by a native Arabic "
-                                 "speaker) or an unapprovable ai_draft")
+                                 "speaker), an unapprovable ai_draft, or ai_assisted_human_validated")
+            if variant.validation is not None and not variant.validation.native_arabic:
+                raise ValueError(f"{variant.query_id}: AR / MIX validation requires a native-Arabic validator")
             if variant.dialect is None:
                 raise ValueError("AR and MIX queries must record their dialect")
         if len({en.text, ar.text, mix.text}) != 3:
@@ -374,6 +450,9 @@ class ReviewRecord(_Strict):
     natural: Optional[bool] = None           # AR/MIX: would a native biomedical user phrase it this way?
     at: datetime
     note: str = Field(default="", max_length=1000)
+    # Stage 8.2: SHA-256 of the exact query text reviewed (UTF-8). Required for an approval of an
+    # ai_assisted_human_validated query to count; an approval of different text is stale.
+    reviewed_text_sha256: Optional[Sha256] = None
 
 
 class StatusChange(_Strict):
@@ -400,6 +479,12 @@ class Review(_Strict):
 # ---------------------------------------------------------------------------------------------------------------
 # Topic and dataset
 # ---------------------------------------------------------------------------------------------------------------
+class ReviewFlag(_Strict):
+    """A topic-specific warning every validator of the topic's queries must explicitly acknowledge (Stage 8.2)."""
+    flag_id: Identifier
+    message: Text
+
+
 class Topic(_Strict):
     topic_id: Identifier
     split: Split
@@ -415,11 +500,13 @@ class Topic(_Strict):
     negative: Negative
     diagnostic_labels: DiagnosticLabels = DiagnosticLabels()
     review: Review = Review()
+    review_flags: Tuple[ReviewFlag, ...] = ()
 
     @model_validator(mode="after")
     def _integrity(self) -> "Topic":
         tid = self.topic_id
         self._check_gold_page_approvals()
+        self._check_validations()
         for variant in QueryVariant:
             expected = f"{tid}-{variant.value}"
             if getattr(self.queries, variant.value).query_id != expected:
@@ -475,6 +562,26 @@ class Topic(_Strict):
                 raise ValueError(f"{tid}: status 'approved' but the approval rule is not met: " + "; ".join(problems))
         return self
 
+    def _check_validations(self) -> None:
+        """An AI-assisted query must have been checked against this topic's evidence and every review flag."""
+        tid = self.topic_id
+        flags = {f.flag_id for f in self.review_flags}
+        if len(flags) != len(self.review_flags):
+            raise ValueError(f"{tid}: duplicate review flag id")
+        gold = {(d.document_id, p.page) for d in self.gold_candidates.documents for p in d.pages}
+        for variant in QueryVariant:
+            v = getattr(self.queries, variant.value).validation
+            if v is None:
+                continue
+            missing = sorted(flags - set(v.flags_acknowledged))
+            if missing:
+                raise ValueError(f"{tid}-{variant.value}: review flag(s) {missing} not acknowledged by the validator")
+            if set(v.flags_acknowledged) - flags:
+                raise ValueError(f"{tid}-{variant.value}: acknowledges unknown review flag(s)")
+            if self.gold_candidates.answerable and not {(e.document_id, e.page) for e in v.evidence_checked} & gold:
+                raise ValueError(f"{tid}-{variant.value}: answerability must be checked against at least one gold "
+                                 "candidate page")
+
     def _check_gold_page_approvals(self) -> None:
         """Invalid approval records are rejected: wrong topic, not a gold candidate page, simultaneous conflicting
         decisions on one page, or a revocation of a page that was not approved at that moment."""
@@ -499,6 +606,17 @@ class Topic(_Strict):
                 in_effect = r.status
 
 
+class LineageEntry(_Strict):
+    """One step of a dataset's version history (Stage 8.2). A new version is always a new file; nothing is edited in
+    place. `change` says what produced this version from the parent."""
+    parent_dataset_id: Identifier
+    parent_sha256: Sha256
+    change: Literal["structured_review_flags", "review_import", "status_change"]
+    import_id: Optional[Identifier] = None
+    packet_manifest_sha256: Optional[Sha256] = None
+    at: AwareDatetime
+
+
 class Dataset(_Strict):
     schema_version: Literal["imedora.xling.dataset/1"]
     dataset_id: Identifier
@@ -509,6 +627,7 @@ class Dataset(_Strict):
     contains_patient_information: Literal[False]
     created_at: datetime
     topics: Tuple[Topic, ...] = Field(min_length=1)
+    lineage: Tuple[LineageEntry, ...] = ()
 
     @model_validator(mode="after")
     def _integrity(self) -> "Dataset":

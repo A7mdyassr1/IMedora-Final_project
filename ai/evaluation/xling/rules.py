@@ -8,6 +8,7 @@
 - A heuristic patient-information screen. It is a safety net, not a substitute for the dataset owner's
   attestation (`contains_patient_information: false`) and reviewer checks.
 """
+import hashlib
 import re
 from typing import TYPE_CHECKING, Any, Dict, Iterable, Iterator, List, Sequence, Tuple
 
@@ -43,6 +44,33 @@ def _qualified_arabic_approver(record: "ReviewRecord", author_id: str) -> bool:
             and record.reviewer_id != author_id and record.equivalent_to_en is True and record.natural is True)
 
 
+_TRIVIAL_RE = re.compile(r"^\W*(ok(ay)?|approved?|validated?|lgtm|fine|good|yes|done|correct|looks? (good|fine|ok))\W*$",
+                         re.I)
+MIN_RATIONALE_WORDS = 6
+
+
+def trivial_rationale(text: str) -> bool:
+    """True for an empty, formulaic or too-short rationale (a rubber stamp, not a review)."""
+    words = re.findall(r"\w+", text or "")
+    return bool(_TRIVIAL_RE.match(text or "")) or len(set(w.lower() for w in words)) < MIN_RATIONALE_WORDS
+
+
+def _text_sha256(text: str) -> str:
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def _binding_records(query, records):
+    """For an AI-assisted query, only reviews of the exact validated text, made after the validation, count."""
+    if query.origin.value != "ai_assisted_human_validated":
+        return list(records), []
+    digest, since = _text_sha256(query.text), query.validation.at
+    keep, stale = [], []
+    for r in records:
+        bound = r.reviewed_text_sha256 == digest and r.at.tzinfo is not None and r.at >= since
+        (keep if bound else stale).append(r)
+    return keep, sorted({r.reviewer_id for r in stale})
+
+
 def approval_problems(topic: "Topic") -> List[str]:
     """Every reason the topic does not meet the approval rule. Empty list = rule satisfied."""
     problems: List[str] = []
@@ -53,7 +81,10 @@ def approval_problems(topic: "Topic") -> List[str]:
             problems.append(f"{variant}: query is an AI draft; {who} must write or adopt it before approval")
     for variant in ("AR", "MIX"):
         query = getattr(topic.queries, variant)
-        latest = latest_by_reviewer(getattr(review, variant))
+        records, stale = _binding_records(query, getattr(review, variant))
+        if stale:
+            problems.append(f"{variant}: review(s) by {', '.join(stale)} do not bind the validated text (stale)")
+        latest = latest_by_reviewer(records)
         blocking = sorted(r for r, rec in latest.items() if rec.decision.value != "approve")
         if blocking:
             problems.append(f"{variant}: outstanding revise/reject from {', '.join(blocking)}")
@@ -61,7 +92,10 @@ def approval_problems(topic: "Topic") -> List[str]:
         if len(approvers) < MIN_NATIVE_ARABIC_APPROVERS:
             problems.append(f"{variant}: {len(approvers)} qualified native-Arabic biomedical approver(s); "
                             f"{MIN_NATIVE_ARABIC_APPROVERS} required (author excluded)")
-    en_latest = latest_by_reviewer(review.EN)
+    en_records, en_stale = _binding_records(topic.queries.EN, review.EN)
+    if en_stale:
+        problems.append(f"EN: review(s) by {', '.join(en_stale)} do not bind the validated text (stale)")
+    en_latest = latest_by_reviewer(en_records)
     en_blocking = sorted(r for r, rec in en_latest.items() if rec.decision.value != "approve")
     if en_blocking:
         problems.append(f"EN: outstanding revise/reject from {', '.join(en_blocking)}")

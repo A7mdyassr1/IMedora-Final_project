@@ -188,3 +188,15 @@ Blank copies for the pilot draft were copied into `review/templates/pilot-draft-
 byte-identical to the generator); filled copies belong in the
 git-ignored `evaluation-private/`. Reviewer guidance: `review/REVIEWER_INSTRUCTIONS.md`. `.gitattributes` keeps
 dataset and template bytes identical across platforms, because their SHA-256 is recorded.
+
+## Stage 8.2: AI-assisted human validation (approved decision)
+An AI draft need not be rewritten from scratch. It becomes `ai_assisted_human_validated` when a qualified human
+validator affirms every check (information need, answerability against the corpus with at least one gold candidate
+page checked, technical / biomedical correctness, language / terminology / dialect), acknowledges every topic
+`review_flags` entry, gives a substantive rationale (formulaic "ok" / "approved" rationales are rejected) and
+explicitly accepts responsibility. The query keeps its original `ai_draft` record (text, dialect, code-switched terms,
+source dataset id and SHA-256) permanently; such content can never be labelled `human_authored`. The validator becomes
+the responsible `author_id`, so the unchanged approval rules still require 2 independent native-Arabic biomedical
+approvers (AR / MIX) or 1 independent approver (EN) besides the validator, and an approval counts only if its
+`reviewed_text_sha256` matches the validated text and it is dated after the validation. `Dataset.lineage` records every
+version step (a new version is always a new file).
