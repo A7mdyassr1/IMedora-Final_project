@@ -3,3 +3,24 @@ __pycache__/
 *.pyc
 .venv/
 *.egg-info/
+
+# AI-10.1 cross-lingual evaluation: evaluation artifacts, private review data (judge alias-to-person rosters,
+# filled judgments) and model caches / weights never enter Git. Approved synthetic fixtures under
+# ai/evaluation/xling/fixtures/ are not matched. Tracked files are unaffected by ignore rules.
+/evaluation-artifacts/
+/evaluation-private/
+/imedora-model-cache/
+**/models--*/
+*.safetensors
+*.onnx
+*.gguf
+*.ckpt
+*.pt
+*.pth
+pytorch_model*.bin
+*roster*.csv
+*roster*.json
+*roster*.xlsx
+.env.*
+!.env.example
+.pytest_cache/

@@ -128,15 +128,13 @@ Default external workspace: **`evaluation-artifacts/`** at the repository root (
 It is outside the `ai/` package, so it is never copied into the AI Docker image, and `artifacts.write_frozen` refuses
 any path inside `ai/`. The harness never creates the folder; the operator creates it.
 
-**Required separate repository-level change (not made: it is outside `ai/evaluation/xling/`):**
-
-    # .gitignore (repository root)
-    /evaluation-artifacts/
-
-    # .dockerignore (repository root) - keeps judgments and packets out of the Docker build context
-    evaluation-artifacts/
-
-Until that change is made, artifacts written there show up as untracked files: do not commit them.
+**Ignore rules (Stage 7.2).** The repository `.gitignore` ignores `/evaluation-artifacts/`, `/evaluation-private/`
+(the place for the coordinator's alias-to-person roster and other private review data), `*roster*.{csv,json,xlsx}`,
+model caches (`/imedora-model-cache/`, `models--*/`) and weight formats (`*.safetensors`, `*.onnx`, `*.gguf`,
+`*.ckpt`, `*.pt`, `*.pth`, `pytorch_model*.bin`), plus `.env.*` except `.env.example`. The `.dockerignore` (an
+untracked AI-11.2 file, extended in the working tree only) additionally excludes `ai/evaluation/` from the AI image
+build context - no production module imports it. Ignore rules never hide tracked files: still never `git add -f`
+anything from these locations.
 
 ## Commands
 Both commands go through the preflight (network off, corpus verified first):
