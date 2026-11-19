@@ -1,3 +1,5 @@
 # Stage 8.1: keep dataset and review-template bytes identical on every platform (their SHA-256 is recorded).
 datasets/** -text
 review/templates/** -text
+# Stage 8.3: governance reports are versioned and write-once; keep bytes identical across platforms.
+governance/** -text
