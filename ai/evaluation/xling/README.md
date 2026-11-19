@@ -103,6 +103,16 @@ against the exported packet (manifest and packet hashes, alias, purpose, every i
 and stores it once - a second submission for a packet is always rejected. Adjudication rounds are exported only from
 two accepted primary sets; `finalize_from_ledger` applies the existing `finalize_labels` rules.
 
+## Stage 6.1: run orchestration
+`orchestrator.py`: an immutable, self-hashed `RunPlan` (dataset path + SHA-256, frozen corpus, harness revision,
+index builds with fake or real-model encoder specs, Layer A/B/C runs and their dependencies) executed into
+`<workspace>/<plan_id>/units/<unit>/attempt-<n>/` - `STARTED.json` first, outputs, `COMPLETE.json` (checksums of
+every output file) last, or `FAILED.json` with the error. Unit states are derived from disk: complete / failed /
+interrupted / pending / corrupt / blocked. Re-running only executes incomplete units, each in a new attempt; earlier
+attempts are never modified; corrupt outputs stop execution and are never loaded. `load_bundle` and
+`build_plan_pool` only accept complete, checksum-verified runs. A real-planner spec always fails explicitly (not
+approved); real encoders require a verified model artifact.
+
 ## Artifact workspace
 Default external workspace: **`evaluation-artifacts/`** at the repository root (`constants.DEFAULT_ARTIFACT_DIR`).
 It is outside the `ai/` package, so it is never copied into the AI Docker image, and `artifacts.write_frozen` refuses
