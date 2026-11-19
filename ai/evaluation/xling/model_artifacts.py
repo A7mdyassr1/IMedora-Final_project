@@ -30,7 +30,7 @@ from ai.evaluation.xling.model_specs import MODEL_REGISTRY, validate_commit_sha
 
 Sha256 = Annotated[str, StringConstraints(pattern=SHA256_PATTERN)]
 REPO_ROOT = AI_PACKAGE_DIR.parent
-DEFAULT_MODEL_CACHE_DIR = REPO_ROOT.parent / "imedora-model-cache"   # never created automatically
+DEFAULT_MODEL_CACHE_DIR = REPO_ROOT.parent.parent / "imedora-model-cache"   # D:\imedora-model-cache; never created automatically
 TOOL_ID = "ai.evaluation.xling.model_artifacts/1"
 _CHUNK = 1 << 20
 _VERIFIED = object()
@@ -165,6 +165,8 @@ def scan_directory(directory: Path, cache_root: Path) -> Tuple[List[ModelFileEnt
             continue
         digest, size = _sha256_file(path)
         entries.append(ModelFileEntry(path=rel, size=size, sha256=digest))
+    # Order by the posix path STRING: Path ordering is case-insensitive on Windows ("README.md" vs "config.json").
+    entries.sort(key=lambda e: e.path)
     return entries, problems
 
 

@@ -185,3 +185,13 @@ def test_cli_create_and_verify(tmp_path, capsys):
     path.write_bytes(bytes(len(path.read_bytes())))                         # same size, different bytes
     assert cli(["verify-model", *args]) == 2
     assert "checksum mismatch: config.json" in capsys.readouterr().err
+
+
+def test_mixed_case_file_names_are_ordered_by_path_string(tmp_path):
+    """Regression (found on real snapshots): Windows Path ordering is case-insensitive; manifests use string order."""
+    files = {"README.md": b"readme", "config.json": b"{}", "Zeta.txt": b"z", "alpha.txt": b"a",
+             "1_Pooling/config.json": b"{}"}
+    make_fake_snapshot(tmp_path, "e5-small", REV, files)
+    manifest = create_model_manifest(tmp_path, "e5-small", REV, T0)
+    assert [f.path for f in manifest.files] == sorted(files)
+    assert verify_model_artifact(tmp_path, "e5-small", REV).file_count == 5
