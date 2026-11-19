@@ -5,6 +5,12 @@ outside the repository in `D:\imedora-model-cache` and are never committed.
 
 ## Pinned models (resolved from `main` on 2026-11-19, then fixed)
 
+Status: **PILOT revisions** (`model_pins.PILOT_PINS`). They are not approved for final evaluation:
+`model_pins.FINAL_APPROVED_REVISIONS` is empty until the project owner records an approval, and the gate report blocks
+any run on a pilot or unregistered revision. Tokenizer identity is pinned separately (`TOKENIZER_IDENTITY`), and
+`manifest_reproduces()` confirms a re-scan of the snapshot yields exactly the stored manifest (opt-in test
+`tests/test_real_artifacts.py`).
+
 | Key | Repository | Commit | Licence (hub card) | Files | Bytes | Harness manifest SHA-256 |
 |---|---|---|---|---|---|---|
 | `e5-small` | `intfloat/multilingual-e5-small` | `614241f622f53c4eeff9890bdc4f31cfecc418b3` | MIT | 10 | 493,292,828 | `325e342ef9bf2c9f990f176d4846b93be08c51f8b7813be881ec9835e938cbd3` |

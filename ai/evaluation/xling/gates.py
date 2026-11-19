@@ -31,6 +31,7 @@ from ai.evaluation.xling.encoders import FAKE_MODEL_PREFIX, PrefixScheme, prefix
 from ai.evaluation.xling.judging import FinalLabelSet
 from ai.evaluation.xling.metrics import METRIC_NAMES, score_run, topic_level_bootstrap, topic_level_wilcoxon
 from ai.evaluation.xling.model_artifacts import VerifiedModelArtifact
+from ai.evaluation.xling.model_pins import revision_status
 from ai.evaluation.xling.planner import SYNTHETIC_PROVIDER_PREFIX
 from ai.evaluation.xling.pooling import PoolManifest, run_manifest_sha256, run_results_sha256
 from ai.evaluation.xling.stats import mean_defined
@@ -189,10 +190,15 @@ def build_gate_report(*, report_id: str, generated_at: datetime, loaded: LoadedD
     verified = {(a.model_name, a.revision) for a in verified_models}
     for b in bundles:
         model = b.manifest.model
-        if model is not None and not model.name.startswith(FAKE_MODEL_PREFIX) and \
-                (model.name, model.revision) not in verified:
-            blockers.append(Finding(category="model_artifact", source=b.run_id,
-                                    message=f"{model.name}@{model.revision} has no verified model artifact"))
+        if model is not None and not model.name.startswith(FAKE_MODEL_PREFIX):
+            if (model.name, model.revision) not in verified:
+                blockers.append(Finding(category="model_artifact", source=b.run_id,
+                                        message=f"{model.name}@{model.revision} has no verified model artifact"))
+            status = revision_status(model.name, model.revision)
+            if status != "final_approved":
+                blockers.append(Finding(category="model_revision", source=b.run_id,
+                                        message=f"{model.name}@{model.revision} is a {status} revision, not "
+                                                "approved for final evaluation"))
 
     # ---- agreement (pilot diagnostic; final requirement not approved) -----------------------------------------
     a = labels.agreement

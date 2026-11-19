@@ -32,7 +32,8 @@ def doc_chunks(corpus: CorpusInfo, document_id: str, n: int, offset: int = 0) ->
 
 def manifest(loaded: LoadedDataset, run_id: str, *, layer: str = "A", config_id: str = "A1", variant: str = "EN",
              top_k: int = 10, dirty: bool = False, eligible: bool = False,
-             scored: Optional[Sequence[str]] = None, repeats: int = 1, snapshot=None) -> RunManifest:
+             scored: Optional[Sequence[str]] = None, repeats: int = 1, snapshot=None,
+             model_name: str = "SYNTHETIC-model", model_revision: str = SYNTHETIC_REVISION) -> RunManifest:
     m = {
         "schema_version": "imedora.xling.run/1", "run_id": run_id, "layer": layer, "created_at": "2026-11-19T00:00:00Z",
         "harness": {"git_commit": SYNTHETIC_COMMIT, "dirty": dirty, "stage": 2},
@@ -47,7 +48,7 @@ def manifest(loaded: LoadedDataset, run_id: str, *, layer: str = "A", config_id:
     }
     if layer in ("A", "C"):
         m.update(
-            model={"name": "SYNTHETIC-model", "revision": SYNTHETIC_REVISION, "embedding_dim": 384,
+            model={"name": model_name, "revision": model_revision, "embedding_dim": 384,
                    "max_seq_length": 512, "pooling": "mean", "normalize": True},
             encoding={"document_prefix": "", "query_prefix": "", "query_instruction": None, "batch_size": 1,
                       "dtype": "float32", "device": "cpu", "threads": 1},

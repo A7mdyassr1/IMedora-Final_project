@@ -237,6 +237,12 @@ def verify_model_artifact(cache_root: Path, model_key: str, revision: str) -> Ve
                                  file_count=len(entries), total_bytes=manifest.total_bytes, _token=_VERIFIED)
 
 
+def manifest_reproduces(cache_root: Path, model_key: str, revision: str) -> bool:
+    """True iff re-scanning the snapshot (with the stored creation time) yields exactly the stored manifest."""
+    stored = read_model_manifest(cache_root, model_key, revision)
+    return create_model_manifest(cache_root, model_key, revision, stored.created_at) == stored
+
+
 def reverify(artifact: VerifiedModelArtifact) -> VerifiedModelArtifact:
     """Verify again (e.g. immediately before loading) and require the same manifest."""
     again = verify_model_artifact(artifact.cache_root, artifact.model_key, artifact.revision)
