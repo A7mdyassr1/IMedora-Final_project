@@ -55,6 +55,14 @@ def create_new_dir(path: Path) -> Path:
     return target
 
 
+def ensure_directory(path: Path) -> Path:
+    """An existing directory is fine; otherwise it is created (exclusively, parent must exist). Never inside ai/."""
+    target = _check_target(path)
+    if target.is_dir():
+        return target
+    return create_new_dir(target)
+
+
 def write_frozen(path: Path, artifact: BaseModel) -> Path:
     return write_new_bytes(path, _json_bytes(artifact.model_dump(mode="json")))
 

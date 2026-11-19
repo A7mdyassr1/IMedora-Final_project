@@ -106,7 +106,8 @@ def run_link_problems(manifest: RunManifest, results: Sequence[RetrievalResult],
         if key in seen:
             problems.append(f"{where}: duplicate record")
         seen.add(key)
-        if (manifest.layer is Layer.C) != (r.planner_repeat_id is not None) or                 (manifest.layer is Layer.C) != (r.search_call_index is not None):
+        layer_c = manifest.layer is Layer.C
+        if layer_c != (r.planner_repeat_id is not None) or layer_c != (r.search_call_index is not None):
             problems.append(f"{where}: planner_repeat_id and search_call_index are required for layer C "
                             "and not allowed for layer A")
         elif max_repeat is not None and r.planner_repeat_id > max_repeat:

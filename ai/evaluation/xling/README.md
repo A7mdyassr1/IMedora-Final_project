@@ -95,6 +95,14 @@ the repository are refused). `SentenceTransformerEncoder` needs a `VerifiedModel
 immediately before loading and loads from that directory. CLI: `create-model-manifest` (for a snapshot already
 present - it never downloads) and `verify-model`. Downloading pinned revisions is a separate work package.
 
+## Stage 6.2: judge packet export / import
+`judge_io.py`: write-once judging workspace (`rounds/<export_id>/packets|templates|export_manifest.json`,
+`ledger/accepted/<packet_id>.json`, `labels/<label_set_id>.json`). Judges are pseudonymous aliases (`J-01`); the
+alias-to-person roster stays with the coordinator. A judge fills the exported template; `import_submission` checks it
+against the exported packet (manifest and packet hashes, alias, purpose, every item exactly once, timing), seals it
+and stores it once - a second submission for a packet is always rejected. Adjudication rounds are exported only from
+two accepted primary sets; `finalize_from_ledger` applies the existing `finalize_labels` rules.
+
 ## Artifact workspace
 Default external workspace: **`evaluation-artifacts/`** at the repository root (`constants.DEFAULT_ARTIFACT_DIR`).
 It is outside the `ai/` package, so it is never copied into the AI Docker image, and `artifacts.write_frozen` refuses
