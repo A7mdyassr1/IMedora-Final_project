@@ -39,6 +39,29 @@ PACKET_SCHEMA = "imedora.xling.review_packet/1"
 IMPORT_SCHEMA = "imedora.xling.review_import/1"
 PSEUDONYM_RE = re.compile(r"^[A-Z][A-Z0-9]{0,7}-[0-9]{2,4}$")      # e.g. REV-07; never a name or e-mail
 RESPONSIBILITY_STATEMENT = "I accept responsibility for this final query"
+
+# Stage 8.3 privacy screen for reviewer free text. Values are never echoed in errors.
+_DIRECT_IDENTIFIERS = (
+    re.compile(r"[\w.+-]+@[\w-]+\.[\w.-]+"),                                         # e-mail address
+    re.compile(r"(?:\+|\b00)\d[\d\s().-]{7,}\d|\b\d{3,4}[\s.-]\d{3,4}[\s.-]\d{3,4}\b"),  # phone number
+    re.compile(r"\b(?:Dr|Eng|Prof|Mr|Mrs|Ms|Miss)\.?\s+[A-Z][a-z]+"),                    # title + name
+    re.compile(r"(?:الدكتورة?|المهندسة?|الأستاذة?|د\.|م\.)\s*[\u0621-\u064A]{2,}"),        # Arabic title + name
+)
+FREE_TEXT_COLUMNS = ("biomedical_role", "rationale", "note", "final_query_text", "final_code_switched_terms",
+                     "evidence_checked (document_id pN; ...)", "flags_acknowledged (flag ids; ...)")
+
+
+def contains_direct_identifier(text: str) -> bool:
+    return any(p.search(text or "") for p in _DIRECT_IDENTIFIERS)
+
+
+def _screen(row: Dict[str, str], rid: str, problems: List[str]) -> bool:
+    """False (and a problem without the value) when a free-text cell looks like it holds a direct identifier."""
+    bad = [c.split(" (")[0] for c in FREE_TEXT_COLUMNS if c in row and contains_direct_identifier(row[c])]
+    for column in bad:
+        problems.append(f"{rid}: {column} appears to contain a direct identifier (e-mail, phone number or title + "
+                        "name); remove it - value withheld")
+    return not bad
 VARIANTS = ("EN", "AR", "MIX")
 
 
@@ -306,8 +329,10 @@ def _packet_readme(kind: str, packet_id: str, loaded: LoadedDataset, counts: Dic
 
 
 def write_packet(files: Dict[str, str], out_dir: Path) -> Path:
+    """Write-once. `export_manifest.json` is written LAST: an interrupted export leaves a folder without a manifest,
+    which the import refuses; re-export into a new folder (the partial one is left untouched)."""
     target = create_new_dir(Path(out_dir))
-    for name, content in sorted(files.items()):
+    for name, content in sorted(files.items(), key=lambda kv: (kv[0] == "export_manifest.json", kv[0])):
         write_new_bytes(target / name, content.encode("utf-8"))
     return target
 
@@ -344,7 +369,7 @@ def _timestamp(value: str, column: str, row: str, lower: datetime, upper: dateti
         problems.append(f"{row}: {column} needs a UTC offset")
         return None
     if not lower <= ts <= upper:
-        problems.append(f"{row}: {column} {value} is outside the packet window (export .. import)")
+        problems.append(f"{row}: {column} is outside the packet window (between export and import)")
         return None
     return ts
 
@@ -352,7 +377,7 @@ def _timestamp(value: str, column: str, row: str, lower: datetime, upper: dateti
 def _alias(value: str, row: str, problems: List[str]) -> Optional[str]:
     v = value.strip()
     if not PSEUDONYM_RE.match(v):
-        problems.append(f"{row}: reviewer alias {v!r} is not a pseudonym (expected e.g. REV-07; never a name)")
+        problems.append(f"{row}: reviewer alias is not a pseudonym of the form REV-07 (value withheld for privacy)")
         return None
     return v
 
@@ -441,12 +466,19 @@ def import_packet(parent: LoadedDataset, corpus, packet_dir: Path, import_id: st
     deferred: List[str] = []
     window = (exported_at, imported_at)
 
+    declared = _declared_native(obj["topics"])
+    for name, rows in tables.items():
+        for row in rows:
+            _screen(row, row["row_id"], problems)
+    if problems:
+        raise ReviewWorkflowError(problems)
     if kind == "validation":
-        _apply_validations(tables["query_validation.csv"], topics, parent, packet_id, window, applied, problems)
+        _apply_validations(tables["query_validation.csv"], topics, parent, packet_id, window, applied, problems,
+                           declared)
         _apply_gold(tables["gold_page_decisions.csv"], topics, window, applied, problems)
         _apply_negatives(tables["negative_decisions.csv"], topics, window, applied, deferred, problems)
     else:
-        _apply_approvals(tables["query_approval.csv"], topics, window, applied, problems)
+        _apply_approvals(tables["query_approval.csv"], topics, window, applied, problems, declared)
     if problems:
         raise ReviewWorkflowError(problems)
     if not applied and not deferred:
@@ -467,8 +499,13 @@ def import_packet(parent: LoadedDataset, corpus, packet_dir: Path, import_id: st
               "filled_files": {n: hashlib.sha256(b).hexdigest() for n, b in sorted(filled.items())},
               "applied": applied, "deferred": deferred, "record_sha256": "0" * 64}
     record["record_sha256"] = content_sha256(record, "record_sha256")
+    extra = {}
+    if (packet_dir / "MERGE_RECORD.json").is_file():
+        extra["MERGE_RECORD.json"] = (packet_dir / "MERGE_RECORD.json").read_bytes()
+        record["merge_record_sha256"] = hashlib.sha256(extra["MERGE_RECORD.json"]).hexdigest()
+        record["record_sha256"] = content_sha256(record, "record_sha256")
     return ImportResult(dataset_bytes=data, child_sha256=record["child_sha256"], record=record,
-                        filled_files={**filled, "export_manifest.json": manifest_raw})
+                        filled_files={**filled, **extra, "export_manifest.json": manifest_raw})
 
 
 def write_import(result: ImportResult, out_dir: Path) -> Path:
@@ -485,10 +522,10 @@ def write_import(result: ImportResult, out_dir: Path) -> Path:
 
 def _evidence(value: str, row: str, problems: List[str]) -> List[Dict[str, Any]]:
     refs = []
-    for part in [p.strip() for p in value.split(";") if p.strip()]:
+    for i, part in enumerate([p.strip() for p in value.split(";") if p.strip()], 1):
         m = re.fullmatch(r"(\S+)\s+p(\d+)", part)
         if not m:
-            problems.append(f"{row}: evidence {part!r} must look like 'document_id pN'")
+            problems.append(f"{row}: evidence entry {i} must look like 'document_id pN'")
             continue
         refs.append({"document_id": m.group(1), "page": int(m.group(2))})
     if not refs:
@@ -496,7 +533,29 @@ def _evidence(value: str, row: str, problems: List[str]) -> List[Dict[str, Any]]
     return refs
 
 
-def _apply_validations(rows, topics, parent, packet_id, window, applied, problems) -> None:
+def _declared_native(topics: Sequence[Dict[str, Any]]) -> Dict[str, bool]:
+    """alias -> self-declared native_arabic, from every earlier validation and review record."""
+    out: Dict[str, bool] = {}
+    for t in topics:
+        for v in VARIANTS:
+            val = t["queries"][v].get("validation")
+            if val:
+                out.setdefault(val["validator_id"], val["native_arabic"])
+            for r in t["review"][v]:
+                out.setdefault(r["reviewer_id"], r["native_arabic"])
+    return out
+
+
+def _consistent(alias: str, native: bool, declared: Dict[str, bool], rid: str, problems: List[str]) -> bool:
+    earlier = declared.setdefault(alias, native)
+    if earlier != native:
+        problems.append(f"{rid}: alias {alias} declares native_arabic differently from its earlier records (alias "
+                        "conflict: one alias may be shared by two people - check the private roster)")
+        return False
+    return True
+
+
+def _apply_validations(rows, topics, parent, packet_id, window, applied, problems, declared) -> None:
     cols = VALIDATION_EDITABLE
     for row in rows:
         rid = row["row_id"]
@@ -512,7 +571,7 @@ def _apply_validations(rows, topics, parent, packet_id, window, applied, problem
         native = _yes_no(row["native_arabic (yes|no)"], "native_arabic", rid, problems)
         at = _timestamp(row["validated_at (ISO 8601 UTC)"], "validated_at", rid, *window, problems)
         rationale = row["rationale"].strip()
-        if alias is None or native is None or at is None:
+        if alias is None or native is None or at is None or not _consistent(alias, native, declared, rid, problems):
             continue
         if decision == "reject":
             if trivial_rationale(rationale):
@@ -586,6 +645,10 @@ def _apply_gold(rows, topics, window, applied, problems) -> None:
         if alias is None or at is None:
             continue
         topic = topics[row["topic_id"]]
+        if any(a["document_id"] == row["document_id"] and a["page"] == int(row["page"]) and a["reviewer_id"] == alias
+               and a["status"] == decision for a in topic["gold_page_approvals"]):
+            problems.append(f"{rid}: {alias} already recorded the same decision for this page (duplicate gold decision)")
+            continue
         topic["gold_page_approvals"].append({"topic_id": row["topic_id"], "document_id": row["document_id"],
                                              "page": int(row["page"]), "reviewer_id": alias, "status": decision,
                                              "at": _iso(at), "note": row["note"].strip()[:500]})
@@ -629,7 +692,7 @@ def _apply_negatives(rows, topics, window, applied, deferred, problems) -> None:
         applied.append(f"{row['topic_id']}: negative {decision} by {alias}")
 
 
-def _apply_approvals(rows, topics, window, applied, problems) -> None:
+def _apply_approvals(rows, topics, window, applied, problems, declared) -> None:
     seen = set()
     for row in rows:
         rid = row["row_id"]
@@ -647,7 +710,7 @@ def _apply_approvals(rows, topics, window, applied, problems) -> None:
         if decision not in ("approve", "revise", "reject"):
             problems.append(f"{rid}: decision must be approve, revise or reject")
             continue
-        if alias is None or native is None or at is None:
+        if alias is None or native is None or at is None or not _consistent(alias, native, declared, rid, problems):
             continue
         validator = (query.get("validation") or {}).get("validator_id")
         if alias in (query["author_id"], validator, (query.get("ai_draft") or {}).get("author_id")):

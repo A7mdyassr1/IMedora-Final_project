@@ -3,8 +3,12 @@
     python -m ai.evaluation.xling verify-corpus
     python -m ai.evaluation.xling validate-dataset PATH [--allow-synthetic]
     python -m ai.evaluation.xling dataset-readiness PATH [--allow-synthetic]
-    python -m ai.evaluation.xling review-export PATH --provenance FILE --kind validation|approval --packet-id ID --out NEW_DIR
-    python -m ai.evaluation.xling review-import PATH --packet DIR --import-id ID --out NEW_DIR
+    python -m ai.evaluation.xling review-workspace-init WORKSPACE --base DATASET
+    python -m ai.evaluation.xling review-workspace-status WORKSPACE
+    python -m ai.evaluation.xling review-export WORKSPACE --provenance FILE --kind validation|approval --packet-id ID --out NEW_DIR
+    python -m ai.evaluation.xling review-merge --copies DIR DIR [DIR ...] --out NEW_DIR
+    python -m ai.evaluation.xling review-import WORKSPACE --packet DIR --version-id ID
+    python -m ai.evaluation.xling review-status-change WORKSPACE --topic ID --status S --by ALIAS --version-id ID
     python -m ai.evaluation.xling create-model-manifest --cache-root DIR --model-key KEY --revision SHA
     python -m ai.evaluation.xling verify-model --cache-root DIR --model-key KEY --revision SHA
 
@@ -26,9 +30,10 @@ from ai.evaluation.xling.model_artifacts import (
 )
 from ai.evaluation.xling.preflight import evaluation_command
 from ai.evaluation.xling.readiness import dataset_readiness
-from ai.evaluation.xling.review_workflow import (
-    ReviewWorkflowError, export_packet, import_packet, write_import, write_packet,
+from ai.evaluation.xling.review_ops import (
+    head, import_into_workspace, init_workspace, merge_packets, status_change_into_workspace, workspace_status,
 )
+from ai.evaluation.xling.review_workflow import ReviewWorkflowError, export_packet, write_packet
 
 
 @evaluation_command
@@ -59,29 +64,56 @@ def dataset_readiness_command(corpus: CorpusInfo, path: Path, allow_synthetic: b
     return 0
 
 
-@evaluation_command
-def review_export_command(corpus: CorpusInfo, path: Path, provenance: Path, kind: str, packet_id: str,
-                          out: Path) -> int:
+def _now():
     from datetime import datetime, timezone
-    loaded = load_dataset(path, corpus)
-    files = export_packet(loaded, json.loads(Path(provenance).read_text(encoding="utf-8")), kind, packet_id,
-                          datetime.now(timezone.utc))
-    target = write_packet(files, out)
-    print(f"OK review packet {packet_id} ({kind}) for {loaded.dataset.dataset_id}@{loaded.sha256[:12]}: {target}")
+    return datetime.now(timezone.utc)
+
+
+@evaluation_command
+def workspace_init_command(corpus: CorpusInfo, workspace: Path, base: Path) -> int:
+    root = init_workspace(workspace, load_dataset(base, corpus), _now())
+    print(f"OK review workspace {root}")
     return 0
 
 
 @evaluation_command
-def review_import_command(corpus: CorpusInfo, path: Path, packet: Path, import_id: str, out: Path) -> int:
-    from datetime import datetime, timezone
-    parent = load_dataset(path, corpus)
-    result = import_packet(parent, corpus, packet, import_id, datetime.now(timezone.utc))
-    target = write_import(result, out)
-    print(f"OK import {import_id}: new dataset version {result.child_sha256} in {target}")
+def workspace_status_command(corpus: CorpusInfo, workspace: Path) -> int:
+    print(json.dumps(workspace_status(workspace), ensure_ascii=False, indent=1))
+    return 0
+
+
+@evaluation_command
+def review_export_command(corpus: CorpusInfo, workspace: Path, provenance: Path, kind: str, packet_id: str,
+                          out: Path) -> int:
+    loaded = head(workspace, corpus)
+    files = export_packet(loaded, json.loads(Path(provenance).read_text(encoding="utf-8")), kind, packet_id, _now())
+    target = write_packet(files, out)
+    print(f"OK review packet {packet_id} ({kind}) for {loaded.dataset.dataset_id}@{loaded.sha256}: {target}")
+    return 0
+
+
+@evaluation_command
+def review_merge_command(corpus: CorpusInfo, copies, out: Path) -> int:
+    print(f"OK merged packet: {merge_packets(copies, out)}")
+    return 0
+
+
+@evaluation_command
+def review_import_command(corpus: CorpusInfo, workspace: Path, packet: Path, version_id: str) -> int:
+    vdir, result = import_into_workspace(workspace, corpus, packet, version_id, _now())
+    print(f"OK version {version_id} = {result.child_sha256} in {vdir}")
     for line in result.record["applied"]:
         print(f"   applied: {line}")
     for line in result.record["deferred"]:
         print(f"   DEFERRED (not applied): {line}")
+    return 0
+
+
+@evaluation_command
+def status_change_command(corpus: CorpusInfo, workspace: Path, topic: str, status: str, by: str,
+                          version_id: str) -> int:
+    vdir = status_change_into_workspace(workspace, corpus, topic, status, by, version_id, _now())
+    print(f"OK version {version_id}: {vdir}")
     return 0
 
 
@@ -113,17 +145,30 @@ def main(argv: Optional[List[str]] = None) -> int:
     dr = sub.add_parser("dataset-readiness", help="coverage, approvals and missing human decisions (read-only)")
     dr.add_argument("path", type=Path)
     dr.add_argument("--allow-synthetic", action="store_true", help="accept a synthetic test fixture")
-    rx = sub.add_parser("review-export", help="export a tamper-evident human review packet (write-once)")
-    rx.add_argument("path", type=Path)
+    wi = sub.add_parser("review-workspace-init", help="create a linear review workspace from a base dataset")
+    wi.add_argument("workspace", type=Path)
+    wi.add_argument("--base", type=Path, required=True)
+    ws = sub.add_parser("review-workspace-status", help="head, history, orphans, incomplete versions, deferred")
+    ws.add_argument("workspace", type=Path)
+    rx = sub.add_parser("review-export", help="export a tamper-evident review packet from the workspace head")
+    rx.add_argument("workspace", type=Path)
     rx.add_argument("--provenance", type=Path, required=True)
     rx.add_argument("--kind", choices=("validation", "approval"), required=True)
     rx.add_argument("--packet-id", required=True)
     rx.add_argument("--out", type=Path, required=True)
-    ri = sub.add_parser("review-import", help="verify a returned packet and write a NEW dataset version (write-once)")
-    ri.add_argument("path", type=Path)
+    rm = sub.add_parser("review-merge", help="merge reviewers' separately filled copies of one packet")
+    rm.add_argument("--copies", type=Path, nargs="+", required=True)
+    rm.add_argument("--out", type=Path, required=True)
+    ri = sub.add_parser("review-import", help="verify a returned packet and record a NEW version in the workspace")
+    ri.add_argument("workspace", type=Path)
     ri.add_argument("--packet", type=Path, required=True)
-    ri.add_argument("--import-id", required=True)
-    ri.add_argument("--out", type=Path, required=True)
+    ri.add_argument("--version-id", required=True)
+    rs = sub.add_parser("review-status-change", help="coordinator topic status change as a NEW version")
+    rs.add_argument("workspace", type=Path)
+    rs.add_argument("--topic", required=True)
+    rs.add_argument("--status", required=True)
+    rs.add_argument("--by", required=True)
+    rs.add_argument("--version-id", required=True)
     for name, text in (("create-model-manifest", "checksum a locally present pinned snapshot (never downloads)"),
                        ("verify-model", "verify a pinned snapshot against its manifest")):
         cmd = sub.add_parser(name, help=text)
@@ -138,10 +183,18 @@ def main(argv: Optional[List[str]] = None) -> int:
             return create_manifest_command(args.cache_root, args.model_key, args.revision)
         if args.command == "verify-model":
             return verify_model_command(args.cache_root, args.model_key, args.revision)
+        if args.command == "review-workspace-init":
+            return workspace_init_command(args.workspace, args.base)
+        if args.command == "review-workspace-status":
+            return workspace_status_command(args.workspace)
         if args.command == "review-export":
-            return review_export_command(args.path, args.provenance, args.kind, args.packet_id, args.out)
+            return review_export_command(args.workspace, args.provenance, args.kind, args.packet_id, args.out)
+        if args.command == "review-merge":
+            return review_merge_command(args.copies, args.out)
         if args.command == "review-import":
-            return review_import_command(args.path, args.packet, args.import_id, args.out)
+            return review_import_command(args.workspace, args.packet, args.version_id)
+        if args.command == "review-status-change":
+            return status_change_command(args.workspace, args.topic, args.status, args.by, args.version_id)
         if args.command == "dataset-readiness":
             return dataset_readiness_command(args.path, allow_synthetic=args.allow_synthetic)
         return validate_dataset(args.path, allow_synthetic=args.allow_synthetic)
