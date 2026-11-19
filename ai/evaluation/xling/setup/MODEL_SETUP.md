@@ -74,7 +74,24 @@ Provenance records (repo, commit, licence, hub ids, tool versions, download time
 - Venv `D:\imedora\venvs\xling-eval` (outside the repository), CPython 3.13.15, Windows 11 x86-64, CPU only.
 - `torch==2.15.0+cpu` from `https://download.pytorch.org/whl/cpu`; `sentence-transformers==6.3.0`,
   `transformers==5.23.0`, `tokenizers==0.23.3`, `huggingface_hub==2.4.0`, `safetensors==0.8.0`, `numpy==2.5.5`;
-  full lock in `requirements-eval.txt` (pip freeze; no hashes yet).
+  hash-locked in `requirements-eval.lock` (Stage 7.2; replaces the unhashed `requirements-eval.txt`).
+
+### Hash-locked environment (Stage 7.2)
+
+- Source: `setup/eval-env/pyproject.toml` - the exact tested versions; `torch` only from the PyTorch CPU index
+  (explicit index), every other package only from PyPI.
+- Lock: `setup/requirements-eval.lock` - `uv pip compile --generate-hashes --universal --python-version 3.13`
+  (uv 0.12.13): 51 pinned packages, 788 SHA-256 hashes covering every published wheel of each pinned version (so
+  the same lock serves Windows and Linux); platform-only dependencies are marker-gated. SHA-256 of the lock:
+  `8961a5c3eeeaf4f004be5246db0e823ffa9d31499f197489bac840b99f6cab2b`.
+- Install (fresh venv, Python 3.13): `python -m pip install --require-hashes --no-deps -r
+  ai/evaluation/xling/setup/requirements-eval.lock --index-url https://pypi.org/simple --extra-index-url
+  https://download.pytorch.org/whl/cpu`. The lock carries no index lines because pip lets an in-file `--index-url`
+  override the command-line indexes (found when the first clean install could not see the PyTorch index).
+- Verified on Windows: a fresh venv installed from the lock is identical to the tested venv (`pip freeze`, 50
+  packages), `pip check` is clean, and the opt-in real tests pass in it (20 passed: encoders and artifacts).
+- Compatibility: CPython 3.13 only (`requires-python ==3.13.*`). Windows 11 x86-64 verified; Linux x86-64 expected
+  (manylinux wheels are hashed in the lock) but NOT verified.
 - Import check: torch, numpy, scipy, scikit-learn, tokenizers, safetensors, pydantic, psutil load.
 
 ### Windows Smart App Control (resolved by pinning, policy unchanged)
