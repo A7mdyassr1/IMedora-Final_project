@@ -47,6 +47,10 @@ def approval_problems(topic: "Topic") -> List[str]:
     """Every reason the topic does not meet the approval rule. Empty list = rule satisfied."""
     problems: List[str] = []
     review = topic.review
+    for variant in ("EN", "AR", "MIX"):
+        if getattr(topic.queries, variant).origin.value == "ai_draft":
+            who = "a native-Arabic human author" if variant != "EN" else "a human author"
+            problems.append(f"{variant}: query is an AI draft; {who} must write or adopt it before approval")
     for variant in ("AR", "MIX"):
         query = getattr(topic.queries, variant)
         latest = latest_by_reviewer(getattr(review, variant))

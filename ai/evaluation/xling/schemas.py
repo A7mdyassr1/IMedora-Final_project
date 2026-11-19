@@ -82,6 +82,9 @@ class DerivedVariant(str, Enum):
 class QueryOrigin(str, Enum):
     HUMAN_AUTHORED = "human_authored"
     HUMAN_AUTHORED_NATIVE = "human_authored_native"
+    # Stage 8.1: drafted by an AI assistant for human review. Never approvable (rules.approval_problems) and so never
+    # final-gate eligible; a human author (a native Arabic speaker for AR / MIX) must write or adopt the query first.
+    AI_DRAFT = "ai_draft"
 
 
 class Dialect(str, Enum):
@@ -176,8 +179,9 @@ class Queries(_Strict):
         en, ar, mix = self.EN, self.AR, self.MIX
         if has_arabic(en.text):
             raise ValueError("EN query must not contain Arabic script")
-        if en.origin is not QueryOrigin.HUMAN_AUTHORED or en.dialect or en.code_switched_terms:
-            raise ValueError("EN query: origin must be human_authored, with no dialect or code_switched_terms")
+        if en.origin not in (QueryOrigin.HUMAN_AUTHORED, QueryOrigin.AI_DRAFT) or en.dialect or en.code_switched_terms:
+            raise ValueError("EN query: origin must be human_authored (or ai_draft), with no dialect or "
+                             "code_switched_terms")
         if not has_arabic(ar.text):
             raise ValueError("AR query must contain Arabic script")
         if ar.code_switched_terms:
@@ -190,8 +194,9 @@ class Queries(_Strict):
             if term.casefold() not in mix.text.casefold():
                 raise ValueError(f"MIX code_switched_term {term!r} does not occur in the MIX query text")
         for variant in (ar, mix):
-            if variant.origin is not QueryOrigin.HUMAN_AUTHORED_NATIVE:
-                raise ValueError("AR and MIX queries must be human_authored_native (authored by a native Arabic speaker)")
+            if variant.origin not in (QueryOrigin.HUMAN_AUTHORED_NATIVE, QueryOrigin.AI_DRAFT):
+                raise ValueError("AR and MIX queries must be human_authored_native (authored by a native Arabic "
+                                 "speaker) or an unapprovable ai_draft")
             if variant.dialect is None:
                 raise ValueError("AR and MIX queries must record their dialect")
         if len({en.text, ar.text, mix.text}) != 3:

@@ -170,3 +170,11 @@ topics recommended) are reported as a reference, not enforced.
 
 **Status (2026-11-19): the real 54-query dataset does not exist as a file.** Only the 5-topic SYNTHETIC fixture
 exists, so real-data readiness cannot be assessed yet; the report has been exercised on the fixture only.
+
+## Stage 8.1: AI-drafted queries
+`QueryOrigin.AI_DRAFT` ("ai_draft") lets a draft dataset hold AI-drafted EN / AR / MIX queries for human review.
+Such a query is schema-valid but never approvable: `rules.approval_problems` reports it (so a topic with one cannot
+be `approved` and is never final-gate eligible), and `dataset-readiness` lists the AI draft and, for AR / MIX, the
+AI-proposed dialect as missing human decisions. A human author (a native Arabic speaker for AR / MIX) must write or
+adopt the query, recording `human_authored` / `human_authored_native` and their own pseudonymous `author_id`; the
+native-Arabic biomedical reviewer requirement is unchanged.
