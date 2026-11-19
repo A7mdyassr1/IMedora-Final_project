@@ -7,6 +7,7 @@ from pathlib import Path
 import pytest
 
 from ai.evaluation.xling.__main__ import main
+from ai.evaluation.xling.artifacts import ArtifactWriteError
 from ai.evaluation.xling.dataset import load_dataset
 from ai.evaluation.xling.review_package import build_review_package, write_review_package
 
@@ -61,8 +62,10 @@ def test_write_once_and_cli(package, tmp_path, capsys):
     _, files = package
     out = write_review_package(files, tmp_path / "pkg")
     assert sorted(p.name for p in out.iterdir()) == sorted(files)
-    with pytest.raises(FileExistsError):
+    with pytest.raises(ArtifactWriteError):
         write_review_package(files, tmp_path / "pkg")
+    with pytest.raises(ArtifactWriteError, match="inside the ai/ package"):
+        write_review_package(files, XLING / "review" / "templates" / "should-never-exist")
     args = ["review-package", str(DRAFT / "dataset.json"), "--provenance", str(DRAFT / "provenance.json")]
     assert main(args + ["--out", str(tmp_path / "cli")]) == 0
     assert main(args + ["--out", str(tmp_path / "cli")]) == 2          # refuses to overwrite

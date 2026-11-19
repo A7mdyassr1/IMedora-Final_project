@@ -6,8 +6,8 @@ it is approved. Your decisions are what make (or stop) a topic usable. Do not co
 while reviewing; this is dataset review, not evaluation.
 
 Templates (blank, one row per required decision) are produced by
-`python -m ai.evaluation.xling review-package <dataset> --provenance <provenance> --out <new dir>`, ideally into the
-git-ignored `evaluation-private/` folder, because filled templates contain reviewer decisions. Committed blank copies
+`python -m ai.evaluation.xling review-package <dataset> --provenance <provenance> --out <new dir>` into a new folder
+outside `ai/`, normally the git-ignored `evaluation-private/`, because filled templates contain reviewer decisions. Committed blank copies
 live in `review/templates/pilot-draft-v0/`. `REVIEW_REQUIREMENTS.md` in the package lists every required decision.
 
 ## Rules for everyone

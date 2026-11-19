@@ -183,7 +183,8 @@ native-Arabic biomedical reviewer requirement is unchanged.
 `datasets/pilot-draft-v0/` holds the AI-drafted pilot dataset and its corpus provenance (see its README).
 `review_package.py` / `python -m ai.evaluation.xling review-package DATASET --provenance FILE --out NEW_DIR` writes
 blank decision templates (EN review, AR / MIX review with two native-Arabic slots, gold page decisions, negative
-adjudication / confirmation) and `REVIEW_REQUIREMENTS.md`, write-once. Blank copies for the pilot draft are committed
-in `review/templates/pilot-draft-v0/` (a test keeps them identical to the generator); filled copies belong in the
+adjudication / confirmation) and `REVIEW_REQUIREMENTS.md`, write-once through `artifacts.py` (never inside `ai/`).
+Blank copies for the pilot draft were copied into `review/templates/pilot-draft-v0/` by hand (a test keeps them
+byte-identical to the generator); filled copies belong in the
 git-ignored `evaluation-private/`. Reviewer guidance: `review/REVIEWER_INSTRUCTIONS.md`. `.gitattributes` keeps
 dataset and template bytes identical across platforms, because their SHA-256 is recorded.

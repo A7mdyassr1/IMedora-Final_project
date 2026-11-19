@@ -2,7 +2,8 @@
 
     python -m ai.evaluation.xling review-package DATASET --provenance PROVENANCE --out DIR
 
-Writes, into a NEW directory (exclusive creation, never overwrites):
+Writes, through the harness writer (artifacts.py), into a NEW directory outside ai/ (exclusive creation, never
+overwrites; e.g. under the git-ignored evaluation-private/):
   REVIEW_REQUIREMENTS.md        what must be decided, per review type, with counts
   query_review_EN.csv           >= 1 independent reviewer per EN query
   query_review_AR_MIX.csv       2 independent native-Arabic biomedical reviewer slots per AR / MIX query
@@ -15,10 +16,10 @@ CSV files are UTF-8 with BOM so spreadsheet tools show Arabic correctly.
 """
 import csv
 import io
-import os
 from pathlib import Path
 from typing import Dict, List
 
+from ai.evaluation.xling.artifacts import create_new_dir, write_new_bytes
 from ai.evaluation.xling.constants import MIN_EN_APPROVERS, MIN_NATIVE_ARABIC_APPROVERS
 from ai.evaluation.xling.dataset import LoadedDataset
 from ai.evaluation.xling.eligibility import negative_role
@@ -131,10 +132,8 @@ def build_review_package(loaded: LoadedDataset, provenance: dict) -> Dict[str, s
 
 
 def write_review_package(files: Dict[str, str], out_dir: Path) -> Path:
-    out_dir = Path(out_dir)
-    out_dir.mkdir(parents=True, exist_ok=False)          # a new directory every time: never overwrites
+    """Through the harness writer: a NEW directory (parent must exist), files created exclusively, never inside ai/."""
+    target = create_new_dir(Path(out_dir))
     for name, content in sorted(files.items()):
-        fd = os.open(out_dir / name, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0), 0o644)
-        with os.fdopen(fd, "wb") as handle:
-            handle.write(content.encode("utf-8"))
-    return out_dir
+        write_new_bytes(target / name, content.encode("utf-8"))
+    return target
