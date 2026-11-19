@@ -3,7 +3,8 @@
     python -m ai.evaluation.xling verify-corpus
     python -m ai.evaluation.xling validate-dataset PATH [--allow-synthetic]
     python -m ai.evaluation.xling dataset-readiness PATH [--allow-synthetic]
-    python -m ai.evaluation.xling review-package PATH --provenance FILE --out NEW_DIR [--allow-synthetic]
+    python -m ai.evaluation.xling review-export PATH --provenance FILE --kind validation|approval --packet-id ID --out NEW_DIR
+    python -m ai.evaluation.xling review-import PATH --packet DIR --import-id ID --out NEW_DIR
     python -m ai.evaluation.xling create-model-manifest --cache-root DIR --model-key KEY --revision SHA
     python -m ai.evaluation.xling verify-model --cache-root DIR --model-key KEY --revision SHA
 
@@ -25,7 +26,9 @@ from ai.evaluation.xling.model_artifacts import (
 )
 from ai.evaluation.xling.preflight import evaluation_command
 from ai.evaluation.xling.readiness import dataset_readiness
-from ai.evaluation.xling.review_package import build_review_package, write_review_package
+from ai.evaluation.xling.review_workflow import (
+    ReviewWorkflowError, export_packet, import_packet, write_import, write_packet,
+)
 
 
 @evaluation_command
@@ -57,12 +60,28 @@ def dataset_readiness_command(corpus: CorpusInfo, path: Path, allow_synthetic: b
 
 
 @evaluation_command
-def review_package_command(corpus: CorpusInfo, path: Path, provenance: Path, out: Path,
-                           allow_synthetic: bool = False) -> int:
-    loaded = load_dataset(path, corpus, allow_synthetic=allow_synthetic)
-    files = build_review_package(loaded, json.loads(Path(provenance).read_text(encoding="utf-8")))
-    target = write_review_package(files, out)
-    print(f"OK review package {target}: {', '.join(sorted(files))}")
+def review_export_command(corpus: CorpusInfo, path: Path, provenance: Path, kind: str, packet_id: str,
+                          out: Path) -> int:
+    from datetime import datetime, timezone
+    loaded = load_dataset(path, corpus)
+    files = export_packet(loaded, json.loads(Path(provenance).read_text(encoding="utf-8")), kind, packet_id,
+                          datetime.now(timezone.utc))
+    target = write_packet(files, out)
+    print(f"OK review packet {packet_id} ({kind}) for {loaded.dataset.dataset_id}@{loaded.sha256[:12]}: {target}")
+    return 0
+
+
+@evaluation_command
+def review_import_command(corpus: CorpusInfo, path: Path, packet: Path, import_id: str, out: Path) -> int:
+    from datetime import datetime, timezone
+    parent = load_dataset(path, corpus)
+    result = import_packet(parent, corpus, packet, import_id, datetime.now(timezone.utc))
+    target = write_import(result, out)
+    print(f"OK import {import_id}: new dataset version {result.child_sha256} in {target}")
+    for line in result.record["applied"]:
+        print(f"   applied: {line}")
+    for line in result.record["deferred"]:
+        print(f"   DEFERRED (not applied): {line}")
     return 0
 
 
@@ -94,11 +113,17 @@ def main(argv: Optional[List[str]] = None) -> int:
     dr = sub.add_parser("dataset-readiness", help="coverage, approvals and missing human decisions (read-only)")
     dr.add_argument("path", type=Path)
     dr.add_argument("--allow-synthetic", action="store_true", help="accept a synthetic test fixture")
-    rp = sub.add_parser("review-package", help="blank human-review templates and requirements (write-once)")
-    rp.add_argument("path", type=Path)
-    rp.add_argument("--provenance", type=Path, required=True)
-    rp.add_argument("--out", type=Path, required=True)
-    rp.add_argument("--allow-synthetic", action="store_true", help="accept a synthetic test fixture")
+    rx = sub.add_parser("review-export", help="export a tamper-evident human review packet (write-once)")
+    rx.add_argument("path", type=Path)
+    rx.add_argument("--provenance", type=Path, required=True)
+    rx.add_argument("--kind", choices=("validation", "approval"), required=True)
+    rx.add_argument("--packet-id", required=True)
+    rx.add_argument("--out", type=Path, required=True)
+    ri = sub.add_parser("review-import", help="verify a returned packet and write a NEW dataset version (write-once)")
+    ri.add_argument("path", type=Path)
+    ri.add_argument("--packet", type=Path, required=True)
+    ri.add_argument("--import-id", required=True)
+    ri.add_argument("--out", type=Path, required=True)
     for name, text in (("create-model-manifest", "checksum a locally present pinned snapshot (never downloads)"),
                        ("verify-model", "verify a pinned snapshot against its manifest")):
         cmd = sub.add_parser(name, help=text)
@@ -113,13 +138,15 @@ def main(argv: Optional[List[str]] = None) -> int:
             return create_manifest_command(args.cache_root, args.model_key, args.revision)
         if args.command == "verify-model":
             return verify_model_command(args.cache_root, args.model_key, args.revision)
-        if args.command == "review-package":
-            return review_package_command(args.path, args.provenance, args.out, allow_synthetic=args.allow_synthetic)
+        if args.command == "review-export":
+            return review_export_command(args.path, args.provenance, args.kind, args.packet_id, args.out)
+        if args.command == "review-import":
+            return review_import_command(args.path, args.packet, args.import_id, args.out)
         if args.command == "dataset-readiness":
             return dataset_readiness_command(args.path, allow_synthetic=args.allow_synthetic)
         return validate_dataset(args.path, allow_synthetic=args.allow_synthetic)
-    except (CorpusIntegrityError, DatasetValidationError, ModelArtifactError, ArtifactWriteError, ValueError,
-            OSError) as exc:
+    except (CorpusIntegrityError, DatasetValidationError, ModelArtifactError, ArtifactWriteError, ReviewWorkflowError,
+            ValueError, OSError) as exc:
         print(f"FAILED: {exc}", file=sys.stderr)
         return 2
 

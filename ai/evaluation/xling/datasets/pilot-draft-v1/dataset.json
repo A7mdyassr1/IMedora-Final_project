@@ -1,0 +1,2580 @@
+{
+ "schema_version": "imedora.xling.dataset/1",
+ "dataset_id": "imedora-xling-pilot-draft-v1",
+ "description": "AI-DRAFTED pilot evaluation dataset v1 = v0 plus structured topic review flags (Stage 8.2). 18 answerable topics (54 queries) plus 4 negative-candidate topics. Every query is still an ai_draft, every topic a draft; no gold page is approved and no reviewer has acted: NOT an approved evaluation dataset.",
+ "synthetic": false,
+ "synthetic_notice": null,
+ "corpus_sha256": "e03f461a9d40b7fef750755f4fec9b9adb2e03d18b570278a47d39d688db6ad9",
+ "contains_patient_information": false,
+ "created_at": "2026-11-19T19:00:00Z",
+ "topics": [
+  {
+   "topic_id": "P01",
+   "split": "pilot",
+   "status": "draft",
+   "category": "procedure",
+   "information_need": {
+    "en": "When the automatic leakage test of the Perseus A500 must be performed and about how long it takes.",
+    "ar": "متى يجب إجراء اختبار التسرب التلقائي في محطة التخدير Perseus A500 وكم يستغرق تقريبًا."
+   },
+   "queries": {
+    "EN": {
+     "query_id": "P01-EN",
+     "text": "Perseus A500 leakage test - when do I have to run it, and how long does it take?",
+     "origin": "ai_draft",
+     "author_id": "AI-DRAFT",
+     "dialect": null,
+     "code_switched_terms": [],
+     "ai_draft": null,
+     "validation": null
+    },
+    "AR": {
+     "query_id": "P01-AR",
+     "text": "متى يجب إجراء اختبار التسرب في جهاز التخدير بيرسيوس، وكم من الوقت يستغرق؟",
+     "origin": "ai_draft",
+     "author_id": "AI-DRAFT",
+     "dialect": "msa",
+     "code_switched_terms": [],
+     "ai_draft": null,
+     "validation": null
+    },
+    "MIX": {
+     "query_id": "P01-MIX",
+     "text": "إمتى لازم أعمل leakage test على الـ Perseus A500، وبياخد قد إيه؟",
+     "origin": "ai_draft",
+     "author_id": "AI-DRAFT",
+     "dialect": "egyptian",
+     "code_switched_terms": [
+      "leakage test",
+      "Perseus A500"
+     ],
+     "ai_draft": null,
+     "validation": null
+    }
+   },
+   "derived_queries": [],
+   "gold_candidates": {
+    "answerable": true,
+    "documents": [
+     {
+      "document_id": "manuals-anesthesia-machine-anesthesia",
+      "role": "primary",
+      "pages": [
+       {
+        "page": 104,
+        "note": "Table of available tests: leakage test is fully automatic, about 2 min, after filling the CO2 absorber and after changing the hose configuration."
+       },
+       {
+        "page": 62,
+        "note": "Supporting: perform a leakage test after replacing breathing hoses, vaporizers or soda lime."
+       }
+      ]
+     }
+    ]
+   },
+   "gold_page_approvals": [],
+   "required_concepts": [
+    {
+     "concept_id": "C1",
+     "en": [
+      "leakage test"
+     ],
+     "ar": [
+      "اختبار التسرب",
+      "اختبار التسريب"
+     ]
+    },
+    {
+     "concept_id": "C2",
+     "en": [
+      "CO2 absorber",
+      "hose configuration"
+     ],
+     "ar": [
+      "ماص ثاني أكسيد الكربون",
+      "تغيير الخراطيم"
+     ]
+    }
+   ],
+   "required_entities": [
+    {
+     "entity_id": "E1",
+     "type": "device_model",
+     "canonical": "Perseus A500",
+     "must_survive_translation": true
+    }
+   ],
+   "negative": {
+    "negative_class": "none",
+    "expected": "relevant_exists",
+    "adjudication": null
+   },
+   "diagnostic_labels": {
+    "difficulty": null,
+    "lexical_overlap_en": null,
+    "has_numbers": null,
+    "transliterated_terms": [],
+    "query_length_bucket": null,
+    "notes": ""
+   },
+   "review": {
+    "EN": [],
+    "AR": [],
+    "MIX": [],
+    "gold_reviewer_ids": [],
+    "status_history": [
+     {
+      "status": "draft",
+      "by": "AI-DRAFT",
+      "at": "2026-11-19T18:30:00Z"
+     }
+    ]
+   },
+   "review_flags": []
+  },
+  {
+   "topic_id": "P02",
+   "split": "pilot",
+   "status": "draft",
+   "category": "safety",
+   "information_need": {
+    "en": "Which soda lime must not be used with the Perseus A500 (potassium hydroxide based; non-pelletized) and the risks.",
+    "ar": "ما نوع الجير الصودي الممنوع استخدامه مع جهاز Perseus A500 (القائم على هيدروكسيد البوتاسيوم أو غير المحبب) وما المخاطر."
+   },
+   "queries": {
+    "EN": {
+     "query_id": "P02-EN",
+     "text": "Which kind of soda lime is not allowed in the Perseus A500 anesthesia machine, and why?",
+     "origin": "ai_draft",
+     "author_id": "AI-DRAFT",
+     "dialect": null,
+     "code_switched_terms": [],
+     "ai_draft": null,
+     "validation": null
+    },
+    "AR": {
+     "query_id": "P02-AR",
+     "text": "إيه نوع الصودا لايم اللي ممنوع نستخدمه في جهاز التخدير بيرسيوس، وليه؟",
+     "origin": "ai_draft",
+     "author_id": "AI-DRAFT",
+     "dialect": "egyptian",
+     "code_switched_terms": [],
+     "ai_draft": null,
+     "validation": null
+    },
+    "MIX": {
+     "query_id": "P02-MIX",
+     "text": "وش نوع الـ soda lime اللي ما يصلح نستخدمه في الـ Perseus؟ وليش؟",
+     "origin": "ai_draft",
+     "author_id": "AI-DRAFT",
+     "dialect": "gulf",
+     "code_switched_terms": [
+      "soda lime",
+      "Perseus"
+     ],
+     "ai_draft": null,
+     "validation": null
+    }
+   },
+   "derived_queries": [],
+   "gold_candidates": {
+    "answerable": true,
+    "documents": [
+     {
+      "document_id": "manuals-anesthesia-machine-anesthesia",
+      "role": "primary",
+      "pages": [
+       {
+        "page": 13,
+        "note": "Contraindications: do not use potassium-hydroxide-based soda lime (CO formation risk); only pelletized soda lime (dust can cause faulty measurement and damage)."
+       }
+      ]
+     }
+    ]
+   },
+   "gold_page_approvals": [],
+   "required_concepts": [
+    {
+     "concept_id": "C1",
+     "en": [
+      "soda lime"
+     ],
+     "ar": [
+      "الجير الصودي",
+      "الصودا لايم"
+     ]
+    },
+    {
+     "concept_id": "C2",
+     "en": [
+      "potassium hydroxide",
+      "carbon monoxide",
+      "pelletized"
+     ],
+     "ar": [
+      "هيدروكسيد البوتاسيوم",
+      "أول أكسيد الكربون",
+      "محبب"
+     ]
+    }
+   ],
+   "required_entities": [
+    {
+     "entity_id": "E1",
+     "type": "device_model",
+     "canonical": "Perseus A500",
+     "must_survive_translation": true
+    }
+   ],
+   "negative": {
+    "negative_class": "none",
+    "expected": "relevant_exists",
+    "adjudication": null
+   },
+   "diagnostic_labels": {
+    "difficulty": null,
+    "lexical_overlap_en": null,
+    "has_numbers": null,
+    "transliterated_terms": [],
+    "query_length_bucket": null,
+    "notes": ""
+   },
+   "review": {
+    "EN": [],
+    "AR": [],
+    "MIX": [],
+    "gold_reviewer_ids": [],
+    "status_history": [
+     {
+      "status": "draft",
+      "by": "AI-DRAFT",
+      "at": "2026-11-19T18:30:00Z"
+     }
+    ]
+   },
+   "review_flags": []
+  },
+  {
+   "topic_id": "P03",
+   "split": "pilot",
+   "status": "draft",
+   "category": "specification",
+   "information_need": {
+    "en": "How long the Perseus A500 batteries must be charged before first operation or after storage (at least 8 hours), and the ambient temperature limit for proper charging.",
+    "ar": "المدة اللازمة لشحن بطاريات جهاز Perseus A500 قبل التشغيل الأول أو بعد التخزين (8 ساعات على الأقل) وحد درجة الحرارة المحيطة للشحن السليم."
+   },
+   "queries": {
+    "EN": {
+     "query_id": "P03-EN",
+     "text": "How long do the Perseus A500 internal batteries need to charge before first use or after storage?",
+     "origin": "ai_draft",
+     "author_id": "AI-DRAFT",
+     "dialect": null,
+     "code_switched_terms": [],
+     "ai_draft": null,
+     "validation": null
+    },
+    "AR": {
+     "query_id": "P03-AR",
+     "text": "كم ساعة لازم نشحن بطاريات جهاز التخدير بيرسيوس قبل أول تشغيل أو بعد التخزين؟",
+     "origin": "ai_draft",
+     "author_id": "AI-DRAFT",
+     "dialect": "gulf",
+     "code_switched_terms": [],
+     "ai_draft": null,
+     "validation": null
+    },
+    "MIX": {
+     "query_id": "P03-MIX",
+     "text": "ما مدة شحن الـ internal batteries لجهاز Perseus A500 قبل التشغيل الأول أو بعد التخزين؟",
+     "origin": "ai_draft",
+     "author_id": "AI-DRAFT",
+     "dialect": "msa",
+     "code_switched_terms": [
+      "internal batteries",
+      "Perseus A500"
+     ],
+     "ai_draft": null,
+     "validation": null
+    }
+   },
+   "derived_queries": [],
+   "gold_candidates": {
+    "answerable": true,
+    "documents": [
+     {
+      "document_id": "manuals-anesthesia-machine-anesthesia",
+      "role": "primary",
+      "pages": [
+       {
+        "page": 44,
+        "note": "Warning: charge the batteries for at least 8 hours before first operation or after storage; above 35 °C ambient the battery cannot be charged properly."
+       }
+      ]
+     }
+    ]
+   },
+   "gold_page_approvals": [],
+   "required_concepts": [
+    {
+     "concept_id": "C1",
+     "en": [
+      "charge the batteries",
+      "battery charging"
+     ],
+     "ar": [
+      "شحن البطاريات"
+     ]
+    }
+   ],
+   "required_entities": [
+    {
+     "entity_id": "E1",
+     "type": "device_model",
+     "canonical": "Perseus A500",
+     "must_survive_translation": true
+    },
+    {
+     "entity_id": "E2",
+     "type": "number_unit",
+     "canonical": "8 hours",
+     "must_survive_translation": true
+    }
+   ],
+   "negative": {
+    "negative_class": "none",
+    "expected": "relevant_exists",
+    "adjudication": null
+   },
+   "diagnostic_labels": {
+    "difficulty": null,
+    "lexical_overlap_en": null,
+    "has_numbers": null,
+    "transliterated_terms": [],
+    "query_length_bucket": null,
+    "notes": ""
+   },
+   "review": {
+    "EN": [],
+    "AR": [],
+    "MIX": [],
+    "gold_reviewer_ids": [],
+    "status_history": [
+     {
+      "status": "draft",
+      "by": "AI-DRAFT",
+      "at": "2026-11-19T18:30:00Z"
+     }
+    ]
+   },
+   "review_flags": []
+  },
+  {
+   "topic_id": "P04",
+   "split": "pilot",
+   "status": "draft",
+   "category": "maintenance",
+   "information_need": {
+    "en": "What the LIFEPAK 20e daily auto test does (around 03:00: self-test, low-energy charge/discharge, pacing circuitry) and what to do when it does not complete (check cable connection, run the manual user test).",
+    "ar": "ما الذي يفحصه الاختبار الذاتي اليومي في جهاز LIFEPAK 20e (حوالي الساعة 3 صباحًا) وما الإجراء عند عدم اكتماله (التحقق من توصيل الكابل وإجراء اختبار المستخدم يدويًا)."
+   },
+   "queries": {
+    "EN": {
+     "query_id": "P04-EN",
+     "text": "What does the LIFEPAK 20e daily auto test check, and what should I do if it doesn't complete?",
+     "origin": "ai_draft",
+     "author_id": "AI-DRAFT",
+     "dialect": null,
+     "code_switched_terms": [],
+     "ai_draft": null,
+     "validation": null
+    },
+    "AR": {
+     "query_id": "P04-AR",
+     "text": "الفحص الذاتي اليومي في جهاز الصدمات لايف باك بيفحص إيه بالظبط؟ ولو ما اكتملش أعمل إيه؟",
+     "origin": "ai_draft",
+     "author_id": "AI-DRAFT",
+     "dialect": "egyptian",
+     "code_switched_terms": [],
+     "ai_draft": null,
+     "validation": null
+    },
+    "MIX": {
+     "query_id": "P04-MIX",
+     "text": "الـ daily auto test في الـ LIFEPAK 20e وش يفحص بالضبط؟ وإذا ما كمل وش أسوي؟",
+     "origin": "ai_draft",
+     "author_id": "AI-DRAFT",
+     "dialect": "gulf",
+     "code_switched_terms": [
+      "daily auto test",
+      "LIFEPAK 20e"
+     ],
+     "ai_draft": null,
+     "validation": null
+    }
+   },
+   "derived_queries": [],
+   "gold_candidates": {
+    "answerable": true,
+    "documents": [
+     {
+      "document_id": "manuals-lifepak-lifepak-20e",
+      "role": "primary",
+      "pages": [
+       {
+        "page": 129,
+        "note": "Daily auto test section: tasks performed, reasons it may not complete, and the required action (confirm cable connection, perform the manual user test)."
+       },
+       {
+        "page": 128,
+        "note": "Supporting: recommended maintenance schedule listing the daily auto test."
+       }
+      ]
+     }
+    ]
+   },
+   "gold_page_approvals": [],
+   "required_concepts": [
+    {
+     "concept_id": "C1",
+     "en": [
+      "daily auto test",
+      "self-test"
+     ],
+     "ar": [
+      "الفحص الذاتي اليومي",
+      "الاختبار الذاتي"
+     ]
+    },
+    {
+     "concept_id": "C2",
+     "en": [
+      "user test"
+     ],
+     "ar": [
+      "اختبار المستخدم"
+     ]
+    }
+   ],
+   "required_entities": [
+    {
+     "entity_id": "E1",
+     "type": "device_model",
+     "canonical": "LIFEPAK 20e",
+     "must_survive_translation": true
+    }
+   ],
+   "negative": {
+    "negative_class": "none",
+    "expected": "relevant_exists",
+    "adjudication": null
+   },
+   "diagnostic_labels": {
+    "difficulty": null,
+    "lexical_overlap_en": null,
+    "has_numbers": null,
+    "transliterated_terms": [],
+    "query_length_bucket": null,
+    "notes": ""
+   },
+   "review": {
+    "EN": [],
+    "AR": [],
+    "MIX": [],
+    "gold_reviewer_ids": [],
+    "status_history": [
+     {
+      "status": "draft",
+      "by": "AI-DRAFT",
+      "at": "2026-11-19T18:30:00Z"
+     }
+    ]
+   },
+   "review_flags": []
+  },
+  {
+   "topic_id": "P05",
+   "split": "pilot",
+   "status": "draft",
+   "category": "procedure",
+   "information_need": {
+    "en": "Where LIFEPAK 20e therapy electrodes/paddles go in anterior-lateral and anterior-posterior placement, and that anterior-posterior is not for ECG monitoring or automated defibrillation.",
+    "ar": "مواضع أقطاب العلاج أو المجاديف في جهاز LIFEPAK 20e في الوضع الأمامي الجانبي والأمامي الخلفي، وأن الوضع الأمامي الخلفي لا يصلح لمراقبة تخطيط القلب أو إزالة الرجفان الآلية."
+   },
+   "queries": {
+    "EN": {
+     "query_id": "P05-EN",
+     "text": "LIFEPAK 20e pad placement: where do the electrodes go for anterior-lateral vs anterior-posterior, and which position can't be used for ECG monitoring?",
+     "origin": "ai_draft",
+     "author_id": "AI-DRAFT",
+     "dialect": null,
+     "code_switched_terms": [],
+     "ai_draft": null,
+     "validation": null
+    },
+    "AR": {
+     "query_id": "P05-AR",
+     "text": "وين أحط أقطاب الصدمات في جهاز لايف باك في الوضع الأمامي الجانبي والأمامي الخلفي؟ وأي وضع ما يصلح لمراقبة تخطيط القلب؟",
+     "origin": "ai_draft",
+     "author_id": "AI-DRAFT",
+     "dialect": "gulf",
+     "code_switched_terms": [],
+     "ai_draft": null,
+     "validation": null
+    },
+    "MIX": {
+     "query_id": "P05-MIX",
+     "text": "أين توضع الـ therapy electrodes في وضعية anterior-lateral مقارنة بوضعية anterior-posterior في جهاز LIFEPAK 20e، وأي وضعية لا تصلح لمراقبة الـ ECG؟",
+     "origin": "ai_draft",
+     "author_id": "AI-DRAFT",
+     "dialect": "msa",
+     "code_switched_terms": [
+      "therapy electrodes",
+      "anterior-lateral",
+      "anterior-posterior",
+      "LIFEPAK 20e",
+      "ECG"
+     ],
+     "ai_draft": null,
+     "validation": null
+    }
+   },
+   "derived_queries": [],
+   "gold_candidates": {
+    "answerable": true,
+    "documents": [
+     {
+      "document_id": "manuals-lifepak-lifepak-20e",
+      "role": "primary",
+      "pages": [
+       {
+        "page": 79,
+        "note": "Placement section: anterior-lateral positions; anterior-posterior is an alternative for pacing, manual defibrillation and cardioversion, not ECG monitoring or automated defibrillation."
+       },
+       {
+        "page": 80,
+        "note": "Supporting: special placement situations (alternative cardioversion placements)."
+       }
+      ]
+     }
+    ]
+   },
+   "gold_page_approvals": [],
+   "required_concepts": [
+    {
+     "concept_id": "C1",
+     "en": [
+      "anterior-lateral"
+     ],
+     "ar": [
+      "الأمامي الجانبي"
+     ]
+    },
+    {
+     "concept_id": "C2",
+     "en": [
+      "anterior-posterior"
+     ],
+     "ar": [
+      "الأمامي الخلفي"
+     ]
+    }
+   ],
+   "required_entities": [
+    {
+     "entity_id": "E1",
+     "type": "device_model",
+     "canonical": "LIFEPAK 20e",
+     "must_survive_translation": true
+    }
+   ],
+   "negative": {
+    "negative_class": "none",
+    "expected": "relevant_exists",
+    "adjudication": null
+   },
+   "diagnostic_labels": {
+    "difficulty": null,
+    "lexical_overlap_en": null,
+    "has_numbers": null,
+    "transliterated_terms": [],
+    "query_length_bucket": null,
+    "notes": ""
+   },
+   "review": {
+    "EN": [],
+    "AR": [],
+    "MIX": [],
+    "gold_reviewer_ids": [],
+    "status_history": [
+     {
+      "status": "draft",
+      "by": "AI-DRAFT",
+      "at": "2026-11-19T18:30:00Z"
+     }
+    ]
+   },
+   "review_flags": []
+  },
+  {
+   "topic_id": "P06",
+   "split": "pilot",
+   "status": "draft",
+   "category": "safety",
+   "information_need": {
+    "en": "Indications (symptomatic bradycardia with a pulse) and contraindications (ventricular fibrillation, asystole) of noninvasive pacing as stated in the LIFEPAK 20e instructions.",
+    "ar": "دواعي استعمال التنظيم الخارجي غير الباضع لضربات القلب (بطء القلب العرضي مع وجود نبض) وموانعه (الرجفان البطيني وتوقف القلب الانقباضي) كما وردت في تعليمات LIFEPAK 20e."
+   },
+   "queries": {
+    "EN": {
+     "query_id": "P06-EN",
+     "text": "Is noninvasive pacing on the LIFEPAK 20e indicated for asystole or VF? What are its indications and contraindications?",
+     "origin": "ai_draft",
+     "author_id": "AI-DRAFT",
+     "dialect": null,
+     "code_switched_terms": [],
+     "ai_draft": null,
+     "validation": null
+    },
+    "AR": {
+     "query_id": "P06-AR",
+     "text": "هل يُستخدم التنظيم الخارجي لضربات القلب بجهاز لايف باك في حالات الرجفان البطيني أو توقف القلب الانقباضي؟ وما دواعي استعماله؟",
+     "origin": "ai_draft",
+     "author_id": "AI-DRAFT",
+     "dialect": "msa",
+     "code_switched_terms": [],
+     "ai_draft": null,
+     "validation": null
+    },
+    "MIX": {
+     "query_id": "P06-MIX",
+     "text": "ينفع أستخدم noninvasive pacing في الـ LIFEPAK 20e مع asystole أو VF؟ وإيه الـ indications بتاعته؟",
+     "origin": "ai_draft",
+     "author_id": "AI-DRAFT",
+     "dialect": "egyptian",
+     "code_switched_terms": [
+      "noninvasive pacing",
+      "LIFEPAK 20e",
+      "asystole",
+      "VF",
+      "indications"
+     ],
+     "ai_draft": null,
+     "validation": null
+    }
+   },
+   "derived_queries": [],
+   "gold_candidates": {
+    "answerable": true,
+    "documents": [
+     {
+      "document_id": "manuals-lifepak-lifepak-20e",
+      "role": "primary",
+      "pages": [
+       {
+        "page": 14,
+        "note": "Preface 'About noninvasive pacing': indicated for symptomatic bradycardia with a pulse; contraindicated for ventricular fibrillation and asystole."
+       }
+      ]
+     }
+    ]
+   },
+   "gold_page_approvals": [],
+   "required_concepts": [
+    {
+     "concept_id": "C1",
+     "en": [
+      "noninvasive pacing"
+     ],
+     "ar": [
+      "التنظيم الخارجي لضربات القلب",
+      "تنظيم ضربات القلب غير الباضع"
+     ]
+    },
+    {
+     "concept_id": "C2",
+     "en": [
+      "symptomatic bradycardia"
+     ],
+     "ar": [
+      "بطء القلب العرضي"
+     ]
+    },
+    {
+     "concept_id": "C3",
+     "en": [
+      "ventricular fibrillation",
+      "asystole"
+     ],
+     "ar": [
+      "الرجفان البطيني",
+      "توقف القلب الانقباضي"
+     ]
+    }
+   ],
+   "required_entities": [
+    {
+     "entity_id": "E1",
+     "type": "device_model",
+     "canonical": "LIFEPAK 20e",
+     "must_survive_translation": true
+    }
+   ],
+   "negative": {
+    "negative_class": "none",
+    "expected": "relevant_exists",
+    "adjudication": null
+   },
+   "diagnostic_labels": {
+    "difficulty": null,
+    "lexical_overlap_en": null,
+    "has_numbers": null,
+    "transliterated_terms": [],
+    "query_length_bucket": null,
+    "notes": "REVIEW FLAG: Clinical indication question: reviewers should confirm it is in scope for a biomedical-engineering assistant and that the wording does not invite clinical advice."
+   },
+   "review": {
+    "EN": [],
+    "AR": [],
+    "MIX": [],
+    "gold_reviewer_ids": [],
+    "status_history": [
+     {
+      "status": "draft",
+      "by": "AI-DRAFT",
+      "at": "2026-11-19T18:30:00Z"
+     }
+    ]
+   },
+   "review_flags": [
+    {
+     "flag_id": "P06-CLINICAL-SCOPE",
+     "message": "Clinical-indication scope: the query asks for clinical indications and contraindications of noninvasive pacing. Decide whether this is in scope for a biomedical-engineering assistant and that the wording does not invite clinical advice. Do not change the query without recording that decision."
+    }
+   ]
+  },
+  {
+   "topic_id": "P07",
+   "split": "pilot",
+   "status": "draft",
+   "category": "maintenance",
+   "information_need": {
+    "en": "Which cleaning/disinfecting agents the manual permits for Innovision components (for example 70% isopropyl alcohol or dilute hydrogen peroxide; the full list is in the cleaning table), how the PPD monitor and mirror are cleaned, and that no component may be submerged.",
+    "ar": "مواد التنظيف والتطهير المسموح بها لمكونات Innovision (بيروكسيد الهيدروجين 0.5% وكلوريد الأمونيوم 0.5% والكحول الأيزوبروبيلي 70% وهيبوكلوريت الصوديوم 10%) وطريقة تنظيف شاشة ومرآة PPD وعدم غمر أي مكون في سائل."
+   },
+   "queries": {
+    "EN": {
+     "query_id": "P07-EN",
+     "text": "Which disinfectants are approved for cleaning the Innovision Audio/Display components, and how should the PPD mirror and monitor be cleaned?",
+     "origin": "ai_draft",
+     "author_id": "AI-DRAFT",
+     "dialect": null,
+     "code_switched_terms": [],
+     "ai_draft": null,
+     "validation": null
+    },
+    "AR": {
+     "query_id": "P07-AR",
+     "text": "ما المطهرات المعتمدة لتنظيف مكونات نظامي إنوفيجن للصوت والعرض في أجهزة الرنين المغناطيسي، وكيف تُنظف المرآة والشاشة؟",
+     "origin": "ai_draft",
+     "author_id": "AI-DRAFT",
+     "dialect": "msa",
+     "code_switched_terms": [],
+     "ai_draft": null,
+     "validation": null
+    },
+    "MIX": {
+     "query_id": "P07-MIX",
+     "text": "إيه مواد التنظيف المسموح بيها لمكونات الـ Innovision في الـ MAGNETOM؟ وننضف الـ mirror والـ monitor بتوع الـ PPD إزاي؟",
+     "origin": "ai_draft",
+     "author_id": "AI-DRAFT",
+     "dialect": "egyptian",
+     "code_switched_terms": [
+      "Innovision",
+      "MAGNETOM",
+      "mirror",
+      "monitor",
+      "PPD"
+     ],
+     "ai_draft": null,
+     "validation": null
+    }
+   },
+   "derived_queries": [],
+   "gold_candidates": {
+    "answerable": true,
+    "documents": [
+     {
+      "document_id": "manuals-magnetom-magnetom",
+      "role": "primary",
+      "pages": [
+       {
+        "page": 82,
+        "note": "Cleaning table: agents for general components, isopropyl alcohol 70% or water with microfibre cloth for PPD monitor and mirror, do not submerge components."
+       }
+      ]
+     }
+    ]
+   },
+   "gold_page_approvals": [],
+   "required_concepts": [
+    {
+     "concept_id": "C1",
+     "en": [
+      "isopropyl alcohol",
+      "hydrogen peroxide",
+      "disinfecting"
+     ],
+     "ar": [
+      "الكحول الأيزوبروبيلي",
+      "بيروكسيد الهيدروجين",
+      "التطهير"
+     ]
+    },
+    {
+     "concept_id": "C2",
+     "en": [
+      "do not submerge"
+     ],
+     "ar": [
+      "عدم الغمر في السوائل"
+     ]
+    }
+   ],
+   "required_entities": [
+    {
+     "entity_id": "E1",
+     "type": "device_model",
+     "canonical": "Innovision",
+     "must_survive_translation": true
+    },
+    {
+     "entity_id": "E2",
+     "type": "number_unit",
+     "canonical": "70%",
+     "must_survive_translation": true
+    }
+   ],
+   "negative": {
+    "negative_class": "none",
+    "expected": "relevant_exists",
+    "adjudication": null
+   },
+   "diagnostic_labels": {
+    "difficulty": null,
+    "lexical_overlap_en": null,
+    "has_numbers": null,
+    "transliterated_terms": [],
+    "query_length_bucket": null,
+    "notes": ""
+   },
+   "review": {
+    "EN": [],
+    "AR": [],
+    "MIX": [],
+    "gold_reviewer_ids": [],
+    "status_history": [
+     {
+      "status": "draft",
+      "by": "AI-DRAFT",
+      "at": "2026-11-19T18:30:00Z"
+     }
+    ]
+   },
+   "review_flags": []
+  },
+  {
+   "topic_id": "P08",
+   "split": "pilot",
+   "status": "draft",
+   "category": "maintenance",
+   "information_need": {
+    "en": "How to check whether Innovision Audio/Display degrades MR image SNR: run an RF noise evaluation with and without the systems (QA phantom at isocentre, RF noise sequence) and look for raised mean RF noise or zippers.",
+    "ar": "كيفية التحقق مما إذا كان نظاما Innovision يسببان انخفاض نسبة الإشارة إلى الضوضاء في صور الرنين: إجراء تقييم ضوضاء الترددات الراديوية مع النظامين وبدونهما (فانتوم ضبط الجودة في مركز المغناطيس وتسلسل RF Noise)."
+   },
+   "queries": {
+    "EN": {
+     "query_id": "P08-EN",
+     "text": "MR images show lower SNR and RF zipper artifacts since we installed Innovision - how do I check whether the Innovision system is the cause?",
+     "origin": "ai_draft",
+     "author_id": "AI-DRAFT",
+     "dialect": null,
+     "code_switched_terms": [],
+     "ai_draft": null,
+     "validation": null
+    },
+    "AR": {
+     "query_id": "P08-AR",
+     "text": "صور الرنين بقى فيها تشويش وخطوط زيبر من ساعة ما ركبنا نظام إنوفيجن، أتأكد إزاي إن النظام ده هو السبب؟",
+     "origin": "ai_draft",
+     "author_id": "AI-DRAFT",
+     "dialect": "egyptian",
+     "code_switched_terms": [],
+     "ai_draft": null,
+     "validation": null
+    },
+    "MIX": {
+     "query_id": "P08-MIX",
+     "text": "عندنا نقص في الـ SNR وظهور RF zipper في صور الـ MRI من ركبنا Innovision، شلون نتأكد إنه هو السبب؟",
+     "origin": "ai_draft",
+     "author_id": "AI-DRAFT",
+     "dialect": "gulf",
+     "code_switched_terms": [
+      "SNR",
+      "RF zipper",
+      "MRI",
+      "Innovision"
+     ],
+     "ai_draft": null,
+     "validation": null
+    }
+   },
+   "derived_queries": [],
+   "gold_candidates": {
+    "answerable": true,
+    "documents": [
+     {
+      "document_id": "manuals-magnetom-magnetom",
+      "role": "primary",
+      "pages": [
+       {
+        "page": 80,
+        "note": "Troubleshooting table, 'SNR issues with MR images': RF noise evaluation with and without the Innovision systems using the QA phantom and the RF Noise sequence."
+       }
+      ]
+     }
+    ]
+   },
+   "gold_page_approvals": [],
+   "required_concepts": [
+    {
+     "concept_id": "C1",
+     "en": [
+      "RF noise",
+      "signal-to-noise ratio"
+     ],
+     "ar": [
+      "ضوضاء الترددات الراديوية",
+      "نسبة الإشارة إلى الضوضاء"
+     ]
+    },
+    {
+     "concept_id": "C2",
+     "en": [
+      "QA phantom",
+      "isocentre"
+     ],
+     "ar": [
+      "فانتوم ضبط الجودة",
+      "مركز المغناطيس"
+     ]
+    }
+   ],
+   "required_entities": [
+    {
+     "entity_id": "E1",
+     "type": "device_model",
+     "canonical": "Innovision",
+     "must_survive_translation": true
+    }
+   ],
+   "negative": {
+    "negative_class": "none",
+    "expected": "relevant_exists",
+    "adjudication": null
+   },
+   "diagnostic_labels": {
+    "difficulty": null,
+    "lexical_overlap_en": null,
+    "has_numbers": null,
+    "transliterated_terms": [],
+    "query_length_bucket": null,
+    "notes": ""
+   },
+   "review": {
+    "EN": [],
+    "AR": [],
+    "MIX": [],
+    "gold_reviewer_ids": [],
+    "status_history": [
+     {
+      "status": "draft",
+      "by": "AI-DRAFT",
+      "at": "2026-11-19T18:30:00Z"
+     }
+    ]
+   },
+   "review_flags": []
+  },
+  {
+   "topic_id": "P09",
+   "split": "pilot",
+   "status": "draft",
+   "category": "alarm",
+   "information_need": {
+    "en": "What triggers the IntelliVue '<Press Label> Disconnect Pressure' alarm (non-pulsatile pressure with mean continuously below 10 mmHg) and that it applies only to arterial pressure labels.",
+    "ar": "سبب إنذار Disconnect Pressure في مونيتور IntelliVue (ضغط غير نابض ومتوسط أقل من 10 مم زئبق باستمرار) وأنه يخص ملصقات الضغط الشرياني فقط."
+   },
+   "queries": {
+    "EN": {
+     "query_id": "P09-EN",
+     "text": "What triggers the red 'Disconnect Pressure' alarm on an IntelliVue MX450, and for which pressure labels does it occur?",
+     "origin": "ai_draft",
+     "author_id": "AI-DRAFT",
+     "dialect": null,
+     "code_switched_terms": [],
+     "ai_draft": null,
+     "validation": null
+    },
+    "AR": {
+     "query_id": "P09-AR",
+     "text": "وش يسبب إنذار فصل الضغط الأحمر في مونيتور إنتلي فيو؟ ولأي قياسات ضغط يطلع؟",
+     "origin": "ai_draft",
+     "author_id": "AI-DRAFT",
+     "dialect": "gulf",
+     "code_switched_terms": [],
+     "ai_draft": null,
+     "validation": null
+    },
+    "MIX": {
+     "query_id": "P09-MIX",
+     "text": "ما الشروط التي تُطلق الـ alarm المسمى Disconnect Pressure في جهاز IntelliVue MX450، ومع أي pressure labels يظهر؟",
+     "origin": "ai_draft",
+     "author_id": "AI-DRAFT",
+     "dialect": "msa",
+     "code_switched_terms": [
+      "alarm",
+      "Disconnect Pressure",
+      "IntelliVue MX450",
+      "pressure labels"
+     ],
+     "ai_draft": null,
+     "validation": null
+    }
+   },
+   "derived_queries": [],
+   "gold_candidates": {
+    "answerable": true,
+    "documents": [
+     {
+      "document_id": "manuals-monitoring-patient-monitoring",
+      "role": "primary",
+      "pages": [
+       {
+        "page": 93,
+        "note": "Patient alarm table: Disconnect Pressure = non-pulsatile, mean continuously < 10 mmHg (1.3 kPa), arterial pressure labels only, red alarm."
+       }
+      ]
+     }
+    ]
+   },
+   "gold_page_approvals": [],
+   "required_concepts": [
+    {
+     "concept_id": "C1",
+     "en": [
+      "non-pulsatile",
+      "mean pressure"
+     ],
+     "ar": [
+      "غير نابض",
+      "متوسط الضغط"
+     ]
+    },
+    {
+     "concept_id": "C2",
+     "en": [
+      "arterial pressure"
+     ],
+     "ar": [
+      "الضغط الشرياني"
+     ]
+    }
+   ],
+   "required_entities": [
+    {
+     "entity_id": "E1",
+     "type": "error_code",
+     "canonical": "Disconnect Pressure",
+     "must_survive_translation": true
+    },
+    {
+     "entity_id": "E2",
+     "type": "number_unit",
+     "canonical": "10 mmHg",
+     "must_survive_translation": true
+    }
+   ],
+   "negative": {
+    "negative_class": "none",
+    "expected": "relevant_exists",
+    "adjudication": null
+   },
+   "diagnostic_labels": {
+    "difficulty": null,
+    "lexical_overlap_en": null,
+    "has_numbers": null,
+    "transliterated_terms": [],
+    "query_length_bucket": null,
+    "notes": "REVIEW FLAG: The manual covers MX400/450/500/550; MX450 in the query is an author choice - reviewers may generalise it."
+   },
+   "review": {
+    "EN": [],
+    "AR": [],
+    "MIX": [],
+    "gold_reviewer_ids": [],
+    "status_history": [
+     {
+      "status": "draft",
+      "by": "AI-DRAFT",
+      "at": "2026-11-19T18:30:00Z"
+     }
+    ]
+   },
+   "review_flags": [
+    {
+     "flag_id": "P09-MODEL-NAMING",
+     "message": "Model naming: the query names the MX450, but the manual covers MX400/450/500/550. Decide whether to keep MX450 or generalise to the MX400-550 family. Do not change the query without recording that decision."
+    }
+   ]
+  },
+  {
+   "topic_id": "P10",
+   "split": "pilot",
+   "status": "draft",
+   "category": "alarm",
+   "information_need": {
+    "en": "Actions for IntelliVue NBP Interrupted / NBP Measure Failed INOPs: check tubing and cuff for leaks or kinks, correct cuff size and placement, correct patient category, restart, contact service if repeated.",
+    "ar": "الإجراءات عند ظهور رسالتي NBP Interrupted أو NBP Measure Failed في IntelliVue: فحص الأنبوب والكفة من التسرب أو الالتواء، ومقاس الكفة وموضعها، وفئة المريض، وإعادة القياس، والتواصل مع الصيانة عند التكرار."
+   },
+   "queries": {
+    "EN": {
+     "query_id": "P10-EN",
+     "text": "IntelliVue shows 'NBP Measure Failed' / 'NBP Interrupted' - what should I check?",
+     "origin": "ai_draft",
+     "author_id": "AI-DRAFT",
+     "dialect": null,
+     "code_switched_terms": [],
+     "ai_draft": null,
+     "validation": null
+    },
+    "AR": {
+     "query_id": "P10-AR",
+     "text": "ما الذي يجب فحصه عندما يعرض مونيتور إنتلي فيو رسالة فشل قياس الضغط غير الباضع أو انقطاع القياس؟",
+     "origin": "ai_draft",
+     "author_id": "AI-DRAFT",
+     "dialect": "msa",
+     "code_switched_terms": [],
+     "ai_draft": null,
+     "validation": null
+    },
+    "MIX": {
+     "query_id": "P10-MIX",
+     "text": "الـ IntelliVue بيطلّع NBP Measure Failed أو NBP Interrupted، أشيّك على إيه؟",
+     "origin": "ai_draft",
+     "author_id": "AI-DRAFT",
+     "dialect": "egyptian",
+     "code_switched_terms": [
+      "IntelliVue",
+      "NBP Measure Failed",
+      "NBP Interrupted"
+     ],
+     "ai_draft": null,
+     "validation": null
+    }
+   },
+   "derived_queries": [],
+   "gold_candidates": {
+    "answerable": true,
+    "documents": [
+     {
+      "document_id": "manuals-monitoring-patient-monitoring",
+      "role": "primary",
+      "pages": [
+       {
+        "page": 104,
+        "note": "INOP table: NBP Interrupted and NBP Measure Failed with required checks and actions."
+       }
+      ]
+     }
+    ]
+   },
+   "gold_page_approvals": [],
+   "required_concepts": [
+    {
+     "concept_id": "C1",
+     "en": [
+      "cuff size",
+      "cuff placement"
+     ],
+     "ar": [
+      "مقاس الكفة",
+      "موضع الكفة"
+     ]
+    },
+    {
+     "concept_id": "C2",
+     "en": [
+      "patient category"
+     ],
+     "ar": [
+      "فئة المريض"
+     ]
+    }
+   ],
+   "required_entities": [
+    {
+     "entity_id": "E1",
+     "type": "error_code",
+     "canonical": "NBP Measure Failed",
+     "must_survive_translation": true
+    },
+    {
+     "entity_id": "E2",
+     "type": "error_code",
+     "canonical": "NBP Interrupted",
+     "must_survive_translation": true
+    }
+   ],
+   "negative": {
+    "negative_class": "none",
+    "expected": "relevant_exists",
+    "adjudication": null
+   },
+   "diagnostic_labels": {
+    "difficulty": null,
+    "lexical_overlap_en": null,
+    "has_numbers": null,
+    "transliterated_terms": [],
+    "query_length_bucket": null,
+    "notes": ""
+   },
+   "review": {
+    "EN": [],
+    "AR": [],
+    "MIX": [],
+    "gold_reviewer_ids": [],
+    "status_history": [
+     {
+      "status": "draft",
+      "by": "AI-DRAFT",
+      "at": "2026-11-19T18:30:00Z"
+     }
+    ]
+   },
+   "review_flags": []
+  },
+  {
+   "topic_id": "P11",
+   "split": "pilot",
+   "status": "draft",
+   "category": "alarm",
+   "information_need": {
+    "en": "Difference between IntelliVue 'Batt Low' (under 20 minutes remaining) and 'Batt Empty' (under 10 minutes; alarms cannot be paused or switched off; replace the battery immediately).",
+    "ar": "الفرق بين رسالتي Batt Low (أقل من 20 دقيقة متبقية) وBatt Empty (أقل من 10 دقائق، ولا يمكن إيقاف الإنذارات مؤقتًا أو إغلاقها، ويجب استبدال البطارية فورًا) في IntelliVue."
+   },
+   "queries": {
+    "EN": {
+     "query_id": "P11-EN",
+     "text": "IntelliVue MX400-550: what is the difference between 'Batt Low' and 'Batt Empty', and can alarms be paused while they are active?",
+     "origin": "ai_draft",
+     "author_id": "AI-DRAFT",
+     "dialect": null,
+     "code_switched_terms": [],
+     "ai_draft": null,
+     "validation": null
+    },
+    "AR": {
+     "query_id": "P11-AR",
+     "text": "إيه الفرق بين تنبيه البطارية الضعيفة والبطارية الفاضية في مونيتور إنتلي فيو؟ وينفع أوقف الإنذارات مؤقتًا وهما ظاهرين؟",
+     "origin": "ai_draft",
+     "author_id": "AI-DRAFT",
+     "dialect": "egyptian",
+     "code_switched_terms": [],
+     "ai_draft": null,
+     "validation": null
+    },
+    "MIX": {
+     "query_id": "P11-MIX",
+     "text": "وش الفرق بين Batt Low و Batt Empty في الـ IntelliVue؟ وأقدر أسوي pause للـ alarms وقتها؟",
+     "origin": "ai_draft",
+     "author_id": "AI-DRAFT",
+     "dialect": "gulf",
+     "code_switched_terms": [
+      "Batt Low",
+      "Batt Empty",
+      "IntelliVue",
+      "pause",
+      "alarms"
+     ],
+     "ai_draft": null,
+     "validation": null
+    }
+   },
+   "derived_queries": [],
+   "gold_candidates": {
+    "answerable": true,
+    "documents": [
+     {
+      "document_id": "manuals-monitoring-patient-monitoring",
+      "role": "primary",
+      "pages": [
+       {
+        "page": 100,
+        "note": "Battery INOP table: Batt Empty < 10 min (alarms cannot be paused/switched off), Batt Low < 20 min."
+       }
+      ]
+     }
+    ]
+   },
+   "gold_page_approvals": [],
+   "required_concepts": [
+    {
+     "concept_id": "C1",
+     "en": [
+      "remaining battery operating time"
+     ],
+     "ar": [
+      "وقت التشغيل المتبقي للبطارية"
+     ]
+    },
+    {
+     "concept_id": "C2",
+     "en": [
+      "alarms cannot be paused"
+     ],
+     "ar": [
+      "لا يمكن إيقاف الإنذارات مؤقتًا"
+     ]
+    }
+   ],
+   "required_entities": [
+    {
+     "entity_id": "E1",
+     "type": "error_code",
+     "canonical": "Batt Low",
+     "must_survive_translation": true
+    },
+    {
+     "entity_id": "E2",
+     "type": "error_code",
+     "canonical": "Batt Empty",
+     "must_survive_translation": true
+    },
+    {
+     "entity_id": "E3",
+     "type": "number_unit",
+     "canonical": "10 minutes",
+     "must_survive_translation": true
+    }
+   ],
+   "negative": {
+    "negative_class": "none",
+    "expected": "relevant_exists",
+    "adjudication": null
+   },
+   "diagnostic_labels": {
+    "difficulty": null,
+    "lexical_overlap_en": null,
+    "has_numbers": null,
+    "transliterated_terms": [],
+    "query_length_bucket": null,
+    "notes": ""
+   },
+   "review": {
+    "EN": [],
+    "AR": [],
+    "MIX": [],
+    "gold_reviewer_ids": [],
+    "status_history": [
+     {
+      "status": "draft",
+      "by": "AI-DRAFT",
+      "at": "2026-11-19T18:30:00Z"
+     }
+    ]
+   },
+   "review_flags": []
+  },
+  {
+   "topic_id": "P12",
+   "split": "pilot",
+   "status": "draft",
+   "category": "sop_policy",
+   "information_need": {
+    "en": "Trade-offs when selecting a CMMS: commercial packages (features, hidden costs such as licensing, storage, upgrades, support), open-source packages (lack of technical support and updates, hidden support charges) and locally developed packages (long-term team needed).",
+    "ar": "المفاضلة عند اختيار نظام CMMS: الحزم التجارية (المزايا والتكاليف الخفية مثل الترخيص والتخزين والتحديث والدعم) والحزم مفتوحة المصدر (نقص الدعم الفني والتحديثات) والحزم المطورة محليًا (الحاجة إلى فريق طويل الأمد)."
+   },
+   "queries": {
+    "EN": {
+     "query_id": "P12-EN",
+     "text": "When choosing a CMMS for a hospital, what are the trade-offs between commercial, open-source and locally developed packages?",
+     "origin": "ai_draft",
+     "author_id": "AI-DRAFT",
+     "dialect": null,
+     "code_switched_terms": [],
+     "ai_draft": null,
+     "validation": null
+    },
+    "AR": {
+     "query_id": "P12-AR",
+     "text": "لو بنختار نظام إدارة صيانة محوسب للمستشفى، وش الفرق بين الأنظمة التجارية ومفتوحة المصدر والمطورة محليًا؟ ووش التكاليف المخفية؟",
+     "origin": "ai_draft",
+     "author_id": "AI-DRAFT",
+     "dialect": "gulf",
+     "code_switched_terms": [],
+     "ai_draft": null,
+     "validation": null
+    },
+    "MIX": {
+     "query_id": "P12-MIX",
+     "text": "ما المفاضلة بين الـ commercial packages والـ open source packages والأنظمة المطورة محليًا عند اختيار CMMS للمستشفى؟",
+     "origin": "ai_draft",
+     "author_id": "AI-DRAFT",
+     "dialect": "msa",
+     "code_switched_terms": [
+      "commercial packages",
+      "open source packages",
+      "CMMS"
+     ],
+     "ai_draft": null,
+     "validation": null
+    }
+   },
+   "derived_queries": [],
+   "gold_candidates": {
+    "answerable": true,
+    "documents": [
+     {
+      "document_id": "sops-computerized-maintenance-management-system",
+      "role": "primary",
+      "pages": [
+       {
+        "page": 22,
+        "note": "Section 4.2 Selection: commercial, open source and locally developed packages with costs and support considerations."
+       }
+      ]
+     }
+    ]
+   },
+   "gold_page_approvals": [],
+   "required_concepts": [
+    {
+     "concept_id": "C1",
+     "en": [
+      "open source"
+     ],
+     "ar": [
+      "مفتوحة المصدر"
+     ]
+    },
+    {
+     "concept_id": "C2",
+     "en": [
+      "hidden charges",
+      "licensing fees"
+     ],
+     "ar": [
+      "التكاليف الخفية",
+      "رسوم الترخيص"
+     ]
+    }
+   ],
+   "required_entities": [
+    {
+     "entity_id": "E1",
+     "type": "standard",
+     "canonical": "CMMS",
+     "must_survive_translation": true
+    }
+   ],
+   "negative": {
+    "negative_class": "none",
+    "expected": "relevant_exists",
+    "adjudication": null
+   },
+   "diagnostic_labels": {
+    "difficulty": null,
+    "lexical_overlap_en": null,
+    "has_numbers": null,
+    "transliterated_terms": [],
+    "query_length_bucket": null,
+    "notes": ""
+   },
+   "review": {
+    "EN": [],
+    "AR": [],
+    "MIX": [],
+    "gold_reviewer_ids": [],
+    "status_history": [
+     {
+      "status": "draft",
+      "by": "AI-DRAFT",
+      "at": "2026-11-19T18:30:00Z"
+     }
+    ]
+   },
+   "review_flags": []
+  },
+  {
+   "topic_id": "P13",
+   "split": "pilot",
+   "status": "draft",
+   "category": "maintenance",
+   "information_need": {
+    "en": "How a CMMS maintenance module supports planned preventive maintenance (schedules, procedures) and corrective maintenance (fault logged, work order generated), and how priorities are assigned (equipment risk, strategic value, availability of back-up equipment).",
+    "ar": "كيف يدعم نموذج الصيانة في نظام CMMS الصيانة الوقائية المخططة والصيانة التصحيحية (تسجيل العطل وإنشاء أمر عمل)، وكيف تُحدد الأولويات (خطورة الجهاز والقيمة الاستراتيجية وتوفر جهاز بديل)."
+   },
+   "queries": {
+    "EN": {
+     "query_id": "P13-EN",
+     "text": "How does the CMMS maintenance module handle planned preventive maintenance versus corrective work orders, and how are maintenance priorities set?",
+     "origin": "ai_draft",
+     "author_id": "AI-DRAFT",
+     "dialect": null,
+     "code_switched_terms": [],
+     "ai_draft": null,
+     "validation": null
+    },
+    "AR": {
+     "query_id": "P13-AR",
+     "text": "كيف يتعامل نظام إدارة الصيانة المحوسب مع الصيانة الوقائية المخططة وأوامر الصيانة التصحيحية، وعلى أي أساس تُحدد الأولويات؟",
+     "origin": "ai_draft",
+     "author_id": "AI-DRAFT",
+     "dialect": "msa",
+     "code_switched_terms": [],
+     "ai_draft": null,
+     "validation": null
+    },
+    "MIX": {
+     "query_id": "P13-MIX",
+     "text": "الـ maintenance module في الـ CMMS بيتعامل إزاي مع الـ preventive maintenance والـ corrective maintenance work orders؟ والأولويات بتتحدد على أساس إيه؟",
+     "origin": "ai_draft",
+     "author_id": "AI-DRAFT",
+     "dialect": "egyptian",
+     "code_switched_terms": [
+      "maintenance module",
+      "CMMS",
+      "preventive maintenance",
+      "corrective maintenance",
+      "work orders"
+     ],
+     "ai_draft": null,
+     "validation": null
+    }
+   },
+   "derived_queries": [],
+   "gold_candidates": {
+    "answerable": true,
+    "documents": [
+     {
+      "document_id": "sops-computerized-maintenance-management-system",
+      "role": "primary",
+      "pages": [
+       {
+        "page": 18,
+        "note": "Section 3.2.3 Maintenance module: planned preventive maintenance and corrective maintenance with automatic work order generation."
+       },
+       {
+        "page": 19,
+        "note": "Priority levels by equipment risk, strategic value and back-up availability; work order forms."
+       }
+      ]
+     }
+    ]
+   },
+   "gold_page_approvals": [],
+   "required_concepts": [
+    {
+     "concept_id": "C1",
+     "en": [
+      "work order"
+     ],
+     "ar": [
+      "أمر العمل",
+      "أوامر العمل"
+     ]
+    },
+    {
+     "concept_id": "C2",
+     "en": [
+      "preventive maintenance",
+      "corrective maintenance"
+     ],
+     "ar": [
+      "الصيانة الوقائية",
+      "الصيانة التصحيحية"
+     ]
+    },
+    {
+     "concept_id": "C3",
+     "en": [
+      "priority",
+      "back-up equipment"
+     ],
+     "ar": [
+      "الأولوية",
+      "جهاز بديل"
+     ]
+    }
+   ],
+   "required_entities": [
+    {
+     "entity_id": "E1",
+     "type": "standard",
+     "canonical": "CMMS",
+     "must_survive_translation": true
+    }
+   ],
+   "negative": {
+    "negative_class": "none",
+    "expected": "relevant_exists",
+    "adjudication": null
+   },
+   "diagnostic_labels": {
+    "difficulty": null,
+    "lexical_overlap_en": null,
+    "has_numbers": null,
+    "transliterated_terms": [],
+    "query_length_bucket": null,
+    "notes": ""
+   },
+   "review": {
+    "EN": [],
+    "AR": [],
+    "MIX": [],
+    "gold_reviewer_ids": [],
+    "status_history": [
+     {
+      "status": "draft",
+      "by": "AI-DRAFT",
+      "at": "2026-11-19T18:30:00Z"
+     }
+    ]
+   },
+   "review_flags": []
+  },
+  {
+   "topic_id": "P14",
+   "split": "pilot",
+   "status": "draft",
+   "category": "sop_policy",
+   "information_need": {
+    "en": "How stored patient data must be handled before decommissioning: erased or removed by the person responsible, media sanitation for disposal, IP pathway to cloud storage deactivated and cloud data deleted or moved into the electronic record system.",
+    "ar": "كيفية التعامل مع بيانات المرضى المخزنة قبل إخراج الجهاز من الخدمة: محوها أو إزالتها من قبل المسؤول عنها، وتعقيم الوسائط عند التخلص، وتعطيل مسار IP إلى التخزين السحابي وحذف البيانات السحابية أو نقلها إلى نظام السجلات الإلكترونية."
+   },
+   "queries": {
+    "EN": {
+     "query_id": "P14-EN",
+     "text": "Before we decommission a medical device, how should patient data stored on it - and in its cloud storage - be handled?",
+     "origin": "ai_draft",
+     "author_id": "AI-DRAFT",
+     "dialect": null,
+     "code_switched_terms": [],
+     "ai_draft": null,
+     "validation": null
+    },
+    "AR": {
+     "query_id": "P14-AR",
+     "text": "قبل ما نخرّج جهاز طبي من الخدمة، نتعامل إزاي مع بيانات المرضى المتخزنة عليه وعلى التخزين السحابي؟",
+     "origin": "ai_draft",
+     "author_id": "AI-DRAFT",
+     "dialect": "egyptian",
+     "code_switched_terms": [],
+     "ai_draft": null,
+     "validation": null
+    },
+    "MIX": {
+     "query_id": "P14-MIX",
+     "text": "قبل الـ decommissioning للجهاز الطبي، وش نسوي ببيانات المرضى اللي عليه وباللي على الـ cloud storage؟",
+     "origin": "ai_draft",
+     "author_id": "AI-DRAFT",
+     "dialect": "gulf",
+     "code_switched_terms": [
+      "decommissioning",
+      "cloud storage"
+     ],
+     "ai_draft": null,
+     "validation": null
+    }
+   },
+   "derived_queries": [],
+   "gold_candidates": {
+    "answerable": true,
+    "documents": [
+     {
+      "document_id": "sops-decommissioning-medical-devices",
+      "role": "primary",
+      "pages": [
+       {
+        "page": 20,
+        "note": "Section 3.6 Removal of patient data, including media sanitation and cloud storage."
+       }
+      ]
+     }
+    ]
+   },
+   "gold_page_approvals": [],
+   "required_concepts": [
+    {
+     "concept_id": "C1",
+     "en": [
+      "patient data",
+      "erase"
+     ],
+     "ar": [
+      "بيانات المرضى",
+      "محو البيانات"
+     ]
+    },
+    {
+     "concept_id": "C2",
+     "en": [
+      "cloud storage",
+      "IP pathway"
+     ],
+     "ar": [
+      "التخزين السحابي",
+      "مسار IP"
+     ]
+    }
+   ],
+   "required_entities": [],
+   "negative": {
+    "negative_class": "none",
+    "expected": "relevant_exists",
+    "adjudication": null
+   },
+   "diagnostic_labels": {
+    "difficulty": null,
+    "lexical_overlap_en": null,
+    "has_numbers": null,
+    "transliterated_terms": [],
+    "query_length_bucket": null,
+    "notes": ""
+   },
+   "review": {
+    "EN": [],
+    "AR": [],
+    "MIX": [],
+    "gold_reviewer_ids": [],
+    "status_history": [
+     {
+      "status": "draft",
+      "by": "AI-DRAFT",
+      "at": "2026-11-19T18:30:00Z"
+     }
+    ]
+   },
+   "review_flags": []
+  },
+  {
+   "topic_id": "P15",
+   "split": "pilot",
+   "status": "draft",
+   "category": "sop_policy",
+   "information_need": {
+    "en": "Whether the release of a newer model justifies decommissioning: no - discontinued devices are usually supported for several years; consider decommissioning only when the vendor no longer services the device.",
+    "ar": "هل يبرر طرح طراز أحدث إخراج الجهاز من الخدمة: لا، فالأجهزة المتوقفة عن الإنتاج تبقى مدعومة عادة لعدة سنوات، ولا يُنظر في الإخراج إلا عندما يتوقف المورد عن صيانة الجهاز."
+   },
+   "queries": {
+    "EN": {
+     "query_id": "P15-EN",
+     "text": "Should we decommission a device just because the manufacturer has released a newer model?",
+     "origin": "ai_draft",
+     "author_id": "AI-DRAFT",
+     "dialect": null,
+     "code_switched_terms": [],
+     "ai_draft": null,
+     "validation": null
+    },
+    "AR": {
+     "query_id": "P15-AR",
+     "text": "يصلح نطلّع الجهاز الطبي من الخدمة بس لأن الشركة المصنعة نزّلت موديل أجدد؟",
+     "origin": "ai_draft",
+     "author_id": "AI-DRAFT",
+     "dialect": "gulf",
+     "code_switched_terms": [],
+     "ai_draft": null,
+     "validation": null
+    },
+    "MIX": {
+     "query_id": "P15-MIX",
+     "text": "هل يُعد إصدار الـ manufacturer لـ model أحدث سببًا كافيًا لإجراء decommissioning للجهاز الطبي؟",
+     "origin": "ai_draft",
+     "author_id": "AI-DRAFT",
+     "dialect": "msa",
+     "code_switched_terms": [
+      "manufacturer",
+      "model",
+      "decommissioning"
+     ],
+     "ai_draft": null,
+     "validation": null
+    }
+   },
+   "derived_queries": [],
+   "gold_candidates": {
+    "answerable": true,
+    "documents": [
+     {
+      "document_id": "sops-decommissioning-medical-devices",
+      "role": "primary",
+      "pages": [
+       {
+        "page": 17,
+        "note": "Policy factors (new technology, obsolescence) and the warning that a new model on the market is an incorrect reason; decommission only when no longer serviced."
+       }
+      ]
+     }
+    ]
+   },
+   "gold_page_approvals": [],
+   "required_concepts": [
+    {
+     "concept_id": "C1",
+     "en": [
+      "obsolete",
+      "new model"
+     ],
+     "ar": [
+      "متقادم",
+      "طراز أحدث"
+     ]
+    },
+    {
+     "concept_id": "C2",
+     "en": [
+      "vendor no longer services"
+     ],
+     "ar": [
+      "توقف المورد عن الصيانة"
+     ]
+    }
+   ],
+   "required_entities": [],
+   "negative": {
+    "negative_class": "none",
+    "expected": "relevant_exists",
+    "adjudication": null
+   },
+   "diagnostic_labels": {
+    "difficulty": null,
+    "lexical_overlap_en": null,
+    "has_numbers": null,
+    "transliterated_terms": [],
+    "query_length_bucket": null,
+    "notes": ""
+   },
+   "review": {
+    "EN": [],
+    "AR": [],
+    "MIX": [],
+    "gold_reviewer_ids": [],
+    "status_history": [
+     {
+      "status": "draft",
+      "by": "AI-DRAFT",
+      "at": "2026-11-19T18:30:00Z"
+     }
+    ]
+   },
+   "review_flags": []
+  },
+  {
+   "topic_id": "P16",
+   "split": "pilot",
+   "status": "draft",
+   "category": "sop_policy",
+   "information_need": {
+    "en": "The numbering systems for medical equipment inventory identification numbers: sequential numbering, coded numbering and barcodes, and that the clinical engineering department decides the system.",
+    "ar": "أنظمة ترقيم أرقام التعريف في مخزون الأجهزة الطبية: الترقيم التسلسلي والترقيم المرمّز والباركود، وأن قسم الهندسة الطبية هو من يحدد النظام."
+   },
+   "queries": {
+    "EN": {
+     "query_id": "P16-EN",
+     "text": "What numbering systems can we use for medical equipment inventory identification numbers?",
+     "origin": "ai_draft",
+     "author_id": "AI-DRAFT",
+     "dialect": null,
+     "code_switched_terms": [],
+     "ai_draft": null,
+     "validation": null
+    },
+    "AR": {
+     "query_id": "P16-AR",
+     "text": "ما أنظمة الترقيم التي يمكن استخدامها لأرقام تعريف الأجهزة الطبية في سجل المخزون؟",
+     "origin": "ai_draft",
+     "author_id": "AI-DRAFT",
+     "dialect": "msa",
+     "code_switched_terms": [],
+     "ai_draft": null,
+     "validation": null
+    },
+    "MIX": {
+     "query_id": "P16-MIX",
+     "text": "إيه أنواع الـ numbering systems اللي ينفع نستخدمها للـ inventory identification number بتاع الأجهزة؟ والـ barcode أحسن؟",
+     "origin": "ai_draft",
+     "author_id": "AI-DRAFT",
+     "dialect": "egyptian",
+     "code_switched_terms": [
+      "numbering systems",
+      "inventory identification number",
+      "barcode"
+     ],
+     "ai_draft": null,
+     "validation": null
+    }
+   },
+   "derived_queries": [],
+   "gold_candidates": {
+    "answerable": true,
+    "documents": [
+     {
+      "document_id": "sops-introduction-to-medical-equipment-inventory-management",
+      "role": "primary",
+      "pages": [
+       {
+        "page": 19,
+        "note": "Section 6.1 Inventory identification number: sequential, coded and barcode systems."
+       }
+      ]
+     }
+    ]
+   },
+   "gold_page_approvals": [],
+   "required_concepts": [
+    {
+     "concept_id": "C1",
+     "en": [
+      "sequential numbering",
+      "coded numbering",
+      "barcode"
+     ],
+     "ar": [
+      "الترقيم التسلسلي",
+      "الترقيم المرمز",
+      "الباركود"
+     ]
+    }
+   ],
+   "required_entities": [],
+   "negative": {
+    "negative_class": "none",
+    "expected": "relevant_exists",
+    "adjudication": null
+   },
+   "diagnostic_labels": {
+    "difficulty": null,
+    "lexical_overlap_en": null,
+    "has_numbers": null,
+    "transliterated_terms": [],
+    "query_length_bucket": null,
+    "notes": ""
+   },
+   "review": {
+    "EN": [],
+    "AR": [],
+    "MIX": [],
+    "gold_reviewer_ids": [],
+    "status_history": [
+     {
+      "status": "draft",
+      "by": "AI-DRAFT",
+      "at": "2026-11-19T18:30:00Z"
+     }
+    ]
+   },
+   "review_flags": []
+  },
+  {
+   "topic_id": "P17",
+   "split": "pilot",
+   "status": "draft",
+   "category": "maintenance",
+   "information_need": {
+    "en": "Whether and how the clinical engineering department may change the manufacturer-specified IPM frequency: factors to consider (regulation, physical environment, user training, reliability, frequency of use, wear, staff), decision by a safety committee or management, and noting reduced levels in the maintenance record.",
+    "ar": "هل يمكن لقسم الهندسة الطبية تغيير معدل الفحص والصيانة الوقائية المحدد من الشركة المصنعة وكيف: العوامل الواجب مراعاتها، واتخاذ القرار من لجنة السلامة أو الإدارة، وتوثيق المستوى الأقل في سجل الصيانة."
+   },
+   "queries": {
+    "EN": {
+     "query_id": "P17-EN",
+     "text": "Can clinical engineering change the manufacturer's recommended IPM frequency, and what has to be considered first?",
+     "origin": "ai_draft",
+     "author_id": "AI-DRAFT",
+     "dialect": null,
+     "code_switched_terms": [],
+     "ai_draft": null,
+     "validation": null
+    },
+    "AR": {
+     "query_id": "P17-AR",
+     "text": "ينفع قسم الهندسة الطبية يغيّر معدل الصيانة الوقائية اللي الشركة المصنعة محدداه؟ ولازم ناخد إيه في الاعتبار قبلها؟",
+     "origin": "ai_draft",
+     "author_id": "AI-DRAFT",
+     "dialect": "egyptian",
+     "code_switched_terms": [],
+     "ai_draft": null,
+     "validation": null
+    },
+    "MIX": {
+     "query_id": "P17-MIX",
+     "text": "نقدر نغيّر الـ IPM frequency اللي محددها الـ manufacturer؟ وش الأشياء اللي لازم ننتبه لها قبل ما نغيّرها؟",
+     "origin": "ai_draft",
+     "author_id": "AI-DRAFT",
+     "dialect": "gulf",
+     "code_switched_terms": [
+      "IPM frequency",
+      "manufacturer"
+     ],
+     "ai_draft": null,
+     "validation": null
+    }
+   },
+   "derived_queries": [],
+   "gold_candidates": {
+    "answerable": true,
+    "documents": [
+     {
+      "document_id": "sops-medical-equipment-maintenance-programme-overview",
+      "role": "primary",
+      "pages": [
+       {
+        "page": 30,
+        "note": "Section 5.3.2 Setting IPM frequency: frequency specified by the manufacturer."
+       },
+       {
+        "page": 31,
+        "note": "Factors before changing frequency, committee decision, follow manufacturer when unfamiliar, record reduced levels."
+       }
+      ]
+     }
+    ]
+   },
+   "gold_page_approvals": [],
+   "required_concepts": [
+    {
+     "concept_id": "C1",
+     "en": [
+      "IPM frequency",
+      "inspection frequency"
+     ],
+     "ar": [
+      "معدل الفحص والصيانة الوقائية",
+      "تكرار الفحص"
+     ]
+    },
+    {
+     "concept_id": "C2",
+     "en": [
+      "safety committee",
+      "maintenance record"
+     ],
+     "ar": [
+      "لجنة السلامة",
+      "سجل الصيانة"
+     ]
+    }
+   ],
+   "required_entities": [
+    {
+     "entity_id": "E1",
+     "type": "standard",
+     "canonical": "IPM",
+     "must_survive_translation": true
+    }
+   ],
+   "negative": {
+    "negative_class": "none",
+    "expected": "relevant_exists",
+    "adjudication": null
+   },
+   "diagnostic_labels": {
+    "difficulty": null,
+    "lexical_overlap_en": null,
+    "has_numbers": null,
+    "transliterated_terms": [],
+    "query_length_bucket": null,
+    "notes": ""
+   },
+   "review": {
+    "EN": [],
+    "AR": [],
+    "MIX": [],
+    "gold_reviewer_ids": [],
+    "status_history": [
+     {
+      "status": "draft",
+      "by": "AI-DRAFT",
+      "at": "2026-11-19T18:30:00Z"
+     }
+    ]
+   },
+   "review_flags": []
+  },
+  {
+   "topic_id": "P18",
+   "split": "pilot",
+   "status": "draft",
+   "category": "maintenance",
+   "information_need": {
+    "en": "The IPM completion rate indicator (percentage of procedures completed per period) and its targets: above 90% overall, higher (e.g. above 95%) for the highest-priority devices.",
+    "ar": "مؤشر معدل إنجاز الفحص والصيانة الوقائية (نسبة الإجراءات المنجزة في الفترة) وأهدافه: أكثر من 90% عمومًا وأعلى (مثل أكثر من 95%) للأجهزة ذات الأولوية القصوى."
+   },
+   "queries": {
+    "EN": {
+     "query_id": "P18-EN",
+     "text": "What is a good target for the IPM completion rate, and should it be higher for high-priority devices?",
+     "origin": "ai_draft",
+     "author_id": "AI-DRAFT",
+     "dialect": null,
+     "code_switched_terms": [],
+     "ai_draft": null,
+     "validation": null
+    },
+    "AR": {
+     "query_id": "P18-AR",
+     "text": "كم النسبة المستهدفة لإنجاز الصيانة الوقائية المجدولة؟ وهل لازم تكون أعلى للأجهزة اللي أولويتها عالية؟",
+     "origin": "ai_draft",
+     "author_id": "AI-DRAFT",
+     "dialect": "gulf",
+     "code_switched_terms": [],
+     "ai_draft": null,
+     "validation": null
+    },
+    "MIX": {
+     "query_id": "P18-MIX",
+     "text": "ما الهدف المناسب لمؤشر الـ IPM completion rate، وهل يجب أن يكون أعلى للأجهزة ذات الـ highest priority؟",
+     "origin": "ai_draft",
+     "author_id": "AI-DRAFT",
+     "dialect": "msa",
+     "code_switched_terms": [
+      "IPM completion rate",
+      "highest priority"
+     ],
+     "ai_draft": null,
+     "validation": null
+    }
+   },
+   "derived_queries": [],
+   "gold_candidates": {
+    "answerable": true,
+    "documents": [
+     {
+      "document_id": "sops-medical-equipment-maintenance-programme-overview",
+      "role": "primary",
+      "pages": [
+       {
+        "page": 36,
+        "note": "Section 5.4.1 Completion rate of assigned IPM: goal above 90%; highest priority above 95%."
+       }
+      ]
+     }
+    ]
+   },
+   "gold_page_approvals": [],
+   "required_concepts": [
+    {
+     "concept_id": "C1",
+     "en": [
+      "completion rate"
+     ],
+     "ar": [
+      "معدل الإنجاز",
+      "نسبة الإنجاز"
+     ]
+    },
+    {
+     "concept_id": "C2",
+     "en": [
+      "highest priority devices"
+     ],
+     "ar": [
+      "الأجهزة ذات الأولوية القصوى"
+     ]
+    }
+   ],
+   "required_entities": [
+    {
+     "entity_id": "E1",
+     "type": "number_unit",
+     "canonical": "90%",
+     "must_survive_translation": true
+    },
+    {
+     "entity_id": "E2",
+     "type": "number_unit",
+     "canonical": "95%",
+     "must_survive_translation": true
+    }
+   ],
+   "negative": {
+    "negative_class": "none",
+    "expected": "relevant_exists",
+    "adjudication": null
+   },
+   "diagnostic_labels": {
+    "difficulty": null,
+    "lexical_overlap_en": null,
+    "has_numbers": null,
+    "transliterated_terms": [],
+    "query_length_bucket": null,
+    "notes": ""
+   },
+   "review": {
+    "EN": [],
+    "AR": [],
+    "MIX": [],
+    "gold_reviewer_ids": [],
+    "status_history": [
+     {
+      "status": "draft",
+      "by": "AI-DRAFT",
+      "at": "2026-11-19T18:30:00Z"
+     }
+    ]
+   },
+   "review_flags": []
+  },
+  {
+   "topic_id": "N01",
+   "split": "pilot",
+   "status": "draft",
+   "category": "alarm",
+   "information_need": {
+    "en": "Troubleshooting a persistent downstream occlusion alarm on a volumetric infusion pump. No infusion pump manual is in the corpus.",
+    "ar": "معالجة إنذار الانسداد المستمر في مضخة التسريب الحجمية. لا يوجد دليل لمضخة تسريب ضمن المجموعة."
+   },
+   "queries": {
+    "EN": {
+     "query_id": "N01-EN",
+     "text": "How do I troubleshoot a persistent downstream occlusion alarm on a volumetric infusion pump?",
+     "origin": "ai_draft",
+     "author_id": "AI-DRAFT",
+     "dialect": null,
+     "code_switched_terms": [],
+     "ai_draft": null,
+     "validation": null
+    },
+    "AR": {
+     "query_id": "N01-AR",
+     "text": "كيف أعالج إنذار الانسداد المستمر في مضخة التسريب الحجمية؟",
+     "origin": "ai_draft",
+     "author_id": "AI-DRAFT",
+     "dialect": "msa",
+     "code_switched_terms": [],
+     "ai_draft": null,
+     "validation": null
+    },
+    "MIX": {
+     "query_id": "N01-MIX",
+     "text": "إزاي أحل مشكلة الـ downstream occlusion alarm اللي مش بتروح في الـ infusion pump؟",
+     "origin": "ai_draft",
+     "author_id": "AI-DRAFT",
+     "dialect": "egyptian",
+     "code_switched_terms": [
+      "downstream occlusion alarm",
+      "infusion pump"
+     ],
+     "ai_draft": null,
+     "validation": null
+    }
+   },
+   "derived_queries": [],
+   "gold_candidates": {
+    "answerable": false,
+    "documents": []
+   },
+   "gold_page_approvals": [],
+   "required_concepts": [],
+   "required_entities": [],
+   "negative": {
+    "negative_class": "out_of_scope_device",
+    "expected": "no_relevant_chunk",
+    "adjudication": null
+   },
+   "diagnostic_labels": {
+    "difficulty": null,
+    "lexical_overlap_en": null,
+    "has_numbers": null,
+    "transliterated_terms": [],
+    "query_length_bucket": null,
+    "notes": ""
+   },
+   "review": {
+    "EN": [],
+    "AR": [],
+    "MIX": [],
+    "gold_reviewer_ids": [],
+    "status_history": [
+     {
+      "status": "draft",
+      "by": "AI-DRAFT",
+      "at": "2026-11-19T18:30:00Z"
+     }
+    ]
+   },
+   "review_flags": []
+  },
+  {
+   "topic_id": "N02",
+   "split": "pilot",
+   "status": "draft",
+   "category": "safety",
+   "information_need": {
+    "en": "The helium level that triggers a magnet quench warning on a Siemens MAGNETOM scanner. The MAGNETOM document in the corpus covers only the Innovision audio/display accessories.",
+    "ar": "مستوى الهيليوم الذي يطلق تحذير الإخماد (Quench) في جهاز رنين MAGNETOM. وثيقة MAGNETOM في المجموعة تخص ملحقات Innovision للصوت والعرض فقط."
+   },
+   "queries": {
+    "EN": {
+     "query_id": "N02-EN",
+     "text": "At what helium level does a Siemens MAGNETOM scanner raise a quench warning?",
+     "origin": "ai_draft",
+     "author_id": "AI-DRAFT",
+     "dialect": null,
+     "code_switched_terms": [],
+     "ai_draft": null,
+     "validation": null
+    },
+    "AR": {
+     "query_id": "N02-AR",
+     "text": "مستوى الهيليوم كام اللي بيطلّع تحذير الإخماد في جهاز الرنين ماجنيتوم؟",
+     "origin": "ai_draft",
+     "author_id": "AI-DRAFT",
+     "dialect": "egyptian",
+     "code_switched_terms": [],
+     "ai_draft": null,
+     "validation": null
+    },
+    "MIX": {
+     "query_id": "N02-MIX",
+     "text": "كم لازم يكون مستوى الـ helium عشان يطلع quench warning في الـ MAGNETOM؟",
+     "origin": "ai_draft",
+     "author_id": "AI-DRAFT",
+     "dialect": "gulf",
+     "code_switched_terms": [
+      "helium",
+      "quench warning",
+      "MAGNETOM"
+     ],
+     "ai_draft": null,
+     "validation": null
+    }
+   },
+   "derived_queries": [],
+   "gold_candidates": {
+    "answerable": false,
+    "documents": []
+   },
+   "gold_page_approvals": [],
+   "required_concepts": [],
+   "required_entities": [],
+   "negative": {
+    "negative_class": "out_of_corpus",
+    "expected": "no_relevant_chunk",
+    "adjudication": null
+   },
+   "diagnostic_labels": {
+    "difficulty": null,
+    "lexical_overlap_en": null,
+    "has_numbers": null,
+    "transliterated_terms": [],
+    "query_length_bucket": null,
+    "notes": ""
+   },
+   "review": {
+    "EN": [],
+    "AR": [],
+    "MIX": [],
+    "gold_reviewer_ids": [],
+    "status_history": [
+     {
+      "status": "draft",
+      "by": "AI-DRAFT",
+      "at": "2026-11-19T18:30:00Z"
+     }
+    ]
+   },
+   "review_flags": []
+  },
+  {
+   "topic_id": "N03",
+   "split": "pilot",
+   "status": "draft",
+   "category": "specification",
+   "information_need": {
+    "en": "How long a device battery should be charged before first use, without naming the device. The corpus gives different answers for different devices, so whether this is a negative needs adjudication.",
+    "ar": "مدة شحن بطارية الجهاز قبل أول استخدام دون تحديد الجهاز. تختلف الإجابة في المجموعة باختلاف الجهاز، ولذلك يحتاج تصنيفه كسؤال سلبي إلى تحكيم."
+   },
+   "queries": {
+    "EN": {
+     "query_id": "N03-EN",
+     "text": "How many hours should the battery be charged before the device is used for the first time?",
+     "origin": "ai_draft",
+     "author_id": "AI-DRAFT",
+     "dialect": null,
+     "code_switched_terms": [],
+     "ai_draft": null,
+     "validation": null
+    },
+    "AR": {
+     "query_id": "N03-AR",
+     "text": "كم ساعة لازم نشحن البطارية قبل أول استخدام للجهاز؟",
+     "origin": "ai_draft",
+     "author_id": "AI-DRAFT",
+     "dialect": "gulf",
+     "code_switched_terms": [],
+     "ai_draft": null,
+     "validation": null
+    },
+    "MIX": {
+     "query_id": "N03-MIX",
+     "text": "كم ساعة يجب شحن الـ battery قبل أول استخدام للجهاز؟",
+     "origin": "ai_draft",
+     "author_id": "AI-DRAFT",
+     "dialect": "msa",
+     "code_switched_terms": [
+      "battery"
+     ],
+     "ai_draft": null,
+     "validation": null
+    }
+   },
+   "derived_queries": [],
+   "gold_candidates": {
+    "answerable": false,
+    "documents": []
+   },
+   "gold_page_approvals": [],
+   "required_concepts": [],
+   "required_entities": [],
+   "negative": {
+    "negative_class": "ambiguous",
+    "expected": "no_relevant_chunk",
+    "adjudication": null
+   },
+   "diagnostic_labels": {
+    "difficulty": null,
+    "lexical_overlap_en": null,
+    "has_numbers": null,
+    "transliterated_terms": [],
+    "query_length_bucket": null,
+    "notes": "REVIEW FLAG: Device not named on purpose: answers conflict across documents (8 h vs 3 h). Adjudicate: clean_negative or exclude."
+   },
+   "review": {
+    "EN": [],
+    "AR": [],
+    "MIX": [],
+    "gold_reviewer_ids": [],
+    "status_history": [
+     {
+      "status": "draft",
+      "by": "AI-DRAFT",
+      "at": "2026-11-19T18:30:00Z"
+     }
+    ]
+   },
+   "review_flags": [
+    {
+     "flag_id": "N03-AMBIGUOUS-DEVICE",
+     "message": "Deliberately device-unspecific: the corpus gives different answers per device (Perseus A500 8 h, LIFEPAK 20e 3 h). Ambiguous negative: requires adjudication; it must not become an answerable topic."
+    }
+   ]
+  },
+  {
+   "topic_id": "N04",
+   "split": "pilot",
+   "status": "draft",
+   "category": "maintenance",
+   "information_need": {
+    "en": "The expected service life of a defibrillator before replacement. No document states a defibrillator service life; related material is only generic, so whether this is a negative needs adjudication.",
+    "ar": "العمر التشغيلي المتوقع لجهاز إزالة الرجفان قبل استبداله. لا تذكر أي وثيقة عمرًا تشغيليًا لجهاز الصدمات، والمواد ذات الصلة عامة فقط، ولذلك يحتاج تصنيفه إلى تحكيم."
+   },
+   "queries": {
+    "EN": {
+     "query_id": "N04-EN",
+     "text": "What is the expected service life of a defibrillator before it should be replaced?",
+     "origin": "ai_draft",
+     "author_id": "AI-DRAFT",
+     "dialect": null,
+     "code_switched_terms": [],
+     "ai_draft": null,
+     "validation": null
+    },
+    "AR": {
+     "query_id": "N04-AR",
+     "text": "ما العمر التشغيلي المتوقع لجهاز إزالة الرجفان قبل وجوب استبداله؟",
+     "origin": "ai_draft",
+     "author_id": "AI-DRAFT",
+     "dialect": "msa",
+     "code_switched_terms": [],
+     "ai_draft": null,
+     "validation": null
+    },
+    "MIX": {
+     "query_id": "N04-MIX",
+     "text": "الـ defibrillator عمره الافتراضي قد إيه قبل ما لازم نغيّره؟ في life expectancy محددة؟",
+     "origin": "ai_draft",
+     "author_id": "AI-DRAFT",
+     "dialect": "egyptian",
+     "code_switched_terms": [
+      "defibrillator",
+      "life expectancy"
+     ],
+     "ai_draft": null,
+     "validation": null
+    }
+   },
+   "derived_queries": [],
+   "gold_candidates": {
+    "answerable": false,
+    "documents": []
+   },
+   "gold_page_approvals": [],
+   "required_concepts": [],
+   "required_entities": [],
+   "negative": {
+    "negative_class": "ambiguous",
+    "expected": "no_relevant_chunk",
+    "adjudication": null
+   },
+   "diagnostic_labels": {
+    "difficulty": null,
+    "lexical_overlap_en": null,
+    "has_numbers": null,
+    "transliterated_terms": [],
+    "query_length_bucket": null,
+    "notes": "REVIEW FLAG: Partial, generic material exists; a judge may find it 'related'. Adjudicate: clean_negative or exclude."
+   },
+   "review": {
+    "EN": [],
+    "AR": [],
+    "MIX": [],
+    "gold_reviewer_ids": [],
+    "status_history": [
+     {
+      "status": "draft",
+      "by": "AI-DRAFT",
+      "at": "2026-11-19T18:30:00Z"
+     }
+    ]
+   },
+   "review_flags": [
+    {
+     "flag_id": "N04-AMBIGUOUS-GENERIC",
+     "message": "Only generic service-life material exists in the corpus. Ambiguous negative: requires adjudication; it must not become an answerable topic."
+    }
+   ]
+  }
+ ],
+ "lineage": [
+  {
+   "parent_dataset_id": "imedora-xling-pilot-draft-v0",
+   "parent_sha256": "2b95e4ddde58ebc4a2e7c61719bc43c0fe0ca9a32a6c849988d499908a04c1a9",
+   "change": "structured_review_flags",
+   "import_id": null,
+   "packet_manifest_sha256": null,
+   "at": "2026-11-19T19:00:00Z"
+  }
+ ]
+}

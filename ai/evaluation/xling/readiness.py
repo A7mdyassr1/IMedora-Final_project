@@ -46,6 +46,11 @@ def dataset_readiness(loaded: LoadedDataset) -> Dict[str, Any]:
         if t.negative.negative_class is NegativeClass.AMBIGUOUS and t.negative.adjudication is None:
             needs.append("ambiguous negative: adjudication missing (excluded from every metric until decided)")
         needs.extend(approval_problems(t))
+        for flag in t.review_flags:
+            unvalidated = [v for v in ("EN", "AR", "MIX") if getattr(t.queries, v).origin.value == "ai_draft"]
+            if unvalidated:
+                needs.append(f"review flag {flag.flag_id}: must be acknowledged by the validator of "
+                             f"{', '.join(unvalidated)} ({flag.message[:80]}...)")
         for v in ("AR", "MIX"):
             q = getattr(t.queries, v)
             if q.origin.value == "ai_draft":
@@ -83,6 +88,10 @@ def dataset_readiness(loaded: LoadedDataset) -> Dict[str, Any]:
         "final_gate_eligible_topics": eligible,
         "final_gate_ineligibility_reasons": dict(sorted(ineligibility.items())),
         "missing_human_decisions": missing,
+        "review_flags": {t.topic_id: [f.flag_id for f in t.review_flags] for t in topics if t.review_flags},
+        "validated_queries": sum(getattr(t.queries, v).origin.value == "ai_assisted_human_validated"
+                                 for t in topics for v in ("EN", "AR", "MIX")),
+        "lineage": [{"change": e.change, "parent_sha256": e.parent_sha256} for e in ds.lineage],
         "author_notes": {t.topic_id: t.diagnostic_labels.notes for t in topics if t.diagnostic_labels.notes},
         "advisories": {t.topic_id: approval_advisories(t) for t in topics if approval_advisories(t)},
         "load_warnings": list(loaded.warnings),
