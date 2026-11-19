@@ -1,0 +1,464 @@
+{
+  "schema_version": "imedora.xling.dataset/1",
+  "dataset_id": "synthetic-stage1-fixture",
+  "description": "Synthetic Stage 1 test fixture for schema and loader tests.",
+  "synthetic": true,
+  "synthetic_notice": "SYNTHETIC TEST FIXTURE - NOT EVALUATION DATA. Queries, gold pages and review records are invented for tests only; they are unreviewed, must never be scored, and can never feed a gate.",
+  "corpus_sha256": "e03f461a9d40b7fef750755f4fec9b9adb2e03d18b570278a47d39d688db6ad9",
+  "contains_patient_information": false,
+  "created_at": "2026-11-19T00:00:00Z",
+  "topics": [
+    {
+      "topic_id": "SYN-T01",
+      "split": "pilot",
+      "status": "draft",
+      "category": "maintenance",
+      "information_need": {
+        "en": "Steps to run and interpret the daily automated self-test of the LIFEPAK 20e defibrillator.",
+        "ar": "خطوات إجراء الاختبار الذاتي التلقائي اليومي لجهاز إزالة الرجفان LIFEPAK 20e وتفسير نتيجته."
+      },
+      "queries": {
+        "EN": {
+          "query_id": "SYN-T01-EN",
+          "text": "How do I run the daily auto test on the LIFEPAK 20e defibrillator?",
+          "origin": "human_authored",
+          "author_id": "SYN-AUTHOR-EN-01"
+        },
+        "AR": {
+          "query_id": "SYN-T01-AR",
+          "text": "كيف أجري الاختبار الذاتي اليومي لجهاز إزالة الرجفان LIFEPAK 20e؟",
+          "origin": "human_authored_native",
+          "author_id": "SYN-AUTHOR-AR-01",
+          "dialect": "msa"
+        },
+        "MIX": {
+          "query_id": "SYN-T01-MIX",
+          "text": "كيف أسوي daily auto test لجهاز LIFEPAK 20e؟",
+          "origin": "human_authored_native",
+          "author_id": "SYN-AUTHOR-AR-01",
+          "dialect": "gulf",
+          "code_switched_terms": [
+            "daily auto test",
+            "LIFEPAK 20e"
+          ]
+        }
+      },
+      "gold_candidates": {
+        "answerable": true,
+        "documents": [
+          {
+            "document_id": "manuals-lifepak-lifepak-20e",
+            "role": "primary",
+            "pages": [
+              {
+                "page": 128,
+                "note": "synthetic candidate"
+              },
+              {
+                "page": 129,
+                "note": "synthetic candidate"
+              }
+            ]
+          }
+        ]
+      },
+      "gold_page_approvals": [
+        {
+          "topic_id": "SYN-T01",
+          "document_id": "manuals-lifepak-lifepak-20e",
+          "page": 128,
+          "reviewer_id": "SYN-REVIEWER-GOLD-01",
+          "status": "approved",
+          "at": "2026-11-19T00:00:00Z",
+          "note": "SYNTHETIC approval record"
+        }
+      ],
+      "required_concepts": [
+        {
+          "concept_id": "C1",
+          "en": [
+            "daily auto test",
+            "self-test"
+          ],
+          "ar": [
+            "الاختبار الذاتي اليومي"
+          ]
+        }
+      ],
+      "required_entities": [
+        {
+          "entity_id": "E1",
+          "type": "device_model",
+          "canonical": "LIFEPAK 20e",
+          "must_survive_translation": true
+        }
+      ],
+      "negative": {
+        "negative_class": "none",
+        "expected": "relevant_exists"
+      },
+      "diagnostic_labels": {
+        "difficulty": "easy",
+        "lexical_overlap_en": "high",
+        "has_numbers": true,
+        "query_length_bucket": "short"
+      },
+      "review": {
+        "gold_reviewer_ids": [
+          "SYN-REVIEWER-GOLD-01"
+        ],
+        "status_history": [
+          {
+            "status": "draft",
+            "by": "SYN-AUTHOR-EN-01",
+            "at": "2026-11-19T00:00:00Z"
+          }
+        ]
+      }
+    },
+    {
+      "topic_id": "SYN-T02",
+      "split": "pilot",
+      "status": "in_review",
+      "category": "sop_policy",
+      "information_need": {
+        "en": "Criteria an organisation uses to decide that a medical device should be decommissioned.",
+        "ar": "المعايير التي تعتمدها المؤسسة لتقرير إخراج جهاز طبي من الخدمة."
+      },
+      "queries": {
+        "EN": {
+          "query_id": "SYN-T02-EN",
+          "text": "What criteria are used to decide that a medical device should be decommissioned?",
+          "origin": "human_authored",
+          "author_id": "SYN-AUTHOR-EN-01"
+        },
+        "AR": {
+          "query_id": "SYN-T02-AR",
+          "text": "ما المعايير المستخدمة لتحديد وجوب إخراج جهاز طبي من الخدمة؟",
+          "origin": "human_authored_native",
+          "author_id": "SYN-AUTHOR-AR-02",
+          "dialect": "msa"
+        },
+        "MIX": {
+          "query_id": "SYN-T02-MIX",
+          "text": "ما هي الـ criteria لعمل decommissioning لجهاز طبي؟",
+          "origin": "human_authored_native",
+          "author_id": "SYN-AUTHOR-AR-02",
+          "dialect": "msa",
+          "code_switched_terms": [
+            "criteria",
+            "decommissioning"
+          ]
+        }
+      },
+      "gold_candidates": {
+        "answerable": true,
+        "documents": [
+          {
+            "document_id": "sops-decommissioning-medical-devices",
+            "role": "primary",
+            "pages": [
+              {
+                "page": 29,
+                "note": "synthetic candidate"
+              }
+            ]
+          }
+        ]
+      },
+      "required_concepts": [
+        {
+          "concept_id": "C1",
+          "en": [
+            "decommissioning criteria"
+          ],
+          "ar": [
+            "معايير الإخراج من الخدمة"
+          ]
+        }
+      ],
+      "negative": {
+        "negative_class": "none",
+        "expected": "relevant_exists"
+      },
+      "diagnostic_labels": {
+        "difficulty": "medium",
+        "lexical_overlap_en": "mid"
+      },
+      "review": {
+        "AR": [
+          {
+            "reviewer_id": "SYN-REVIEWER-AR-01",
+            "native_arabic": true,
+            "biomedical_role": "SYNTHETIC placeholder role",
+            "decision": "approve",
+            "equivalent_to_en": true,
+            "natural": true,
+            "at": "2026-11-19T00:00:00Z",
+            "note": "SYNTHETIC record, not a real review"
+          }
+        ],
+        "status_history": [
+          {
+            "status": "draft",
+            "by": "SYN-AUTHOR-EN-01",
+            "at": "2026-11-18T00:00:00Z"
+          },
+          {
+            "status": "in_review",
+            "by": "SYN-AUTHOR-EN-01",
+            "at": "2026-11-19T00:00:00Z"
+          }
+        ]
+      }
+    },
+    {
+      "topic_id": "SYN-T03",
+      "split": "final",
+      "status": "draft",
+      "category": "procedure",
+      "information_need": {
+        "en": "Firmware update procedure for an insulin infusion pump (no such device is in the corpus).",
+        "ar": "إجراء تحديث البرنامج الثابت لمضخة تسريب الأنسولين (لا يوجد هذا الجهاز في المجموعة)."
+      },
+      "queries": {
+        "EN": {
+          "query_id": "SYN-T03-EN",
+          "text": "How do I update the firmware on an insulin infusion pump?",
+          "origin": "human_authored",
+          "author_id": "SYN-AUTHOR-EN-01"
+        },
+        "AR": {
+          "query_id": "SYN-T03-AR",
+          "text": "كيف أحدّث البرنامج الثابت لمضخة تسريب الأنسولين؟",
+          "origin": "human_authored_native",
+          "author_id": "SYN-AUTHOR-AR-01",
+          "dialect": "msa"
+        },
+        "MIX": {
+          "query_id": "SYN-T03-MIX",
+          "text": "كيف أعمل firmware update لمضخة insulin infusion؟",
+          "origin": "human_authored_native",
+          "author_id": "SYN-AUTHOR-AR-01",
+          "dialect": "egyptian",
+          "code_switched_terms": [
+            "firmware update",
+            "insulin infusion"
+          ]
+        }
+      },
+      "gold_candidates": {
+        "answerable": false,
+        "documents": []
+      },
+      "negative": {
+        "negative_class": "out_of_corpus",
+        "expected": "no_relevant_chunk"
+      },
+      "review": {
+        "status_history": [
+          {
+            "status": "draft",
+            "by": "SYN-AUTHOR-EN-01",
+            "at": "2026-11-19T00:00:00Z"
+          }
+        ]
+      }
+    },
+    {
+      "topic_id": "SYN-T04",
+      "split": "diagnostic",
+      "status": "draft",
+      "category": "safety",
+      "information_need": {
+        "en": "Safety checks required before someone enters the MAGNETOM MRI scanner room.",
+        "ar": "فحوصات السلامة المطلوبة قبل دخول أي شخص إلى غرفة جهاز الرنين المغناطيسي MAGNETOM."
+      },
+      "queries": {
+        "EN": {
+          "query_id": "SYN-T04-EN",
+          "text": "What safety checks are required before entering the MAGNETOM MRI room?",
+          "origin": "human_authored",
+          "author_id": "SYN-AUTHOR-EN-01"
+        },
+        "AR": {
+          "query_id": "SYN-T04-AR",
+          "text": "ما فحوصات السلامة المطلوبة قبل دخول غرفة جهاز الرنين المغناطيسي MAGNETOM؟",
+          "origin": "human_authored_native",
+          "author_id": "SYN-AUTHOR-AR-02",
+          "dialect": "msa"
+        },
+        "MIX": {
+          "query_id": "SYN-T04-MIX",
+          "text": "ما الـ safety checks المطلوبة قبل دخول غرفة MAGNETOM MRI؟",
+          "origin": "human_authored_native",
+          "author_id": "SYN-AUTHOR-AR-02",
+          "dialect": "egyptian",
+          "code_switched_terms": [
+            "safety checks",
+            "MAGNETOM MRI"
+          ]
+        }
+      },
+      "derived_queries": [
+        {
+          "derivation_id": "SYN-T04-AR-MT-R1-P0",
+          "variant": "AR_mt_en",
+          "source_query_id": "SYN-T04-AR",
+          "text": "MAGNETOM MRI room safety checks before entry",
+          "sha256": "b51fed78138f269d58bdc5828dbdbdfe58288eb36d9d29302433bdf73bffa951",
+          "frozen_at": "2026-11-19T00:00:00Z",
+          "producer": {
+            "layer_b_run_id": "SYN-LAYERB-RUN-0001",
+            "planner_repeat_id": 1,
+            "prompt_variant": "P0"
+          }
+        },
+        {
+          "derivation_id": "SYN-T04-AR-MT-R2-P0",
+          "variant": "AR_mt_en",
+          "source_query_id": "SYN-T04-AR",
+          "text": "safety screening required before entering MAGNETOM MRI scanner room",
+          "sha256": "d58ba156fc6c3af04de8350f2d8db19488375ce8b458d12250d5cfca67f8bc39",
+          "frozen_at": "2026-11-19T00:00:00Z",
+          "producer": {
+            "layer_b_run_id": "SYN-LAYERB-RUN-0001",
+            "planner_repeat_id": 2,
+            "prompt_variant": "P0"
+          }
+        },
+        {
+          "derivation_id": "SYN-T04-AR-MT-R1-P1",
+          "variant": "AR_mt_en",
+          "source_query_id": "SYN-T04-AR",
+          "text": "MRI room entry safety checklist MAGNETOM",
+          "sha256": "c965b3170211d68b5d28e078f5567594674fafc53918eb57bba960b36a309bc0",
+          "frozen_at": "2026-11-19T00:00:00Z",
+          "producer": {
+            "layer_b_run_id": "SYN-LAYERB-RUN-0002",
+            "planner_repeat_id": 1,
+            "prompt_variant": "P1"
+          }
+        }
+      ],
+      "gold_candidates": {
+        "answerable": true,
+        "documents": [
+          {
+            "document_id": "manuals-magnetom-magnetom",
+            "role": "primary",
+            "pages": [
+              {
+                "page": 13,
+                "note": "synthetic candidate"
+              }
+            ]
+          }
+        ]
+      },
+      "gold_page_approvals": [
+        {
+          "topic_id": "SYN-T04",
+          "document_id": "manuals-magnetom-magnetom",
+          "page": 13,
+          "reviewer_id": "SYN-REVIEWER-GOLD-01",
+          "status": "approved",
+          "at": "2026-11-19T00:00:00Z",
+          "note": "SYNTHETIC approval record"
+        }
+      ],
+      "required_concepts": [
+        {
+          "concept_id": "C1",
+          "en": [
+            "MRI safety"
+          ],
+          "ar": [
+            "سلامة الرنين المغناطيسي"
+          ]
+        }
+      ],
+      "required_entities": [
+        {
+          "entity_id": "E1",
+          "type": "device_model",
+          "canonical": "MAGNETOM",
+          "must_survive_translation": true
+        }
+      ],
+      "negative": {
+        "negative_class": "none",
+        "expected": "relevant_exists"
+      },
+      "diagnostic_labels": {
+        "difficulty": "hard",
+        "transliterated_terms": [
+          "MRI"
+        ],
+        "notes": "SYNTHETIC"
+      },
+      "review": {
+        "status_history": [
+          {
+            "status": "draft",
+            "by": "SYN-AUTHOR-EN-01",
+            "at": "2026-11-19T00:00:00Z"
+          }
+        ]
+      }
+    },
+    {
+      "topic_id": "SYN-T05",
+      "split": "pilot",
+      "status": "draft",
+      "category": "maintenance",
+      "information_need": {
+        "en": "Recommended calibration interval for a patient monitor (the corpus may only partly cover this).",
+        "ar": "الفترة الموصى بها لمعايرة جهاز مراقبة المريض (قد تغطي المجموعة ذلك جزئيا فقط)."
+      },
+      "queries": {
+        "EN": {
+          "query_id": "SYN-T05-EN",
+          "text": "How often should a patient monitor be calibrated?",
+          "origin": "human_authored",
+          "author_id": "SYN-AUTHOR-EN-01"
+        },
+        "AR": {
+          "query_id": "SYN-T05-AR",
+          "text": "كل كم يجب معايرة جهاز مراقبة المريض؟",
+          "origin": "human_authored_native",
+          "author_id": "SYN-AUTHOR-AR-01",
+          "dialect": "msa"
+        },
+        "MIX": {
+          "query_id": "SYN-T05-MIX",
+          "text": "كل قد إيش لازم calibration لجهاز patient monitor؟",
+          "origin": "human_authored_native",
+          "author_id": "SYN-AUTHOR-AR-01",
+          "dialect": "gulf",
+          "code_switched_terms": [
+            "calibration",
+            "patient monitor"
+          ]
+        }
+      },
+      "gold_candidates": {
+        "answerable": false,
+        "documents": []
+      },
+      "negative": {
+        "negative_class": "ambiguous",
+        "expected": "no_relevant_chunk"
+      },
+      "review": {
+        "status_history": [
+          {
+            "status": "draft",
+            "by": "SYN-AUTHOR-EN-01",
+            "at": "2026-11-19T00:00:00Z"
+          }
+        ]
+      }
+    }
+  ]
+}

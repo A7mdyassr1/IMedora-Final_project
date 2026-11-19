@@ -1,0 +1,120 @@
+# IMedora cross-lingual retrieval evaluation — Stages 1–4
+
+This is an isolated harness for evaluating `intfloat/multilingual-e5-small` (primary candidate) against
+`BAAI/bge-small-en-v1.5` (baseline). **No production model is approved.** Stage 1 contains **no** retrieval,
+embedding or LLM execution.
+
+## What Stage 1 provides
+| Module | Purpose |
+|---|---|
+| `constants.py` | Frozen corpus hash `e03f461a…6ad9` (SHA-256 of the raw bytes of `ai/data/processed/chunks.json`, 4,372 chunks, 8 documents), schema versions, reviewer minimums |
+| `corpus.py` | Read-only hash check (hashes the bytes before parsing them). `CorpusInfo` can only come from `load_frozen_corpus()` |
+| `network.py` | `network_disabled()`: sets HF/transformers offline variables and blocks non-loopback DNS lookups and connections |
+| `preflight.py` | `@evaluation_command`: network off, then corpus verification, *before* the command body runs |
+| `schemas.py` | Dataset schema `imedora.xling.dataset/1` (topics, EN/AR/MIX queries, derived planner outputs with repeat IDs, gold candidates, concepts/entities, negatives, diagnostic labels, review) |
+| `rules.py` | Script checks, reviewer-approval rule, heuristic patient-information screen |
+| `dataset.py` | Strict loader (no BOM, no duplicate keys, no NaN), synthetic refusal, gold page checks against the corpus |
+| `eligibility.py` | Final-gate topic selection; `GateTopic` view carries no diagnostic labels or review data |
+| `diagnostics.py` | The only access path to diagnostic-only labels (gate code must not import it) |
+| `model_specs.py` | E5/BGE prefixes; revisions unset, and only 40-character commit SHAs are accepted |
+| `prompt_variants.py` | P0 = unchanged production prompts (by path), P1 = experimental only, never used for final gates |
+| `results.py` | Run-manifest / retrieval-result / planner-output schemas (shapes only) |
+
+## Stage 2 (pooling, judging, G0, metrics, statistics)
+| Module | Purpose |
+|---|---|
+| `determinism.py` | Canonical-JSON hashing; SplitMix64 RNG (bit-identical on every Python version) |
+| `pooling.py` | Run linking checks, run/result hashes, `build_pool` (every scored topic: top-10 of every run plus chunks of EXPLICITLY APPROVED gold pages, with per-page provenance; empty rankings kept), self-verifying `PoolManifest` (`pool/2`) |
+| `judging.py` | Whitelisted blind `JudgePacket`s (seeded shuffle), `JudgmentSet`s, adjudication (gap ≥ 2 or cannot-judge → third judge; gap 1 → lower grade), quadratic weighted kappa (primary, pilot threshold 0.60) + linear (secondary), frozen `FinalLabelSet` (`label_set/2`) |
+| `coverage.py` | G0: frozen hashes, linking, exact pool coverage, no stale runs, 100% top-10 coverage → `G0Certificate` |
+| `metrics.py` | nDCG@10 (gain 2^g−1), Recall@10/@5, MRR@10, Hit@5 (relevant = grade ≥ 2); unjudged items raise; `score_run` needs a G0 certificate, keeps every repeat, reports per-topic mean/best/worst/sd/mean_completed and counts empty results, failed tool calls and missing results; topic-level bootstrap/Wilcoxon |
+| `stats.py` | Paired percentile bootstrap (10,000 resamples, recorded seed, 95% CI); exact or normal Wilcoxon signed-rank |
+| `artifacts.py` | The only file writer: write-once (`xb`), never inside `ai/` |
+
+Gold pages: only a `gold_page_approvals` record (topic, document, page, reviewer, status, time) whose latest
+status is `approved` makes a page contribute chunks. Missing, rejected and revoked pages contribute nothing. Approval
+is never inferred from topic approval, query review or `review.gold_reviewer_ids`.
+
+Policy: an `ambiguous` negative is excluded from every analysis unless a human adjudicates it as `clean_negative`.
+Strong evidence of patient data blocks a dataset pending review; digit runs and e-mail addresses only produce warnings.
+Final-split topics need primary-dialect (MSA/Egyptian/Gulf) AR and MIX queries.
+
+## Stage 3 (embedding infrastructure, FakeEncoder only)
+| Module | Purpose |
+|---|---|
+| `encoders.py` | `Encoder` protocol, `EncoderIdentity` (model, 40-hex revision, dims, max length, pooling, L2, prefix scheme), `EncodingSession` (the only place prefixes are applied; validates count/dims/finite/L2/token counts), deterministic `FakeEncoder` (SYNTHETIC), lazy `SentenceTransformerEncoder` for approved E5/BGE (pinned SHA, approved prefixes, offline + `local_files_only`, verifies dim/max length/pooling/no default prompt) |
+| `index.py` | Evaluation-only index from the verified corpus: chunk_id order, float32 little-endian vectors, self-hashed `index_manifest.json` (written last), write-once, never inside `ai/` |
+| `retrieval.py` | Pure-Python cosine retrieval; ties broken by chunk_id; `min_score` may give an empty result (kept) |
+| `resources.py` | Elapsed time and RSS (psutil, else Windows API / POSIX getrusage); failures are recorded, never raised |
+| `layer_a.py` | Embedding-only runs: exact embedded text per query, Stage 1 `RunManifest`/`RetrievalResult`, unavailable inputs reported, `reproducible_view`, write-once run artifacts |
+
+No real model is loaded in Stage 3. Real adapters fail closed unless a human-chosen commit SHA is supplied, the
+library is installed (separate approval), the model is already in a local cache, and the process is offline.
+No latency or memory budget is defined (pending human decision).
+
+## Stage 4 (planner: Layer B and Layer C; fixture planners only)
+| Module | Purpose |
+|---|---|
+| `planner.py` | `PromptIdentity` (P0 = production prompt files hashed read-only; P1 = experimental id + hash), `PlannerIdentity`, `Planner` protocol, `FixturePlanner` (SYNTHETIC replay), exact `PlannerRecord`s (completed / no_tool_call / invalid_tool_call / missing_output), automated validation (language, English query, entities, concepts, invented numbers/acronyms), self-hashed `PlannerSnapshot` with computed final-gate blockers |
+| `bindings.py` | `RunBundle` (manifest + results + planner snapshots) and every binding check: Layer C exact query per record, Layer A derived text = producer's exact planner output |
+| `layer_b.py` | Layer B runs (manifest + snapshot), integrity check, `derive_queries` (frozen *_mt_en), separate `PlannerHumanRating`, write-once artifacts |
+| `layer_c.py` | End-to-end: planner snapshot -> exact `search_documents(query)` -> isolated retriever; a trace per expected (topic, repeat); missing outputs never substituted; unapplied filters block final gates |
+
+Pools (`pool/3`) bind each run to its planner-snapshot hashes. G0 verifies snapshot hashes, provenance and binding,
+detects modified / swapped / missing / duplicate snapshots, and reports final-gate ineligibility per run (blockers,
+instrumentation gaps). `score_run` takes Layer C statuses from the certified snapshot.
+
+## Stage 4 closure: production search contract, several calls, reviews
+| Module | Purpose |
+|---|---|
+| `search_contract.py` | The production `search_documents` contract mirrored exactly (validation: `top_k` 1..20 default 5, `min_score` 0.0..1.0 default 0.0, text stripped and at most 200 characters, numeric text converted, unknown names invalid; blank query returns nothing; metadata filters by `slugify` match before ranking; identical calls run once; at most 6 tool calls per message). Checked against production code in `tests/test_search_contract.py` |
+| `reviews.py` | English-output review policy: two independent primary reviewers with documented proficiency, a distinct adjudicator on disagreement / cannot_judge; anything not approved blocks final gates |
+
+Layer C processes every search call in its original order (valid, invalid, duplicate, over_budget), executes each
+valid call independently with its own top_k (capped at the evaluation depth 10, requested and effective recorded,
+never padded), min_score and filters, and keeps one retrieval record per executed call. A repeat with several
+executed calls is `multiple_calls_unaggregated`: production defines no ranking aggregation, so no topic-level score
+is invented, each call's metrics are kept, and the run is blocked from final gates.
+
+**PRODUCTION COMPATIBILITY BLOCKER (not a harness failure):** the production embedding service
+(`ai/services/rag/embeddings.py`, `LocalEmbeddingService`) embeds raw text and applies neither E5's `query: ` /
+`passage: ` prefixes nor BGE's query instruction. Evaluation runs with these schemes report this in
+`production_compatibility_blockers`; their results describe the candidate pipeline and are not evidence that
+production retrieval with that model is compatible.
+
+## Artifact workspace
+Default external workspace: **`evaluation-artifacts/`** at the repository root (`constants.DEFAULT_ARTIFACT_DIR`).
+It is outside the `ai/` package, so it is never copied into the AI Docker image, and `artifacts.write_frozen` refuses
+any path inside `ai/`. The harness never creates the folder; the operator creates it.
+
+**Required separate repository-level change (not made: it is outside `ai/evaluation/xling/`):**
+
+    # .gitignore (repository root)
+    /evaluation-artifacts/
+
+    # .dockerignore (repository root) - keeps judgments and packets out of the Docker build context
+    evaluation-artifacts/
+
+Until that change is made, artifacts written there show up as untracked files: do not commit them.
+
+## Commands
+Both commands go through the preflight (network off, corpus verified first):
+
+    python -m ai.evaluation.xling verify-corpus
+    python -m ai.evaluation.xling validate-dataset PATH [--allow-synthetic]
+
+## Tests
+    python -m pytest ai/evaluation/xling/tests -p no:cacheprovider
+
+## Data rules
+- `fixtures/synthetic_dataset.json` is a **SYNTHETIC TEST FIXTURE**, not evaluation data. Its IDs use the `SYN-`
+  prefix and its review records are placeholders. The loader refuses it unless `allow_synthetic=True`, and it can
+  never feed a gate. A synthetic dataset can never contain an approved topic.
+- Only `split: final` + `status: approved` topics that pass the reviewer rule *when it is re-checked* can feed
+  final acceptance gates. AR and MIX queries each need ≥ 2 native-Arabic reviewers with a biomedical role, none of
+  whom is the query author.
+- Datasets must contain no patient information (`contains_patient_information: false`, plus a heuristic screen).
+
+## Not yet implemented
+Real-model and real-LLM execution, gate thresholds/evaluation and reports are later stages that need separate
+approval.

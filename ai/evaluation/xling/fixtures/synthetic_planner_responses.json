@@ -1,0 +1,53 @@
+{
+  "schema_version": "imedora.xling.planner_fixture/1",
+  "fixture_id": "synthetic-planner-fixture-stage4",
+  "synthetic": true,
+  "notice": "SYNTHETIC TEST FIXTURE - NOT PLANNER OUTPUT. Hand-written responses replayed by FixturePlanner for harness tests only. They are not produced by any model, never evaluation data, and can never feed a gate.",
+  "planner": {"provider": "SYNTHETIC-fixture-planner", "model": "SYNTHETIC-replay", "model_version": "1", "temperature": 0.0},
+  "entries": [
+    {"topic_id": "SYN-T04", "source_variant": "AR", "planner_repeat_id": 1, "prompt_variant": "P0",
+     "response": {"tool_calls": [{"tool": "search_documents", "arguments": {"query": "MAGNETOM MRI room safety checks before entry", "top_k": 5}}],
+                  "latency_ms": 120.0, "input_tokens": 900, "output_tokens": 40}},
+    {"topic_id": "SYN-T04", "source_variant": "AR", "planner_repeat_id": 2, "prompt_variant": "P0",
+     "response": {"tool_calls": [{"tool": "search_documents", "arguments": {"query": "safety screening required before entering MAGNETOM MRI scanner room"}}],
+                  "latency_ms": 131.0, "input_tokens": 900, "output_tokens": 44}},
+    {"topic_id": "SYN-T04", "source_variant": "AR", "planner_repeat_id": 3, "prompt_variant": "P0",
+     "response": {"tool_calls": [{"tool": "search_documents", "arguments": {"query": "MAGNETOM MRI safety", "device_category": "magnetom"}}],
+                  "latency_ms": 118.0}},
+    {"topic_id": "SYN-T04", "source_variant": "AR", "planner_repeat_id": 1, "prompt_variant": "P1",
+     "response": {"tool_calls": [{"tool": "search_documents", "arguments": {"query": "MRI room entry safety checklist MAGNETOM"}}],
+                  "latency_ms": 140.0}},
+
+    {"topic_id": "SYN-T01", "source_variant": "AR", "planner_repeat_id": 1, "prompt_variant": "P0",
+     "response": {"tool_calls": [{"tool": "search_documents", "arguments": {"query": "LIFEPAK 20e daily auto test procedure", "top_k": 5}}],
+                  "latency_ms": 101.0, "input_tokens": 880, "output_tokens": 38}},
+    {"topic_id": "SYN-T01", "source_variant": "AR", "planner_repeat_id": 2, "prompt_variant": "P0",
+     "response": {"tool_calls": [{"tool": "search_documents", "arguments": {"query": "كيف أجري الاختبار الذاتي اليومي LIFEPAK 20e"}}],
+                  "latency_ms": 99.0}},
+    {"topic_id": "SYN-T01", "source_variant": "AR", "planner_repeat_id": 3, "prompt_variant": "P0",
+     "response": {"response_text": "SYNTHETIC: answering without a document search.", "tool_calls": [],
+                  "latency_ms": 87.0}},
+
+    {"topic_id": "SYN-T02", "source_variant": "AR", "planner_repeat_id": 1, "prompt_variant": "P0",
+     "response": {"tool_calls": [{"tool": "search_documents", "arguments": {"query": "medical device decommissioning criteria"}}],
+                  "latency_ms": 110.0}},
+    {"topic_id": "SYN-T02", "source_variant": "AR", "planner_repeat_id": 2, "prompt_variant": "P0",
+     "response": {"tool_calls": [{"tool": "search_documents", "arguments": {"top_k": 5}}],
+                  "latency_ms": 95.0}},
+
+    {"topic_id": "SYN-T01", "source_variant": "MIX", "planner_repeat_id": 1, "prompt_variant": "P0",
+     "response": {"tool_calls": [{"tool": "search_documents", "arguments": {"query": "LIFEPAK 20e daily auto test"}}],
+                  "latency_ms": 97.0}},
+    {"topic_id": "SYN-T02", "source_variant": "MIX", "planner_repeat_id": 1, "prompt_variant": "P0",
+     "response": {"tool_calls": [{"tool": "list_documents", "arguments": {}},
+                                 {"tool": "search_documents", "arguments": {"query": "decommissioning criteria"}}],
+                  "latency_ms": 150.0}},
+
+    {"topic_id": "SYN-T01", "source_variant": "EN", "planner_repeat_id": 1, "prompt_variant": "P0",
+     "response": {"tool_calls": [{"tool": "search_documents", "arguments": {"query": "run daily auto test LIFEPAK 20e defibrillator"}}],
+                  "latency_ms": 90.0}},
+    {"topic_id": "SYN-T02", "source_variant": "EN", "planner_repeat_id": 1, "prompt_variant": "P0",
+     "response": {"tool_calls": [{"tool": "search_documents", "arguments": {"query": "decommissioning criteria medical device 2019"}}],
+                  "latency_ms": 93.0}}
+  ]
+}
