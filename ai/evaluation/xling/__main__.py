@@ -3,6 +3,7 @@
     python -m ai.evaluation.xling verify-corpus
     python -m ai.evaluation.xling validate-dataset PATH [--allow-synthetic]
     python -m ai.evaluation.xling dataset-readiness PATH [--allow-synthetic]
+    python -m ai.evaluation.xling review-package PATH --provenance FILE --out NEW_DIR [--allow-synthetic]
     python -m ai.evaluation.xling create-model-manifest --cache-root DIR --model-key KEY --revision SHA
     python -m ai.evaluation.xling verify-model --cache-root DIR --model-key KEY --revision SHA
 
@@ -24,6 +25,7 @@ from ai.evaluation.xling.model_artifacts import (
 )
 from ai.evaluation.xling.preflight import evaluation_command
 from ai.evaluation.xling.readiness import dataset_readiness
+from ai.evaluation.xling.review_package import build_review_package, write_review_package
 
 
 @evaluation_command
@@ -55,6 +57,16 @@ def dataset_readiness_command(corpus: CorpusInfo, path: Path, allow_synthetic: b
 
 
 @evaluation_command
+def review_package_command(corpus: CorpusInfo, path: Path, provenance: Path, out: Path,
+                           allow_synthetic: bool = False) -> int:
+    loaded = load_dataset(path, corpus, allow_synthetic=allow_synthetic)
+    files = build_review_package(loaded, json.loads(Path(provenance).read_text(encoding="utf-8")))
+    target = write_review_package(files, out)
+    print(f"OK review package {target}: {', '.join(sorted(files))}")
+    return 0
+
+
+@evaluation_command
 def create_manifest_command(corpus: CorpusInfo, cache_root: Path, model_key: str, revision: str) -> int:
     from datetime import datetime, timezone
     manifest = create_model_manifest(cache_root, model_key, revision, datetime.now(timezone.utc))
@@ -82,6 +94,11 @@ def main(argv: Optional[List[str]] = None) -> int:
     dr = sub.add_parser("dataset-readiness", help="coverage, approvals and missing human decisions (read-only)")
     dr.add_argument("path", type=Path)
     dr.add_argument("--allow-synthetic", action="store_true", help="accept a synthetic test fixture")
+    rp = sub.add_parser("review-package", help="blank human-review templates and requirements (write-once)")
+    rp.add_argument("path", type=Path)
+    rp.add_argument("--provenance", type=Path, required=True)
+    rp.add_argument("--out", type=Path, required=True)
+    rp.add_argument("--allow-synthetic", action="store_true", help="accept a synthetic test fixture")
     for name, text in (("create-model-manifest", "checksum a locally present pinned snapshot (never downloads)"),
                        ("verify-model", "verify a pinned snapshot against its manifest")):
         cmd = sub.add_parser(name, help=text)
@@ -96,10 +113,13 @@ def main(argv: Optional[List[str]] = None) -> int:
             return create_manifest_command(args.cache_root, args.model_key, args.revision)
         if args.command == "verify-model":
             return verify_model_command(args.cache_root, args.model_key, args.revision)
+        if args.command == "review-package":
+            return review_package_command(args.path, args.provenance, args.out, allow_synthetic=args.allow_synthetic)
         if args.command == "dataset-readiness":
             return dataset_readiness_command(args.path, allow_synthetic=args.allow_synthetic)
         return validate_dataset(args.path, allow_synthetic=args.allow_synthetic)
-    except (CorpusIntegrityError, DatasetValidationError, ModelArtifactError, ArtifactWriteError, ValueError) as exc:
+    except (CorpusIntegrityError, DatasetValidationError, ModelArtifactError, ArtifactWriteError, ValueError,
+            OSError) as exc:
         print(f"FAILED: {exc}", file=sys.stderr)
         return 2
 

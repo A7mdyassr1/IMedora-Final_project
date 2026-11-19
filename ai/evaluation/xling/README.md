@@ -178,3 +178,12 @@ be `approved` and is never final-gate eligible), and `dataset-readiness` lists t
 AI-proposed dialect as missing human decisions. A human author (a native Arabic speaker for AR / MIX) must write or
 adopt the query, recording `human_authored` / `human_authored_native` and their own pseudonymous `author_id`; the
 native-Arabic biomedical reviewer requirement is unchanged.
+
+## Stage 8.1: draft dataset and human review package
+`datasets/pilot-draft-v0/` holds the AI-drafted pilot dataset and its corpus provenance (see its README).
+`review_package.py` / `python -m ai.evaluation.xling review-package DATASET --provenance FILE --out NEW_DIR` writes
+blank decision templates (EN review, AR / MIX review with two native-Arabic slots, gold page decisions, negative
+adjudication / confirmation) and `REVIEW_REQUIREMENTS.md`, write-once. Blank copies for the pilot draft are committed
+in `review/templates/pilot-draft-v0/` (a test keeps them identical to the generator); filled copies belong in the
+git-ignored `evaluation-private/`. Reviewer guidance: `review/REVIEWER_INSTRUCTIONS.md`. `.gitattributes` keeps
+dataset and template bytes identical across platforms, because their SHA-256 is recorded.
