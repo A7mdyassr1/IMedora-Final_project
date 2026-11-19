@@ -349,3 +349,20 @@ def test_merge_refuses_conflicting_or_tampered_copies(v1, corpus, ws, tmp_path):
     write_rows(b / "query_approval.csv", header, rows)
     with pytest.raises(WorkspaceError, match="tampered"):
         merge_packets([a, b], tmp_path / "m2")
+
+
+def test_a_rejected_draft_can_be_validated_in_a_later_round(v1, corpus, ws, tmp_path):
+    from ai.evaluation.xling.readiness import dataset_readiness
+    packet = export(v1, tmp_path, name="r1")
+    validate_row(packet, "P01-EN", "TST-08", native="no", decision="reject",
+                 rationale="Draft wording is ambiguous about which test is meant; rewrite needed.")
+    import_into_workspace(ws, corpus, packet, "V-1", IMPORTED)
+    blocked = dataset_readiness(head(ws, corpus))["missing_human_decisions"]["P01"]
+    assert "EN: outstanding revise/reject from TST-08" in blocked
+    second = export(head(ws, corpus), tmp_path, packet_id="PKT-02", name="r2")
+    validate_row(second, "P01-EN", "TST-01", native="no", validated_at="2026-12-05T09:00:00Z",
+                 final_text="Perseus A500: when must the automatic leakage test be run, and how long does it take?")
+    import_into_workspace(ws, corpus, second, "V-2", at(6))
+    r = dataset_readiness(head(ws, corpus))
+    assert not any("outstanding" in n for n in r["missing_human_decisions"]["P01"])
+    assert r["stale_reviews_ignored"] == {"P01": {"EN": ["TST-08"]}}       # the rejection stays visible

@@ -8,7 +8,7 @@ import pytest
 from pydantic import ValidationError
 
 from ai.evaluation.xling.eligibility import final_gate_ineligibility
-from ai.evaluation.xling.rules import approval_problems, trivial_rationale
+from ai.evaluation.xling.rules import approval_problems, stale_reviews, trivial_rationale
 from ai.evaluation.xling.schemas import Topic
 
 DRAFT = Path(__file__).resolve().parents[1] / "datasets" / "pilot-draft-v0" / "dataset.json"
@@ -124,9 +124,11 @@ def test_only_reviews_bound_to_the_validated_text_count():
                   _review("TST-02", final, at="2026-11-30T10:00:00Z"),                   # before validation
                   {k: v for k, v in _review("TST-02", final).items() if k != "reviewed_text_sha256"}):
         raw["review"]["EN"] = [stale]
-        problems = approval_problems(Topic.model_validate(raw))
-        assert any("do not bind the validated text" in p for p in problems)
+        topic = Topic.model_validate(raw)
+        problems = approval_problems(topic)
+        assert stale_reviews(topic) == {"EN": ["TST-02"]}                 # ignored, visible, never counted
         assert "EN: 0 approver(s); 1 required (author excluded)" in problems
+        assert not any("outstanding" in p for p in problems)
 
 
 def test_the_validator_never_counts_as_an_approver():
@@ -142,3 +144,20 @@ def test_a_validated_topic_is_still_ineligible_without_every_other_decision():
     reasons = final_gate_ineligibility(Topic.model_validate(raw), dataset_synthetic=False)
     assert not any("AI draft" in r for r in reasons)
     assert any("approver" in r for r in reasons) and any("gold reviewer" in r for r in reasons)
+
+
+def test_a_rejection_of_the_same_text_blocks_but_one_of_a_superseded_draft_does_not():
+    draft_reject = {**_review("TST-08", "x", at="2026-11-30T10:00:00Z"), "decision": "reject",
+                    "note": "draft wording is wrong for this device"}
+    # validator kept the draft text unchanged: the earlier rejection of that same text still blocks
+    raw = validate(_raw_topic(), "EN")
+    draft_reject["reviewed_text_sha256"] = hashlib.sha256(raw["queries"]["EN"]["text"].encode()).hexdigest()
+    raw["review"]["EN"] = [draft_reject]
+    assert "EN: outstanding revise/reject from TST-08" in approval_problems(Topic.model_validate(raw))
+    # validator edited the text: the rejection was about a superseded text -> ignored, but visible
+    raw = validate(_raw_topic(), "EN", text="Perseus A500: when must the leakage test run, and how long does it take?")
+    draft_reject["reviewed_text_sha256"] = hashlib.sha256(raw["queries"]["EN"]["ai_draft"]["text"].encode()).hexdigest()
+    raw["review"]["EN"] = [draft_reject]
+    topic = Topic.model_validate(raw)
+    assert not any("outstanding" in p for p in approval_problems(topic))
+    assert stale_reviews(topic) == {"EN": ["TST-08"]}

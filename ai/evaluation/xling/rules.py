@@ -60,15 +60,33 @@ def _text_sha256(text: str) -> str:
 
 
 def _binding_records(query, records):
-    """For an AI-assisted query, only reviews of the exact validated text, made after the validation, count."""
+    """For an AI-assisted query, which reviews bind the current (validated) text.
+
+    Stage 8.3 correction: a review of a DIFFERENT text is stale - it is ignored (never counted, never blocking) and
+    reported by `stale_reviews`. A revise / reject of the SAME text still binds (it blocks until that reviewer
+    resolves it, even if it predates the validation). An approval counts only if it binds the same text AND was
+    made after the validation.
+    """
     if query.origin.value != "ai_assisted_human_validated":
         return list(records), []
     digest, since = _text_sha256(query.text), query.validation.at
     keep, stale = [], []
     for r in records:
-        bound = r.reviewed_text_sha256 == digest and r.at.tzinfo is not None and r.at >= since
+        same_text = r.reviewed_text_sha256 == digest
+        timely = r.at.tzinfo is not None and r.at >= since
+        bound = same_text and (timely or r.decision.value != "approve")
         (keep if bound else stale).append(r)
     return keep, sorted({r.reviewer_id for r in stale})
+
+
+def stale_reviews(topic: "Topic") -> Dict[str, List[str]]:
+    """Per variant: reviewers whose records do not bind the current validated text (ignored, shown for traceability)."""
+    out = {}
+    for variant in ("EN", "AR", "MIX"):
+        _, stale = _binding_records(getattr(topic.queries, variant), getattr(topic.review, variant))
+        if stale:
+            out[variant] = stale
+    return out
 
 
 def approval_problems(topic: "Topic") -> List[str]:
@@ -81,9 +99,7 @@ def approval_problems(topic: "Topic") -> List[str]:
             problems.append(f"{variant}: query is an AI draft; {who} must write or adopt it before approval")
     for variant in ("AR", "MIX"):
         query = getattr(topic.queries, variant)
-        records, stale = _binding_records(query, getattr(review, variant))
-        if stale:
-            problems.append(f"{variant}: review(s) by {', '.join(stale)} do not bind the validated text (stale)")
+        records, _stale = _binding_records(query, getattr(review, variant))
         latest = latest_by_reviewer(records)
         blocking = sorted(r for r, rec in latest.items() if rec.decision.value != "approve")
         if blocking:
@@ -92,9 +108,7 @@ def approval_problems(topic: "Topic") -> List[str]:
         if len(approvers) < MIN_NATIVE_ARABIC_APPROVERS:
             problems.append(f"{variant}: {len(approvers)} qualified native-Arabic biomedical approver(s); "
                             f"{MIN_NATIVE_ARABIC_APPROVERS} required (author excluded)")
-    en_records, en_stale = _binding_records(topic.queries.EN, review.EN)
-    if en_stale:
-        problems.append(f"EN: review(s) by {', '.join(en_stale)} do not bind the validated text (stale)")
+    en_records, _en_stale = _binding_records(topic.queries.EN, review.EN)
     en_latest = latest_by_reviewer(en_records)
     en_blocking = sorted(r for r, rec in en_latest.items() if rec.decision.value != "approve")
     if en_blocking:

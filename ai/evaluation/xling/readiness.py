@@ -13,7 +13,7 @@ from typing import Any, Dict, List
 from ai.evaluation.xling.constants import PRIMARY_DIALECTS
 from ai.evaluation.xling.dataset import LoadedDataset
 from ai.evaluation.xling.eligibility import NegativeRole, final_gate_ineligibility, negative_role
-from ai.evaluation.xling.rules import approval_advisories, approval_problems
+from ai.evaluation.xling.rules import approval_advisories, approval_problems, stale_reviews
 from ai.evaluation.xling.schemas import GoldApprovalStatus, NegativeClass, effective_gold_page_decisions
 
 PLANNED_PILOT_TOPICS = 18
@@ -92,6 +92,7 @@ def dataset_readiness(loaded: LoadedDataset) -> Dict[str, Any]:
         "validated_queries": sum(getattr(t.queries, v).origin.value == "ai_assisted_human_validated"
                                  for t in topics for v in ("EN", "AR", "MIX")),
         "lineage": [{"change": e.change, "parent_sha256": e.parent_sha256} for e in ds.lineage],
+        "stale_reviews_ignored": {t.topic_id: stale_reviews(t) for t in topics if stale_reviews(t)},
         "author_notes": {t.topic_id: t.diagnostic_labels.notes for t in topics if t.diagnostic_labels.notes},
         "advisories": {t.topic_id: approval_advisories(t) for t in topics if approval_advisories(t)},
         "load_warnings": list(loaded.warnings),
