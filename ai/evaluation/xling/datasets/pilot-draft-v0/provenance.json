@@ -1,0 +1,880 @@
+{
+ "schema_version": "imedora.xling.draft_provenance/1",
+ "dataset_id": "imedora-xling-pilot-draft-v0",
+ "status": "AI DRAFT - every entry is a proposal awaiting human decisions; nothing here is a relevance judgment",
+ "corpus_sha256": "e03f461a9d40b7fef750755f4fec9b9adb2e03d18b570278a47d39d688db6ad9",
+ "documents": {
+  "manuals-anesthesia-machine-anesthesia": {
+   "manufacturer": "Dräger",
+   "model": "Perseus A500 (SW 1.1n)",
+   "device_category": "anesthesia workstation"
+  },
+  "manuals-lifepak-lifepak-20e": {
+   "manufacturer": "Physio-Control",
+   "model": "LIFEPAK 20e",
+   "device_category": "defibrillator/monitor"
+  },
+  "manuals-magnetom-magnetom": {
+   "manufacturer": "Siemens Healthineers",
+   "model": "MAGNETOM family - Innovision Audio and Display systems",
+   "device_category": "MRI patient audio/display accessory"
+  },
+  "manuals-monitoring-patient-monitoring": {
+   "manufacturer": "Philips",
+   "model": "IntelliVue MX400/450/500/550 (Release T.0)",
+   "device_category": "patient monitor"
+  },
+  "sops-computerized-maintenance-management-system": {
+   "manufacturer": null,
+   "model": null,
+   "device_category": "WHO SOP - computerized maintenance management system"
+  },
+  "sops-decommissioning-medical-devices": {
+   "manufacturer": null,
+   "model": null,
+   "device_category": "WHO SOP - decommissioning medical devices"
+  },
+  "sops-introduction-to-medical-equipment-inventory-management": {
+   "manufacturer": null,
+   "model": null,
+   "device_category": "WHO SOP - medical equipment inventory management"
+  },
+  "sops-medical-equipment-maintenance-programme-overview": {
+   "manufacturer": null,
+   "model": null,
+   "device_category": "WHO SOP - medical equipment maintenance programme"
+  }
+ },
+ "topics": {
+  "P01": {
+   "kind": "answerable",
+   "document_id": "manuals-anesthesia-machine-anesthesia",
+   "technical_concept": "Automatic leakage test: when it is required and its duration",
+   "gold_candidates": [
+    {
+     "document_id": "manuals-anesthesia-machine-anesthesia",
+     "page": 104,
+     "chunk_ids": [
+      "manuals-anesthesia-machine-anesthesia::p104::0",
+      "manuals-anesthesia-machine-anesthesia::p104::1"
+     ],
+     "why_possibly_relevant": "Table of available tests: leakage test is fully automatic, about 2 min, after filling the CO2 absorber and after changing the hose configuration."
+    },
+    {
+     "document_id": "manuals-anesthesia-machine-anesthesia",
+     "page": 62,
+     "chunk_ids": [
+      "manuals-anesthesia-machine-anesthesia::p62::2"
+     ],
+     "why_possibly_relevant": "Supporting: perform a leakage test after replacing breathing hoses, vaporizers or soda lime."
+    }
+   ],
+   "negative_candidates": [
+    {
+     "document_id": "manuals-anesthesia-machine-anesthesia",
+     "page": 106,
+     "chunk_ids": [
+      "manuals-anesthesia-machine-anesthesia::p106::0"
+     ],
+     "proposed_class": "ambiguous_negative",
+     "reason": "Discusses displayed leakage values during operation, not when to run the test or its duration; a judge may grade it partial."
+    },
+    {
+     "document_id": "manuals-anesthesia-machine-anesthesia",
+     "page": 51,
+     "chunk_ids": [
+      "manuals-anesthesia-machine-anesthesia::p51::3"
+     ],
+     "proposed_class": "clean_negative",
+     "reason": "Vaporizer mounting step that only says to perform a leakage test."
+    }
+   ],
+   "review_flags": []
+  },
+  "P02": {
+   "kind": "answerable",
+   "document_id": "manuals-anesthesia-machine-anesthesia",
+   "technical_concept": "Soda lime restrictions (no KOH-based soda lime; pelletized only)",
+   "gold_candidates": [
+    {
+     "document_id": "manuals-anesthesia-machine-anesthesia",
+     "page": 13,
+     "chunk_ids": [
+      "manuals-anesthesia-machine-anesthesia::p13::1",
+      "manuals-anesthesia-machine-anesthesia::p13::2"
+     ],
+     "why_possibly_relevant": "Contraindications: do not use potassium-hydroxide-based soda lime (CO formation risk); only pelletized soda lime (dust can cause faulty measurement and damage)."
+    }
+   ],
+   "negative_candidates": [
+    {
+     "document_id": "manuals-anesthesia-machine-anesthesia",
+     "page": 9,
+     "chunk_ids": [
+      "manuals-anesthesia-machine-anesthesia::p9::2",
+      "manuals-anesthesia-machine-anesthesia::p9::3"
+     ],
+     "proposed_class": "clean_negative",
+     "reason": "Accessory list that only names soda lime."
+    },
+    {
+     "document_id": "manuals-anesthesia-machine-anesthesia",
+     "page": 62,
+     "chunk_ids": [
+      "manuals-anesthesia-machine-anesthesia::p62::2"
+     ],
+     "proposed_class": "clean_negative",
+     "reason": "Says replacing soda lime requires a leakage test; no restriction."
+    }
+   ],
+   "review_flags": []
+  },
+  "P03": {
+   "kind": "answerable",
+   "document_id": "manuals-anesthesia-machine-anesthesia",
+   "technical_concept": "Battery charging before first operation/after storage; temperature limit",
+   "gold_candidates": [
+    {
+     "document_id": "manuals-anesthesia-machine-anesthesia",
+     "page": 44,
+     "chunk_ids": [
+      "manuals-anesthesia-machine-anesthesia::p44::1",
+      "manuals-anesthesia-machine-anesthesia::p44::2"
+     ],
+     "why_possibly_relevant": "Warning: charge the batteries for at least 8 hours before first operation or after storage; above 35 °C ambient the battery cannot be charged properly."
+    }
+   ],
+   "negative_candidates": [
+    {
+     "document_id": "manuals-lifepak-lifepak-20e",
+     "page": 29,
+     "chunk_ids": [
+      "manuals-lifepak-lifepak-20e::p29::0"
+     ],
+     "proposed_class": "clean_negative",
+     "reason": "Different device (LIFEPAK 20e): 3-hour initial charge. Hard negative for a battery question that names the Perseus."
+    },
+    {
+     "document_id": "manuals-anesthesia-machine-anesthesia",
+     "page": 27,
+     "chunk_ids": [
+      "manuals-anesthesia-machine-anesthesia::p27::0"
+     ],
+     "proposed_class": "clean_negative",
+     "reason": "Status-display symbols for mains and battery power only."
+    }
+   ],
+   "review_flags": []
+  },
+  "P04": {
+   "kind": "answerable",
+   "document_id": "manuals-lifepak-lifepak-20e",
+   "technical_concept": "Daily auto test: what it checks and what to do if incomplete",
+   "gold_candidates": [
+    {
+     "document_id": "manuals-lifepak-lifepak-20e",
+     "page": 129,
+     "chunk_ids": [
+      "manuals-lifepak-lifepak-20e::p129::0",
+      "manuals-lifepak-lifepak-20e::p129::1",
+      "manuals-lifepak-lifepak-20e::p129::2",
+      "manuals-lifepak-lifepak-20e::p129::3"
+     ],
+     "why_possibly_relevant": "Daily auto test section: tasks performed, reasons it may not complete, and the required action (confirm cable connection, perform the manual user test)."
+    },
+    {
+     "document_id": "manuals-lifepak-lifepak-20e",
+     "page": 128,
+     "chunk_ids": [
+      "manuals-lifepak-lifepak-20e::p128::3"
+     ],
+     "why_possibly_relevant": "Supporting: recommended maintenance schedule listing the daily auto test."
+    }
+   ],
+   "negative_candidates": [
+    {
+     "document_id": "manuals-anesthesia-machine-anesthesia",
+     "page": 104,
+     "chunk_ids": [
+      "manuals-anesthesia-machine-anesthesia::p104::0"
+     ],
+     "proposed_class": "clean_negative",
+     "reason": "Different device: daily system test of the Perseus workstation."
+    },
+    {
+     "document_id": "manuals-lifepak-lifepak-20e",
+     "page": 34,
+     "chunk_ids": [
+      "manuals-lifepak-lifepak-20e::p34::0"
+     ],
+     "proposed_class": "ambiguous_negative",
+     "reason": "Options menu entry 'USER TEST' only; mentions the test without describing the daily auto test."
+    }
+   ],
+   "review_flags": []
+  },
+  "P05": {
+   "kind": "answerable",
+   "document_id": "manuals-lifepak-lifepak-20e",
+   "technical_concept": "Therapy electrode placement: anterior-lateral vs anterior-posterior",
+   "gold_candidates": [
+    {
+     "document_id": "manuals-lifepak-lifepak-20e",
+     "page": 79,
+     "chunk_ids": [
+      "manuals-lifepak-lifepak-20e::p79::0",
+      "manuals-lifepak-lifepak-20e::p79::1"
+     ],
+     "why_possibly_relevant": "Placement section: anterior-lateral positions; anterior-posterior is an alternative for pacing, manual defibrillation and cardioversion, not ECG monitoring or automated defibrillation."
+    },
+    {
+     "document_id": "manuals-lifepak-lifepak-20e",
+     "page": 80,
+     "chunk_ids": [
+      "manuals-lifepak-lifepak-20e::p80::0"
+     ],
+     "why_possibly_relevant": "Supporting: special placement situations (alternative cardioversion placements)."
+    }
+   ],
+   "negative_candidates": [
+    {
+     "document_id": "manuals-lifepak-lifepak-20e",
+     "page": 28,
+     "chunk_ids": [
+      "manuals-lifepak-lifepak-20e::p28::2"
+     ],
+     "proposed_class": "ambiguous_negative",
+     "reason": "Standard paddles and conductive interface; related but no positions."
+    },
+    {
+     "document_id": "manuals-lifepak-lifepak-20e",
+     "page": 38,
+     "chunk_ids": [
+      "manuals-lifepak-lifepak-20e::p38::1"
+     ],
+     "proposed_class": "clean_negative",
+     "reason": "QRS detection for synchronized cardioversion; no placement."
+    }
+   ],
+   "review_flags": []
+  },
+  "P06": {
+   "kind": "answerable",
+   "document_id": "manuals-lifepak-lifepak-20e",
+   "technical_concept": "Noninvasive pacing indications and contraindications",
+   "gold_candidates": [
+    {
+     "document_id": "manuals-lifepak-lifepak-20e",
+     "page": 14,
+     "chunk_ids": [
+      "manuals-lifepak-lifepak-20e::p14::0",
+      "manuals-lifepak-lifepak-20e::p14::1"
+     ],
+     "why_possibly_relevant": "Preface 'About noninvasive pacing': indicated for symptomatic bradycardia with a pulse; contraindicated for ventricular fibrillation and asystole."
+    }
+   ],
+   "negative_candidates": [
+    {
+     "document_id": "manuals-lifepak-lifepak-20e",
+     "page": 38,
+     "chunk_ids": [
+      "manuals-lifepak-lifepak-20e::p38::1"
+     ],
+     "proposed_class": "clean_negative",
+     "reason": "QRS detection needed for demand pacing; no indications."
+    },
+    {
+     "document_id": "manuals-lifepak-lifepak-20e",
+     "page": 24,
+     "chunk_ids": [
+      "manuals-lifepak-lifepak-20e::p24::0"
+     ],
+     "proposed_class": "clean_negative",
+     "reason": "Symbol table (pace arrow) only."
+    }
+   ],
+   "review_flags": [
+    "Clinical indication question: reviewers should confirm it is in scope for a biomedical-engineering assistant and that the wording does not invite clinical advice."
+   ]
+  },
+  "P07": {
+   "kind": "answerable",
+   "document_id": "manuals-magnetom-magnetom",
+   "technical_concept": "Approved cleaning/disinfecting agents for Innovision components",
+   "gold_candidates": [
+    {
+     "document_id": "manuals-magnetom-magnetom",
+     "page": 82,
+     "chunk_ids": [
+      "manuals-magnetom-magnetom::p82::0",
+      "manuals-magnetom-magnetom::p82::1"
+     ],
+     "why_possibly_relevant": "Cleaning table: agents for general components, isopropyl alcohol 70% or water with microfibre cloth for PPD monitor and mirror, do not submerge components."
+    }
+   ],
+   "negative_candidates": [
+    {
+     "document_id": "manuals-monitoring-patient-monitoring",
+     "page": 473,
+     "chunk_ids": [
+      "manuals-monitoring-patient-monitoring::p473::1"
+     ],
+     "proposed_class": "clean_negative",
+     "reason": "Different device (IntelliVue): general cleaning precautions."
+    },
+    {
+     "document_id": "manuals-magnetom-magnetom",
+     "page": 41,
+     "chunk_ids": [
+      "manuals-magnetom-magnetom::p41::0"
+     ],
+     "proposed_class": "clean_negative",
+     "reason": "Pillow coating eases cleaning; no agents."
+    }
+   ],
+   "review_flags": []
+  },
+  "P08": {
+   "kind": "answerable",
+   "document_id": "manuals-magnetom-magnetom",
+   "technical_concept": "Troubleshooting image SNR loss / RF zippers attributed to Innovision",
+   "gold_candidates": [
+    {
+     "document_id": "manuals-magnetom-magnetom",
+     "page": 80,
+     "chunk_ids": [
+      "manuals-magnetom-magnetom::p80::1",
+      "manuals-magnetom-magnetom::p80::2"
+     ],
+     "why_possibly_relevant": "Troubleshooting table, 'SNR issues with MR images': RF noise evaluation with and without the Innovision systems using the QA phantom and the RF Noise sequence."
+    }
+   ],
+   "negative_candidates": [
+    {
+     "document_id": "manuals-magnetom-magnetom",
+     "page": 23,
+     "chunk_ids": [
+      "manuals-magnetom-magnetom::p23::0"
+     ],
+     "proposed_class": "ambiguous_negative",
+     "reason": "EMC guidance (portable RF equipment distance); related to RF interference but not the SNR check."
+    },
+    {
+     "document_id": "manuals-magnetom-magnetom",
+     "page": 33,
+     "chunk_ids": [
+      "manuals-magnetom-magnetom::p33::0"
+     ],
+     "proposed_class": "clean_negative",
+     "reason": "Acoustic noise reduction (earplugs/pillow); lexical overlap only."
+    }
+   ],
+   "review_flags": []
+  },
+  "P09": {
+   "kind": "answerable",
+   "document_id": "manuals-monitoring-patient-monitoring",
+   "technical_concept": "'Disconnect Pressure' red alarm condition",
+   "gold_candidates": [
+    {
+     "document_id": "manuals-monitoring-patient-monitoring",
+     "page": 93,
+     "chunk_ids": [
+      "manuals-monitoring-patient-monitoring::p93::1",
+      "manuals-monitoring-patient-monitoring::p93::2"
+     ],
+     "why_possibly_relevant": "Patient alarm table: Disconnect Pressure = non-pulsatile, mean continuously < 10 mmHg (1.3 kPa), arterial pressure labels only, red alarm."
+    }
+   ],
+   "negative_candidates": [
+    {
+     "document_id": "manuals-monitoring-patient-monitoring",
+     "page": 113,
+     "chunk_ids": [
+      "manuals-monitoring-patient-monitoring::p113::1"
+     ],
+     "proposed_class": "ambiguous_negative",
+     "reason": "FloTrac 'FT Press Disc' INOP: similar disconnect condition for a different measurement."
+    },
+    {
+     "document_id": "manuals-monitoring-patient-monitoring",
+     "page": 108,
+     "chunk_ids": [
+      "manuals-monitoring-patient-monitoring::p108::0"
+     ],
+     "proposed_class": "ambiguous_negative",
+     "reason": "Flush/blood-sample detection suppresses non-pulsatile INOPs."
+    }
+   ],
+   "review_flags": [
+    "The manual covers MX400/450/500/550; MX450 in the query is an author choice - reviewers may generalise it."
+   ]
+  },
+  "P10": {
+   "kind": "answerable",
+   "document_id": "manuals-monitoring-patient-monitoring",
+   "technical_concept": "'NBP Measure Failed' / 'NBP Interrupted' INOP actions",
+   "gold_candidates": [
+    {
+     "document_id": "manuals-monitoring-patient-monitoring",
+     "page": 104,
+     "chunk_ids": [
+      "manuals-monitoring-patient-monitoring::p104::0",
+      "manuals-monitoring-patient-monitoring::p104::1"
+     ],
+     "why_possibly_relevant": "INOP table: NBP Interrupted and NBP Measure Failed with required checks and actions."
+    }
+   ],
+   "negative_candidates": [
+    {
+     "document_id": "manuals-monitoring-patient-monitoring",
+     "page": 126,
+     "chunk_ids": [
+      "manuals-monitoring-patient-monitoring::p126::2"
+     ],
+     "proposed_class": "clean_negative",
+     "reason": "NBP Pod battery INOPs; same NBP prefix, different issue."
+    },
+    {
+     "document_id": "manuals-monitoring-patient-monitoring",
+     "page": 42,
+     "chunk_ids": [
+      "manuals-monitoring-patient-monitoring::p42::1"
+     ],
+     "proposed_class": "clean_negative",
+     "reason": "SmartKeys to start/stop NBP measurements."
+    }
+   ],
+   "review_flags": []
+  },
+  "P11": {
+   "kind": "answerable",
+   "document_id": "manuals-monitoring-patient-monitoring",
+   "technical_concept": "Battery INOPs: Batt Low vs Batt Empty",
+   "gold_candidates": [
+    {
+     "document_id": "manuals-monitoring-patient-monitoring",
+     "page": 100,
+     "chunk_ids": [
+      "manuals-monitoring-patient-monitoring::p100::0",
+      "manuals-monitoring-patient-monitoring::p100::1"
+     ],
+     "why_possibly_relevant": "Battery INOP table: Batt Empty < 10 min (alarms cannot be paused/switched off), Batt Low < 20 min."
+    }
+   ],
+   "negative_candidates": [
+    {
+     "document_id": "manuals-monitoring-patient-monitoring",
+     "page": 126,
+     "chunk_ids": [
+      "manuals-monitoring-patient-monitoring::p126::2"
+     ],
+     "proposed_class": "ambiguous_negative",
+     "reason": "NBP Pod 'Batt Low' (< 2 hours): same message family, different component."
+    },
+    {
+     "document_id": "manuals-monitoring-patient-monitoring",
+     "page": 40,
+     "chunk_ids": [
+      "manuals-monitoring-patient-monitoring::p40::2"
+     ],
+     "proposed_class": "clean_negative",
+     "reason": "Pause Alarms key description only."
+    }
+   ],
+   "review_flags": []
+  },
+  "P12": {
+   "kind": "answerable",
+   "document_id": "sops-computerized-maintenance-management-system",
+   "technical_concept": "Selecting a CMMS: commercial vs open source vs locally developed",
+   "gold_candidates": [
+    {
+     "document_id": "sops-computerized-maintenance-management-system",
+     "page": 22,
+     "chunk_ids": [
+      "sops-computerized-maintenance-management-system::p22::0",
+      "sops-computerized-maintenance-management-system::p22::1",
+      "sops-computerized-maintenance-management-system::p22::2",
+      "sops-computerized-maintenance-management-system::p22::3",
+      "sops-computerized-maintenance-management-system::p22::4"
+     ],
+     "why_possibly_relevant": "Section 4.2 Selection: commercial, open source and locally developed packages with costs and support considerations."
+    }
+   ],
+   "negative_candidates": [
+    {
+     "document_id": "sops-computerized-maintenance-management-system",
+     "page": 12,
+     "chunk_ids": [
+      "sops-computerized-maintenance-management-system::p12::1"
+     ],
+     "proposed_class": "ambiguous_negative",
+     "reason": "Executive-summary mention of the three options without detail."
+    },
+    {
+     "document_id": "sops-computerized-maintenance-management-system",
+     "page": 6,
+     "chunk_ids": [
+      "sops-computerized-maintenance-management-system::p6::0"
+     ],
+     "proposed_class": "clean_negative",
+     "reason": "Front matter listing appendices (vendor lists)."
+    }
+   ],
+   "review_flags": []
+  },
+  "P13": {
+   "kind": "answerable",
+   "document_id": "sops-computerized-maintenance-management-system",
+   "technical_concept": "CMMS maintenance module: preventive vs corrective work orders and priorities",
+   "gold_candidates": [
+    {
+     "document_id": "sops-computerized-maintenance-management-system",
+     "page": 18,
+     "chunk_ids": [
+      "sops-computerized-maintenance-management-system::p18::2",
+      "sops-computerized-maintenance-management-system::p18::3"
+     ],
+     "why_possibly_relevant": "Section 3.2.3 Maintenance module: planned preventive maintenance and corrective maintenance with automatic work order generation."
+    },
+    {
+     "document_id": "sops-computerized-maintenance-management-system",
+     "page": 19,
+     "chunk_ids": [
+      "sops-computerized-maintenance-management-system::p19::0"
+     ],
+     "why_possibly_relevant": "Priority levels by equipment risk, strategic value and back-up availability; work order forms."
+    }
+   ],
+   "negative_candidates": [
+    {
+     "document_id": "sops-computerized-maintenance-management-system",
+     "page": 16,
+     "chunk_ids": [
+      "sops-computerized-maintenance-management-system::p16::3"
+     ],
+     "proposed_class": "clean_negative",
+     "reason": "Table of fields that includes 'work order number'."
+    },
+    {
+     "document_id": "sops-medical-equipment-maintenance-programme-overview",
+     "page": 31,
+     "chunk_ids": [
+      "sops-medical-equipment-maintenance-programme-overview::p31::1"
+     ],
+     "proposed_class": "ambiguous_negative",
+     "reason": "Different SOP: scheduling maintenance; related but not CMMS-specific."
+    }
+   ],
+   "review_flags": []
+  },
+  "P14": {
+   "kind": "answerable",
+   "document_id": "sops-decommissioning-medical-devices",
+   "technical_concept": "Removal of patient data before decommissioning (including cloud)",
+   "gold_candidates": [
+    {
+     "document_id": "sops-decommissioning-medical-devices",
+     "page": 20,
+     "chunk_ids": [
+      "sops-decommissioning-medical-devices::p20::0",
+      "sops-decommissioning-medical-devices::p20::1"
+     ],
+     "why_possibly_relevant": "Section 3.6 Removal of patient data, including media sanitation and cloud storage."
+    }
+   ],
+   "negative_candidates": [
+    {
+     "document_id": "sops-decommissioning-medical-devices",
+     "page": 17,
+     "chunk_ids": [
+      "sops-decommissioning-medical-devices::p17::3"
+     ],
+     "proposed_class": "ambiguous_negative",
+     "reason": "Implementation steps list 'removing patient data' as one step."
+    },
+    {
+     "document_id": "sops-decommissioning-medical-devices",
+     "page": 30,
+     "chunk_ids": [
+      "sops-decommissioning-medical-devices::p30::0"
+     ],
+     "proposed_class": "ambiguous_negative",
+     "reason": "Assigned personnel remove patient data; no procedure."
+    }
+   ],
+   "review_flags": []
+  },
+  "P15": {
+   "kind": "answerable",
+   "document_id": "sops-decommissioning-medical-devices",
+   "technical_concept": "A newer model is not by itself a reason to decommission",
+   "gold_candidates": [
+    {
+     "document_id": "sops-decommissioning-medical-devices",
+     "page": 17,
+     "chunk_ids": [
+      "sops-decommissioning-medical-devices::p17::0",
+      "sops-decommissioning-medical-devices::p17::1"
+     ],
+     "why_possibly_relevant": "Policy factors (new technology, obsolescence) and the warning that a new model on the market is an incorrect reason; decommission only when no longer serviced."
+    }
+   ],
+   "negative_candidates": [
+    {
+     "document_id": "sops-decommissioning-medical-devices",
+     "page": 16,
+     "chunk_ids": [
+      "sops-decommissioning-medical-devices::p16::0",
+      "sops-decommissioning-medical-devices::p16::1"
+     ],
+     "proposed_class": "ambiguous_negative",
+     "reason": "Factors intrinsic to the device (incl. end of life); partially relevant."
+    },
+    {
+     "document_id": "sops-decommissioning-medical-devices",
+     "page": 20,
+     "chunk_ids": [
+      "sops-decommissioning-medical-devices::p20::4"
+     ],
+     "proposed_class": "clean_negative",
+     "reason": "Decommissioning report fields (includes 'reasons for decommissioning')."
+    }
+   ],
+   "review_flags": []
+  },
+  "P16": {
+   "kind": "answerable",
+   "document_id": "sops-introduction-to-medical-equipment-inventory-management",
+   "technical_concept": "Inventory identification numbering systems",
+   "gold_candidates": [
+    {
+     "document_id": "sops-introduction-to-medical-equipment-inventory-management",
+     "page": 19,
+     "chunk_ids": [
+      "sops-introduction-to-medical-equipment-inventory-management::p19::0",
+      "sops-introduction-to-medical-equipment-inventory-management::p19::1",
+      "sops-introduction-to-medical-equipment-inventory-management::p19::2",
+      "sops-introduction-to-medical-equipment-inventory-management::p19::3",
+      "sops-introduction-to-medical-equipment-inventory-management::p19::4"
+     ],
+     "why_possibly_relevant": "Section 6.1 Inventory identification number: sequential, coded and barcode systems."
+    }
+   ],
+   "negative_candidates": [
+    {
+     "document_id": "sops-medical-equipment-maintenance-programme-overview",
+     "page": 34,
+     "chunk_ids": [
+      "sops-medical-equipment-maintenance-programme-overview::p34::1",
+      "sops-medical-equipment-maintenance-programme-overview::p34::2"
+     ],
+     "proposed_class": "ambiguous_negative",
+     "reason": "Different SOP: 'Tags and labels' - unique identification number labelling; partially relevant."
+    },
+    {
+     "document_id": "sops-computerized-maintenance-management-system",
+     "page": 17,
+     "chunk_ids": [
+      "sops-computerized-maintenance-management-system::p17::3"
+     ],
+     "proposed_class": "clean_negative",
+     "reason": "CMMS inventory module field 'Inventory number (auto generated)'."
+    }
+   ],
+   "review_flags": []
+  },
+  "P17": {
+   "kind": "answerable",
+   "document_id": "sops-medical-equipment-maintenance-programme-overview",
+   "technical_concept": "Changing the manufacturer's IPM frequency",
+   "gold_candidates": [
+    {
+     "document_id": "sops-medical-equipment-maintenance-programme-overview",
+     "page": 30,
+     "chunk_ids": [
+      "sops-medical-equipment-maintenance-programme-overview::p30::4"
+     ],
+     "why_possibly_relevant": "Section 5.3.2 Setting IPM frequency: frequency specified by the manufacturer."
+    },
+    {
+     "document_id": "sops-medical-equipment-maintenance-programme-overview",
+     "page": 31,
+     "chunk_ids": [
+      "sops-medical-equipment-maintenance-programme-overview::p31::0",
+      "sops-medical-equipment-maintenance-programme-overview::p31::1"
+     ],
+     "why_possibly_relevant": "Factors before changing frequency, committee decision, follow manufacturer when unfamiliar, record reduced levels."
+    }
+   ],
+   "negative_candidates": [
+    {
+     "document_id": "sops-medical-equipment-maintenance-programme-overview",
+     "page": 49,
+     "chunk_ids": [
+      "sops-medical-equipment-maintenance-programme-overview::p49::0"
+     ],
+     "proposed_class": "ambiguous_negative",
+     "reason": "Sample risk-scoring table (maintenance requirement points)."
+    },
+    {
+     "document_id": "manuals-lifepak-lifepak-20e",
+     "page": 128,
+     "chunk_ids": [
+      "manuals-lifepak-lifepak-20e::p128::3"
+     ],
+     "proposed_class": "clean_negative",
+     "reason": "Device-specific maintenance schedule (LIFEPAK 20e)."
+    }
+   ],
+   "review_flags": []
+  },
+  "P18": {
+   "kind": "answerable",
+   "document_id": "sops-medical-equipment-maintenance-programme-overview",
+   "technical_concept": "IPM completion rate targets",
+   "gold_candidates": [
+    {
+     "document_id": "sops-medical-equipment-maintenance-programme-overview",
+     "page": 36,
+     "chunk_ids": [
+      "sops-medical-equipment-maintenance-programme-overview::p36::1",
+      "sops-medical-equipment-maintenance-programme-overview::p36::2",
+      "sops-medical-equipment-maintenance-programme-overview::p36::3"
+     ],
+     "why_possibly_relevant": "Section 5.4.1 Completion rate of assigned IPM: goal above 90%; highest priority above 95%."
+    }
+   ],
+   "negative_candidates": [
+    {
+     "document_id": "sops-medical-equipment-maintenance-programme-overview",
+     "page": 37,
+     "chunk_ids": [
+      "sops-medical-equipment-maintenance-programme-overview::p37::2"
+     ],
+     "proposed_class": "ambiguous_negative",
+     "reason": "CM performance measures; same section, different indicator."
+    },
+    {
+     "document_id": "sops-medical-equipment-maintenance-programme-overview",
+     "page": 89,
+     "chunk_ids": [
+      "sops-medical-equipment-maintenance-programme-overview::p89::1"
+     ],
+     "proposed_class": "clean_negative",
+     "reason": "Responsibility table: monitor performance measures."
+    }
+   ],
+   "review_flags": []
+  },
+  "N01": {
+   "kind": "negative_candidate",
+   "proposed_negative_class": "out_of_scope_device",
+   "technical_concept": "Troubleshooting a persistent downstream occlusion alarm on a volumetric infusion pump. No infusion pump manual is in the corpus.",
+   "pages_to_check_for_an_answer": [
+    {
+     "document_id": "manuals-monitoring-patient-monitoring",
+     "page": 109,
+     "chunk_ids": [
+      "manuals-monitoring-patient-monitoring::p109::4"
+     ],
+     "proposed_class": "clean_negative",
+     "reason": "IntelliVue CO2 Occlusion INOP: lexical overlap, different device."
+    },
+    {
+     "document_id": "sops-decommissioning-medical-devices",
+     "page": 27,
+     "chunk_ids": [
+      "sops-decommissioning-medical-devices::p27::0"
+     ],
+     "proposed_class": "clean_negative",
+     "reason": "Infusion pumps named only in a risk-class table."
+    }
+   ],
+   "review_flags": []
+  },
+  "N02": {
+   "kind": "negative_candidate",
+   "proposed_negative_class": "out_of_corpus",
+   "technical_concept": "The helium level that triggers a magnet quench warning on a Siemens MAGNETOM scanner. The MAGNETOM document in the corpus covers only the Innovision audio/display accessories.",
+   "pages_to_check_for_an_answer": [
+    {
+     "document_id": "manuals-monitoring-patient-monitoring",
+     "page": 320,
+     "chunk_ids": [
+      "manuals-monitoring-patient-monitoring::p320::2"
+     ],
+     "proposed_class": "clean_negative",
+     "reason": "IntelliVue capnography helium gas correction: lexical overlap."
+    }
+   ],
+   "review_flags": []
+  },
+  "N03": {
+   "kind": "negative_candidate",
+   "proposed_negative_class": "ambiguous",
+   "technical_concept": "How long a device battery should be charged before first use, without naming the device. The corpus gives different answers for different devices, so whether this is a negative needs adjudication.",
+   "pages_to_check_for_an_answer": [
+    {
+     "document_id": "manuals-anesthesia-machine-anesthesia",
+     "page": 44,
+     "chunk_ids": [
+      "manuals-anesthesia-machine-anesthesia::p44::1"
+     ],
+     "proposed_class": "ambiguous_negative",
+     "reason": "Perseus A500: at least 8 hours before first operation."
+    },
+    {
+     "document_id": "manuals-lifepak-lifepak-20e",
+     "page": 29,
+     "chunk_ids": [
+      "manuals-lifepak-lifepak-20e::p29::0"
+     ],
+     "proposed_class": "ambiguous_negative",
+     "reason": "LIFEPAK 20e: 3 hours initial charge."
+    }
+   ],
+   "review_flags": [
+    "Device not named on purpose: answers conflict across documents (8 h vs 3 h). Adjudicate: clean_negative or exclude."
+   ]
+  },
+  "N04": {
+   "kind": "negative_candidate",
+   "proposed_negative_class": "ambiguous",
+   "technical_concept": "The expected service life of a defibrillator before replacement. No document states a defibrillator service life; related material is only generic, so whether this is a negative needs adjudication.",
+   "pages_to_check_for_an_answer": [
+    {
+     "document_id": "sops-medical-equipment-maintenance-programme-overview",
+     "page": 73,
+     "chunk_ids": [
+      "sops-medical-equipment-maintenance-programme-overview::p73::0"
+     ],
+     "proposed_class": "ambiguous_negative",
+     "reason": "Sample equipment form with an empty 'Life expectancy' field."
+    },
+    {
+     "document_id": "sops-decommissioning-medical-devices",
+     "page": 17,
+     "chunk_ids": [
+      "sops-decommissioning-medical-devices::p17::1"
+     ],
+     "proposed_class": "ambiguous_negative",
+     "reason": "Decommission only when no longer serviced; no service life."
+    },
+    {
+     "document_id": "sops-medical-equipment-maintenance-programme-overview",
+     "page": 13,
+     "chunk_ids": [
+      "sops-medical-equipment-maintenance-programme-overview::p13::0"
+     ],
+     "proposed_class": "clean_negative",
+     "reason": "Maintenance prolongs useful life; generic."
+    }
+   ],
+   "review_flags": [
+    "Partial, generic material exists; a judge may find it 'related'. Adjudicate: clean_negative or exclude."
+   ]
+  }
+ }
+}
