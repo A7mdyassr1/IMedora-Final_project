@@ -2,15 +2,24 @@
 
     python -m ai.evaluation.xling verify-corpus
     python -m ai.evaluation.xling validate-dataset PATH [--allow-synthetic]
+    python -m ai.evaluation.xling create-model-manifest --cache-root DIR --model-key KEY --revision SHA
+    python -m ai.evaluation.xling verify-model --cache-root DIR --model-key KEY --revision SHA
+
+create-model-manifest checksums a snapshot that is ALREADY present locally (it never downloads) and writes the
+manifest write-once; verify-model checks every file against it.
 """
 import argparse
 import sys
 from pathlib import Path
 from typing import List, Optional
 
+from ai.evaluation.xling.artifacts import ArtifactWriteError
 from ai.evaluation.xling.corpus import CorpusInfo, CorpusIntegrityError
 from ai.evaluation.xling.dataset import DatasetValidationError, load_dataset
 from ai.evaluation.xling.eligibility import final_gate_ineligibility
+from ai.evaluation.xling.model_artifacts import (
+    ModelArtifactError, create_model_manifest, verify_model_artifact, write_model_manifest,
+)
 from ai.evaluation.xling.preflight import evaluation_command
 
 
@@ -35,6 +44,24 @@ def validate_dataset(corpus: CorpusInfo, path: Path, allow_synthetic: bool = Fal
     return 0
 
 
+@evaluation_command
+def create_manifest_command(corpus: CorpusInfo, cache_root: Path, model_key: str, revision: str) -> int:
+    from datetime import datetime, timezone
+    manifest = create_model_manifest(cache_root, model_key, revision, datetime.now(timezone.utc))
+    path = write_model_manifest(cache_root, manifest)
+    print(f"OK manifest {path}\n   files={len(manifest.files)} bytes={manifest.total_bytes} "
+          f"manifest_sha256={manifest.manifest_sha256}")
+    return 0
+
+
+@evaluation_command
+def verify_model_command(corpus: CorpusInfo, cache_root: Path, model_key: str, revision: str) -> int:
+    artifact = verify_model_artifact(cache_root, model_key, revision)
+    print(f"OK model {artifact.model_name}@{artifact.revision}\n   files={artifact.file_count} "
+          f"bytes={artifact.total_bytes} manifest_sha256={artifact.manifest_sha256}")
+    return 0
+
+
 def main(argv: Optional[List[str]] = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m ai.evaluation.xling")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -42,12 +69,22 @@ def main(argv: Optional[List[str]] = None) -> int:
     vd = sub.add_parser("validate-dataset", help="validate an evaluation dataset against the schema and corpus")
     vd.add_argument("path", type=Path)
     vd.add_argument("--allow-synthetic", action="store_true", help="accept a synthetic test fixture")
+    for name, text in (("create-model-manifest", "checksum a locally present pinned snapshot (never downloads)"),
+                       ("verify-model", "verify a pinned snapshot against its manifest")):
+        cmd = sub.add_parser(name, help=text)
+        cmd.add_argument("--cache-root", type=Path, required=True)
+        cmd.add_argument("--model-key", required=True)
+        cmd.add_argument("--revision", required=True)
     args = parser.parse_args(argv)
     try:
         if args.command == "verify-corpus":
             return verify_corpus()
+        if args.command == "create-model-manifest":
+            return create_manifest_command(args.cache_root, args.model_key, args.revision)
+        if args.command == "verify-model":
+            return verify_model_command(args.cache_root, args.model_key, args.revision)
         return validate_dataset(args.path, allow_synthetic=args.allow_synthetic)
-    except (CorpusIntegrityError, DatasetValidationError) as exc:
+    except (CorpusIntegrityError, DatasetValidationError, ModelArtifactError, ArtifactWriteError, ValueError) as exc:
         print(f"FAILED: {exc}", file=sys.stderr)
         return 2
 

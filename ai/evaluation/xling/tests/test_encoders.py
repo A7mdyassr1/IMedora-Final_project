@@ -184,14 +184,18 @@ def test_adapter_rejects_modified_prefixes_or_unknown_models():
 
 
 def test_adapter_load_fails_closed(tmp_path, monkeypatch):
-    enc = real_encoder("e5-small", PLACEHOLDER_SHA, cache_dir=tmp_path)
+    from ai.evaluation.xling.model_artifacts import verify_model_artifact
+    from ai.evaluation.xling.tests.builders import make_fake_snapshot
+    make_fake_snapshot(tmp_path, "e5-small", PLACEHOLDER_SHA)            # SYNTHETIC files, not weights
+    artifact = verify_model_artifact(tmp_path, "e5-small", PLACEHOLDER_SHA)
+    enc = real_encoder("e5-small", PLACEHOLDER_SHA, artifact=artifact)
     monkeypatch.delenv("HF_HUB_OFFLINE", raising=False)
     with pytest.raises(EncoderUnavailable, match="offline"):
         enc.load()
     with network_disabled():
-        no_cache = real_encoder("bge-small-en", PLACEHOLDER_SHA)
-        with pytest.raises(EncoderUnavailable, match="cache_dir"):
-            no_cache.load()
+        no_artifact = real_encoder("bge-small-en", PLACEHOLDER_SHA)
+        with pytest.raises(EncoderUnavailable, match="VerifiedModelArtifact is required"):
+            no_artifact.load()
         monkeypatch.setitem(sys.modules, "sentence_transformers", None)   # force ImportError
         with pytest.raises(EncoderUnavailable, match="not installed"):
             enc.load()

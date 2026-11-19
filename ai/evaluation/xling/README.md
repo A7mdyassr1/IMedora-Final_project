@@ -82,6 +82,19 @@ is invented, each call's metrics are kept, and the run is blocked from final gat
 `production_compatibility_blockers`; their results describe the candidate pipeline and are not evidence that
 production retrieval with that model is compatible.
 
+## Stage 6.4: model artifact integrity
+`model_artifacts.py`: a model is loaded only from a local snapshot whose every file matches a self-hashed manifest
+(path, size, SHA-256) - missing, extra, modified, size-mismatched files, links resolving outside the cache, and
+manifests of another model or revision are all rejected. Names and revision labels are never proof.
+
+    <cache_root>/hub/models--<org>--<name>/snapshots/<revision>/...   (HF hub layout; HF_HUB_CACHE=<cache_root>/hub)
+    <cache_root>/manifests/<model_key>@<revision>.json               (write-once)
+
+Default cache root: `../imedora-model-cache` (outside the repository; never created automatically; caches inside
+the repository are refused). `SentenceTransformerEncoder` needs a `VerifiedModelArtifact`, re-verifies it
+immediately before loading and loads from that directory. CLI: `create-model-manifest` (for a snapshot already
+present - it never downloads) and `verify-model`. Downloading pinned revisions is a separate work package.
+
 ## Artifact workspace
 Default external workspace: **`evaluation-artifacts/`** at the repository root (`constants.DEFAULT_ARTIFACT_DIR`).
 It is outside the `ai/` package, so it is never copied into the AI Docker image, and `artifacts.write_frozen` refuses

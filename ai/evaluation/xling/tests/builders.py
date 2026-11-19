@@ -210,3 +210,30 @@ def fixture_layer_b_snapshots(loaded, corpus):
                             repeats=2, **common),
             execute_planner(run_id="SYN-LAYERB-RUN-0002", snapshot_id="SNAP-LB-0002",
                             prompt=p1_prompt_identity(*P1_PLACEHOLDER), repeats=1, **common))
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# Synthetic model snapshots (Stage 6.4) - placeholder bytes, NOT model weights
+# ---------------------------------------------------------------------------------------------------------------
+def make_fake_snapshot(cache_root, model_key: str, revision: str, files=None, *, with_manifest: bool = True):
+    """Create <cache_root>/hub/models--org--name/snapshots/<revision>/ with SYNTHETIC files and (optionally) its
+    write-once manifest. Returns the snapshot directory."""
+    from pathlib import Path as _P
+    from ai.evaluation.xling.model_artifacts import (
+        create_model_manifest, snapshot_dir, write_model_manifest,
+    )
+    from ai.evaluation.xling.model_specs import MODEL_REGISTRY
+    files = files or {
+        "config.json": b'{"SYNTHETIC": true}', "modules.json": b"[]",
+        "model.safetensors": bytes(range(256)) * 16, "1_Pooling/config.json": b'{"SYNTHETIC": "pooling"}',
+    }
+    directory = snapshot_dir(_P(cache_root), MODEL_REGISTRY[model_key].name, revision)
+    directory.mkdir(parents=True)
+    for rel, data in files.items():
+        target = directory / rel
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(data)
+    if with_manifest:
+        (_P(cache_root) / "manifests").mkdir(exist_ok=True)
+        write_model_manifest(cache_root, create_model_manifest(cache_root, model_key, revision, T0))
+    return directory

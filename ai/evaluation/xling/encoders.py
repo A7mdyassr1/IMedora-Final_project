@@ -17,10 +17,12 @@ FakeEncoder: deterministic hashed bag-of-tokens (SHA-256 per token), no third-pa
   configuration (a computed fingerprint, not a model commit). Fake runs can never be final-gate eligible.
 
 SentenceTransformerEncoder: lazy adapter for the approved E5 / BGE models. Importing this module imports neither
-  sentence-transformers nor torch. The adapter requires a pinned 40-character commit SHA and the approved prefix
-  scheme; `load()` additionally requires the offline environment (network_disabled) and the library, loads with
-  local_files_only, and verifies dimension, max sequence length, pooling mode and that the model adds no prompt of
-  its own. In Stage 3 no real model is ever loaded; tests use an injected stand-in backend.
+  sentence-transformers nor torch. The adapter requires a pinned 40-character commit SHA, the approved prefix scheme
+  and a VerifiedModelArtifact (model_artifacts.py) of exactly that model and revision: a name or revision label is
+  never trusted. `load()` additionally requires the offline environment (network_disabled) and the library,
+  re-verifies every file checksum immediately before loading, loads from the verified local DIRECTORY (no hub
+  resolution, local_files_only), and verifies dimension, max sequence length, pooling mode and that the model adds
+  no prompt of its own. Tests use synthetic artifact directories and an injected stand-in backend.
 """
 import hashlib
 import json
@@ -28,11 +30,11 @@ import math
 import os
 import re
 from dataclasses import dataclass
-from pathlib import Path
 from typing import Any, Dict, List, Literal, Optional, Protocol, Sequence, Tuple
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
+from ai.evaluation.xling.model_artifacts import ModelArtifactError, VerifiedModelArtifact, reverify
 from ai.evaluation.xling.model_specs import MODEL_REGISTRY, ModelSpec, validate_commit_sha
 
 NORM_TOLERANCE = 1e-3
@@ -270,7 +272,7 @@ class FakeEncoder:
 class SentenceTransformerEncoder:
     """Adapter for an approved model (E5 or BGE). Fails closed; never downloads (local_files_only + offline env)."""
 
-    def __init__(self, spec: ModelSpec, *, cache_dir: Optional[Path] = None, device: str = "cpu",
+    def __init__(self, spec: ModelSpec, *, artifact: Optional[VerifiedModelArtifact] = None, device: str = "cpu",
                  batch_size: int = 32, _backend: Any = None):
         revision = spec.require_pinned_revision()            # raises UnpinnedRevisionError
         approved = MODEL_REGISTRY.get(spec.key)
@@ -285,7 +287,11 @@ class SentenceTransformerEncoder:
             embedding_dim=spec.embedding_dim, max_seq_length=spec.max_seq_length, pooling=spec.pooling,
             prefix_scheme=PrefixScheme.from_spec(spec),
         )
-        self.cache_dir, self.device, self.batch_size = cache_dir, device, batch_size
+        identity = (spec.key, spec.name, revision)
+        if artifact is not None and (artifact.model_key, artifact.model_name, artifact.revision) != identity:
+            raise EncoderUnavailable(f"verified artifact {artifact.model_key}@{artifact.revision} is not "
+                                     f"{spec.key}@{revision}")
+        self.artifact, self.device, self.batch_size = artifact, device, batch_size
         self._backend = None
         if _backend is not None:  # testing seam: a stand-in backend with the sentence-transformers interface
             self._verify_backend(_backend)
@@ -297,15 +303,19 @@ class SentenceTransformerEncoder:
         if os.environ.get("HF_HUB_OFFLINE") != "1" or os.environ.get("TRANSFORMERS_OFFLINE") != "1":
             raise EncoderUnavailable("real encoders load only inside network_disabled() (offline mode); "
                                      "models are never downloaded by the harness")
-        if self.cache_dir is None:
-            raise EncoderUnavailable("cache_dir is required: the pinned model must already be present locally")
+        if self.artifact is None:
+            raise EncoderUnavailable("a VerifiedModelArtifact is required: models load only from a checksum-verified "
+                                     "local snapshot (model_artifacts.verify_model_artifact)")
+        try:
+            artifact = reverify(self.artifact)       # every file checked again immediately before loading
+        except ModelArtifactError as exc:
+            raise EncoderUnavailable(f"model artifact failed re-verification: {exc}") from None
         try:
             from sentence_transformers import SentenceTransformer
         except ImportError as exc:
             raise EncoderUnavailable("sentence-transformers is not installed; installing it is a separate, "
                                      "explicitly approved step") from exc
-        backend = SentenceTransformer(self.identity.model_name, revision=self.identity.revision,
-                                      cache_folder=str(self.cache_dir), device=self.device, local_files_only=True)
+        backend = SentenceTransformer(str(artifact.directory), device=self.device, local_files_only=True)
         self._verify_backend(backend)
         self._backend = backend
 
