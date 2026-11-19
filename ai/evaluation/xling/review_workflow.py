@@ -449,6 +449,8 @@ def import_packet(parent: LoadedDataset, corpus, packet_dir: Path, import_id: st
         _apply_approvals(tables["query_approval.csv"], topics, window, applied, problems)
     if problems:
         raise ReviewWorkflowError(problems)
+    if not applied and not deferred:
+        raise ReviewWorkflowError(["the packet contains no decisions; nothing to import"])
 
     manifest_sha = manifest["manifest_sha256"]
     obj["lineage"] = obj["lineage"] + [{"parent_dataset_id": parent.dataset.dataset_id, "parent_sha256": parent.sha256,

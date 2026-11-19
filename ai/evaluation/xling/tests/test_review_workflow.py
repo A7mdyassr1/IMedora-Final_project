@@ -400,3 +400,17 @@ def test_import_outputs_are_write_once_and_never_inside_ai(v1, corpus, tmp_path)
         write_import(result, V1 / "should-never-exist")
     assert hashlib.sha256((tmp_path / "out" / "dataset.json").read_bytes()).hexdigest() == result.child_sha256
     assert text_sha256("x") == hashlib.sha256(b"x").hexdigest()
+
+
+def test_committed_example_packet_matches_the_exporter(v1):
+    example = XLING / "review" / "templates" / "pilot-draft-v1-validation-example"
+    files = export_packet(v1, PROVENANCE, "validation", "PKT-PILOT-V1-EXAMPLE",
+                          datetime(2026, 11, 19, 19, 30, tzinfo=timezone.utc))
+    assert sorted(p.name for p in example.iterdir()) == sorted(files)
+    for name, content in files.items():
+        assert (example / name).read_bytes() == content.encode("utf-8"), name
+
+
+def test_an_empty_packet_is_not_imported(v1, corpus, tmp_path):
+    with pytest.raises(ReviewWorkflowError, match="no decisions"):
+        do_import(v1, corpus, export(v1, tmp_path))

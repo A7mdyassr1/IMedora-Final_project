@@ -181,7 +181,7 @@ native-Arabic biomedical reviewer requirement is unchanged.
 
 ## Stage 8.1: draft dataset and human review package
 `datasets/pilot-draft-v0/` holds the AI-drafted pilot dataset and its corpus provenance (see its README).
-`review_package.py` / `python -m ai.evaluation.xling review-package DATASET --provenance FILE --out NEW_DIR` writes
+(Superseded in Stage 8.2 by `review_workflow.py`, see below.) `review_package.py` / `review-package` wrote
 blank decision templates (EN review, AR / MIX review with two native-Arabic slots, gold page decisions, negative
 adjudication / confirmation) and `REVIEW_REQUIREMENTS.md`, write-once through `artifacts.py` (never inside `ai/`).
 Blank copies for the pilot draft were copied into `review/templates/pilot-draft-v0/` by hand (a test keeps them
@@ -200,3 +200,13 @@ the responsible `author_id`, so the unchanged approval rules still require 2 ind
 approvers (AR / MIX) or 1 independent approver (EN) besides the validator, and an approval counts only if its
 `reviewed_text_sha256` matches the validated text and it is dated after the validation. `Dataset.lineage` records every
 version step (a new version is always a new file).
+
+### Stage 8.2 review workflow
+`review_workflow.py`: `review-export` (validation | approval packets: self-hashed manifest bound to the parent dataset
+SHA-256, per-row digests of fixed cells, prefilled editable final query, responsibility statement) and `review-import`
+(all-or-nothing verification: tampering, stale packets, duplicates, conflicts, incomplete rows, timestamps outside the
+packet window, non-pseudonymous aliases, reviewer independence, rubber stamps, separate clean / ambiguous negative
+decisions; reclassification recorded as deferred, never applied). Every import writes a NEW dataset version with a
+`lineage` entry, an `import_record.json` and the returned packet, write-once outside `ai/`; `provenance_violations`
+enforces append-only history and verbatim preservation of AI drafts. `apply_status_change` is the coordinator's
+status step (the schema refuses `approved` unless every rule is met). Dataset v1 = v0 plus structured review flags.
