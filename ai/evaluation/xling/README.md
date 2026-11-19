@@ -157,3 +157,16 @@ Both commands go through the preflight (network off, corpus verified first):
 ## Not yet implemented
 Real-model and real-LLM execution, gate thresholds/evaluation and reports are later stages that need separate
 approval.
+
+## Stage 7.2: dataset readiness
+`readiness.py` / `python -m ai.evaluation.xling dataset-readiness PATH [--allow-synthetic]`: read-only JSON report of
+a validated dataset - topics and queries, split / status / category balance, AR and MIX dialects (non-primary topics
+listed), negatives by class and metric role, primary gold documents, gold-page decisions (approved / rejected /
+revoked / undecided), final-gate eligibility with grouped reasons, and **per topic, every missing human decision**
+(undecided gold pages, answerable topics without an approved gold page, unadjudicated ambiguous negatives, missing
+EN / native-Arabic biomedical approvals, missing gold reviewer). It only applies the existing rules; it never
+approves, adjudicates or edits. The planned sizes (54 queries = 18 topics x EN/AR/MIX for the pilot; >= 60 final
+topics recommended) are reported as a reference, not enforced.
+
+**Status (2026-11-19): the real 54-query dataset does not exist as a file.** Only the 5-topic SYNTHETIC fixture
+exists, so real-data readiness cannot be assessed yet; the report has been exercised on the fixture only.

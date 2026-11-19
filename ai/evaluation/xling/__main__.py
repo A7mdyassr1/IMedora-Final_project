@@ -2,6 +2,7 @@
 
     python -m ai.evaluation.xling verify-corpus
     python -m ai.evaluation.xling validate-dataset PATH [--allow-synthetic]
+    python -m ai.evaluation.xling dataset-readiness PATH [--allow-synthetic]
     python -m ai.evaluation.xling create-model-manifest --cache-root DIR --model-key KEY --revision SHA
     python -m ai.evaluation.xling verify-model --cache-root DIR --model-key KEY --revision SHA
 
@@ -9,6 +10,7 @@ create-model-manifest checksums a snapshot that is ALREADY present locally (it n
 manifest write-once; verify-model checks every file against it.
 """
 import argparse
+import json
 import sys
 from pathlib import Path
 from typing import List, Optional
@@ -21,6 +23,7 @@ from ai.evaluation.xling.model_artifacts import (
     ModelArtifactError, create_model_manifest, verify_model_artifact, write_model_manifest,
 )
 from ai.evaluation.xling.preflight import evaluation_command
+from ai.evaluation.xling.readiness import dataset_readiness
 
 
 @evaluation_command
@@ -41,6 +44,13 @@ def validate_dataset(corpus: CorpusInfo, path: Path, allow_synthetic: bool = Fal
         print(f"   {topic.topic_id} split={topic.split.value} status={topic.status.value} -> {state}")
     for warning in loaded.warnings:
         print(f"   WARNING (needs human review, not a rejection): {warning}")
+    return 0
+
+
+@evaluation_command
+def dataset_readiness_command(corpus: CorpusInfo, path: Path, allow_synthetic: bool = False) -> int:
+    report = dataset_readiness(load_dataset(path, corpus, allow_synthetic=allow_synthetic))
+    print(json.dumps(report, ensure_ascii=False, indent=1, sort_keys=True))
     return 0
 
 
@@ -69,6 +79,9 @@ def main(argv: Optional[List[str]] = None) -> int:
     vd = sub.add_parser("validate-dataset", help="validate an evaluation dataset against the schema and corpus")
     vd.add_argument("path", type=Path)
     vd.add_argument("--allow-synthetic", action="store_true", help="accept a synthetic test fixture")
+    dr = sub.add_parser("dataset-readiness", help="coverage, approvals and missing human decisions (read-only)")
+    dr.add_argument("path", type=Path)
+    dr.add_argument("--allow-synthetic", action="store_true", help="accept a synthetic test fixture")
     for name, text in (("create-model-manifest", "checksum a locally present pinned snapshot (never downloads)"),
                        ("verify-model", "verify a pinned snapshot against its manifest")):
         cmd = sub.add_parser(name, help=text)
@@ -83,6 +96,8 @@ def main(argv: Optional[List[str]] = None) -> int:
             return create_manifest_command(args.cache_root, args.model_key, args.revision)
         if args.command == "verify-model":
             return verify_model_command(args.cache_root, args.model_key, args.revision)
+        if args.command == "dataset-readiness":
+            return dataset_readiness_command(args.path, allow_synthetic=args.allow_synthetic)
         return validate_dataset(args.path, allow_synthetic=args.allow_synthetic)
     except (CorpusIntegrityError, DatasetValidationError, ModelArtifactError, ArtifactWriteError, ValueError) as exc:
         print(f"FAILED: {exc}", file=sys.stderr)
