@@ -71,13 +71,46 @@ Provenance records (repo, commit, licence, hub ids, tool versions, download time
   full lock in `requirements-eval.txt` (pip freeze; no hashes yet).
 - Import check: torch, numpy, scipy, scikit-learn, tokenizers, safetensors, pydantic, psutil load.
 
-### Blocker: Windows Smart App Control
+### Windows Smart App Control (resolved by pinning, policy unchanged)
 
-`regex==2026.11.19` (a hard dependency of `transformers`, published the same day) is blocked:
+`regex==2026.11.19` (a hard dependency of `transformers`, published the same day) was blocked:
 `ImportError: DLL load failed while importing _regex: An Application Control policy has blocked this file.`
-Smart App Control is **On** (`SmartAppControlState: On`, `VerifiedAndReputablePolicyState=1`). Consequently
-`transformers` / `sentence-transformers` cannot be imported and the real-encoder smoke tests have **not** run on this
-machine. No attempt was made to circumvent the policy; the resolution is a human decision.
+Smart App Control is **On** (`SmartAppControlState: On`, `VerifiedAndReputablePolicyState=1`). With the project owner's
+approval the evaluation venv pins the established `regex==2026.9.29` (allowed by `transformers`' `regex>=2025.10.22`);
+the policy still evaluates it and loads it. The policy itself was not changed or bypassed.
+
+## Real-encoder smoke tests (Windows, offline, existing adapter)
+
+`IMEDORA_XLING_REAL_MODELS=1 <eval venv>\python -m pytest ai/evaluation/xling/tests/test_real_encoders.py`:
+**14 passed** (7 checks x 2 models, FutureWarnings as errors): offline load from the verified artifact (files
+re-verified, network disabled); dimension 384, max length 512, tokenizer family; pooling equals a direct computation
+from the transformer's hidden states (mean for E5, CLS for BGE) and differs from the other pooling; E5 `query: ` /
+`passage: ` and BGE instruction / no document prefix applied, and the prefix changes the vector; finite, L2-normalised
+vectors for English and Arabic; E5 has no unknown tokens on the Arabic sample; repeated encoding identical
+(<= 1e-6) and batched vs single within 1e-4.
+
+Adapter compatibility fixes found here (sentence-transformers 6.3.0): the pooling mode is read from the `pooling_mode`
+attribute when `get_pooling_mode_str()` does not exist, and `get_embedding_dimension()` is preferred over the renamed
+`get_sentence_embedding_dimension()`. Both remain fail-closed and are covered by stand-in tests.
+
+## Measurements (this machine only; no budget applied; nothing about retrieval quality)
+
+`setup/smoke_measure.py`, one process per model, reports in `D:\imedora-model-cache\smoke-reports\`:
+
+| | E5 | BGE |
+|---|---|---|
+| Load (offline, incl. file re-verification) | 10.4 s | 5.2 s |
+| Peak RSS | 1,494 MB | 934 MB |
+| Query latency p50 / p95 / max (30 after 5 warm-up, single query) | 23.1 / 28.1 / 36.7 ms | 26.0 / 28.9 / 31.2 ms |
+| Documents (256 corpus chunks, batch 32) | 10.9 chunks/s | 9.6 chunks/s |
+| Corpus tokens per chunk, mean / p95 / max (prefix included) | 169 / 241 / 633 | 157 / 242 / 672 |
+| Chunks over 512 tokens (truncated) | **31 / 4,372 (0.71 %)** | **37 / 4,372 (0.85 %)** |
+| Arabic sample: tokens per word, unknown-token share | 1.91, 0.0 % | 5.35, 1.1 % |
+| English sample: tokens per word, unknown-token share | 1.41, 0.0 % | 1.35, 0.0 % |
+
+Findings: real tokenizers truncate a small share of chunks (the Stage 3 FakeEncoder maximum of 223 tokens had
+suggested none); BGE's English WordPiece vocabulary splits Arabic into near-character pieces. Both are tokenisation
+facts, not retrieval results. CPU: Windows 11, 8 torch threads.
 
 ## Linux (not verified)
 

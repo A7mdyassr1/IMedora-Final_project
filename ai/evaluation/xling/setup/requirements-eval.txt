@@ -3,7 +3,8 @@
 # Install: python -m pip install torch==2.15.0+cpu --index-url https://download.pytorch.org/whl/cpu
 #          python -m pip install -r ai/evaluation/xling/setup/requirements-eval.txt
 # Exact lock captured with pip freeze on 2026-11-19 (no hashes; see MODEL_SETUP.md).
-# KNOWN BLOCKER: regex==2026.11.19 is blocked on this machine by Windows Smart App Control (see MODEL_SETUP.md).
+# regex is pinned to 2026.9.29: regex 2026.11.19 (published the same day) was blocked by Windows Smart App Control;
+# the established 2026.9.29 release loads (transformers requires regex>=2025.10.22).
 
 annotated-doc==0.0.7
 annotated-types==0.8.0
@@ -37,7 +38,7 @@ pydantic_core==2.50.5
 Pygments==2.21.0
 pytest==8.4.2
 PyYAML==6.0.3
-regex==2026.11.19
+regex==2026.9.29
 rich==15.0.0
 safetensors==0.8.0
 scikit-learn==1.9.1

@@ -240,3 +240,24 @@ def test_adapter_outputs_are_validated():
                                          _backend=StandInBackend(vector_fn=vector_fn))
         with pytest.raises(EncoderError, match=match):
             EncodingSession(enc).queries(["x"])
+
+
+class _Pooling6:
+    """sentence-transformers 6.x surface: `pooling_mode` attribute, no get_pooling_mode_str()."""
+    def __init__(self, mode):
+        self.pooling_mode = mode
+
+
+class StandInBackend6(StandInBackend):
+    def __iter__(self):
+        return iter([object(), _Pooling6(self._pooling)])
+
+
+@pytest.mark.parametrize("mode,ok", [("mean", True), ("mean_tokens", True), ("cls", False), ("weightedmean", False)])
+def test_pooling_check_supports_the_6x_attribute_api(mode, ok):
+    spec = E5_SMALL.with_revision(PLACEHOLDER_SHA)
+    if ok:
+        SentenceTransformerEncoder(spec, _backend=StandInBackend6(pooling=mode))
+    else:
+        with pytest.raises(EncoderError, match="pooling mode"):
+            SentenceTransformerEncoder(spec, _backend=StandInBackend6(pooling=mode))

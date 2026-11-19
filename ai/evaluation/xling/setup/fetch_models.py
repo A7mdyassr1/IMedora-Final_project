@@ -23,10 +23,10 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[4]
 sys.path.insert(0, str(REPO_ROOT))
 
-PINS = {
-    "e5-small": ("intfloat/multilingual-e5-small", "614241f622f53c4eeff9890bdc4f31cfecc418b3"),
-    "bge-small-en": ("BAAI/bge-small-en-v1.5", "5c38ec7c405ec4b44b94cc5a9bb96e735b38267a"),
-}
+from ai.evaluation.xling.model_pins import SETUP_PINS  # noqa: E402 - after sys.path setup
+from ai.evaluation.xling.model_specs import MODEL_REGISTRY  # noqa: E402
+
+PINS = {key: (MODEL_REGISTRY[key].name, sha) for key, sha in SETUP_PINS.items()}
 # Exact repository paths (no wildcards): PyTorch sentence-transformers backend + licence/provenance README.
 FILES = ("1_Pooling/config.json", "README.md", "config.json", "config_sentence_transformers.json", "model.safetensors",
          "modules.json", "sentence_bert_config.json", "sentencepiece.bpe.model", "special_tokens_map.json",

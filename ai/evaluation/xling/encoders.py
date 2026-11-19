@@ -272,6 +272,23 @@ class FakeEncoder:
 # ---------------------------------------------------------------------------------------------------------------
 # Real-model adapter (lazy)
 # ---------------------------------------------------------------------------------------------------------------
+_POOLING_ALIASES = {"mean": "mean", "mean_tokens": "mean", "cls": "cls", "cls_token": "cls"}
+
+
+def _pooling_mode(module: Any) -> Optional[str]:
+    """Pooling mode of a sentence-transformers Pooling module, across library versions:
+    `get_pooling_mode_str()` (<= 5.x) or the `pooling_mode` attribute / config entry (6.x). None if not a pooling
+    module. Unknown names are returned unchanged so the approved-mode check fails closed."""
+    raw = None
+    if hasattr(module, "get_pooling_mode_str"):
+        raw = module.get_pooling_mode_str()
+    elif isinstance(getattr(module, "pooling_mode", None), str):
+        raw = module.pooling_mode
+    elif hasattr(module, "get_config_dict") and type(module).__name__ == "Pooling":
+        raw = module.get_config_dict().get("pooling_mode")
+    return None if raw is None else _POOLING_ALIASES.get(raw, raw)
+
+
 class SentenceTransformerEncoder:
     """Adapter for an approved model (E5 or BGE). Fails closed; never downloads (local_files_only + offline env)."""
 
@@ -325,7 +342,8 @@ class SentenceTransformerEncoder:
     def _verify_backend(self, backend: Any) -> None:
         ident = self.identity
         try:
-            dim = backend.get_sentence_embedding_dimension()
+            dim = (backend.get_embedding_dimension() if hasattr(backend, "get_embedding_dimension")   # 6.x
+                   else backend.get_sentence_embedding_dimension())
             max_len = backend.max_seq_length
             tokenizer = backend.tokenizer
         except AttributeError as exc:
@@ -338,8 +356,7 @@ class SentenceTransformerEncoder:
             raise EncoderError(f"{ident.model_name}: no tokenizer; truncation cannot be accounted for")
         if getattr(backend, "default_prompt_name", None) is not None:
             raise PrefixSchemeMismatch(f"{ident.model_name}: model config adds its own default prompt")
-        modes = [m.get_pooling_mode_str() for m in backend if hasattr(m, "get_pooling_mode_str")] \
-            if hasattr(backend, "__iter__") else []
+        modes = [mode for m in (backend if hasattr(backend, "__iter__") else []) if (mode := _pooling_mode(m))]
         if modes != [ident.pooling]:
             raise EncoderError(f"{ident.model_name}: pooling mode {modes or 'unknown'} != approved {ident.pooling!r}")
 
