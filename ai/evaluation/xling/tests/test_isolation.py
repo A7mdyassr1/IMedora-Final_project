@@ -25,7 +25,8 @@ GATE_MODULES = [PACKAGE_DIR / n for n in ("eligibility.py", "pooling.py", "judgi
                                           "metrics.py", "stats.py", "determinism.py", "artifacts.py",
                                           "encoders.py", "index.py", "retrieval.py", "resources.py", "layer_a.py",
                                           "planner.py", "bindings.py", "layer_b.py", "layer_c.py",
-                                          "search_contract.py", "reviews.py")]
+                                          "search_contract.py", "reviews.py", "gates.py", "orchestrator.py",
+                                          "judge_io.py", "model_artifacts.py")]
 LAZY_ALLOWED = {"encoders.py": {"sentence_transformers"}, "resources.py": {"psutil"}}
 WRITER_MODULE = "artifacts.py"
 ALLOWED_THIRD_PARTY = {"pydantic"}

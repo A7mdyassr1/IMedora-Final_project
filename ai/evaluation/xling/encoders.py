@@ -190,20 +190,23 @@ class EncodingSession:
 PRODUCTION_EMBEDDER = "ai/services/rag/embeddings.py (LocalEmbeddingService.embed_text / embed_documents)"
 
 
-def production_compatibility_blockers(identity: EncoderIdentity) -> Tuple[str, ...]:
+def prefix_compatibility_blockers(scheme: PrefixScheme, model_name: str) -> Tuple[str, ...]:
     """PRODUCTION compatibility blockers - not evaluation failures.
 
     The production embedding service embeds raw text: it applies no query prefix/instruction and no document prefix.
     Any evaluation that used a non-empty prefix scheme therefore measures the CANDIDATE pipeline, not production as
     it is today, and must never be read as proof that production retrieval with that model is compatible.
     """
-    scheme = identity.prefix_scheme
     if not (scheme.query_prefix or scheme.query_instruction or scheme.document_prefix):
         return ()
     return (f"PRODUCTION COMPATIBILITY BLOCKER: {PRODUCTION_EMBEDDER} embeds raw text and does not apply this "
             f"run's query prefix {scheme.query_prefix!r}, query instruction {scheme.query_instruction!r} or document "
-            f"prefix {scheme.document_prefix!r}. Results describe the candidate pipeline for {identity.model_name} "
+            f"prefix {scheme.document_prefix!r}. Results describe the candidate pipeline for {model_name} "
             "and do not show that production retrieval with it is compatible.",)
+
+
+def production_compatibility_blockers(identity: EncoderIdentity) -> Tuple[str, ...]:
+    return prefix_compatibility_blockers(identity.prefix_scheme, identity.model_name)
 
 
 def require_same_identity(index_identity: EncoderIdentity, query_identity: EncoderIdentity) -> None:

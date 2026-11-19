@@ -113,6 +113,16 @@ attempts are never modified; corrupt outputs stop execution and are never loaded
 `build_plan_pool` only accept complete, checksum-verified runs. A real-planner spec always fails explicitly (not
 approved); real encoders require a verified model artifact.
 
+## Stage 6.3: gates and reports
+`gates.py`: one self-hashed `GateReport` (hash excludes only the generation time) built from verified artifacts -
+the G0 report and certificate, the frozen pool and label set, certified run bundles, orchestration state and verified
+model artifacts (mismatched inputs are refused). Each gate is `pass`, `fail`, `not_evaluable` or `pending_decision`;
+every acceptance and operational gate is `pending_decision` while its threshold or budget is unapproved. Findings
+are split into blockers, warnings and diagnostics (metric means with undefined counts, paired bootstrap / Wilcoxon
+comparisons marked "diagnostic only", agreement, production-compatibility blockers). `final_eligibility` is per run;
+`final_approval` is always False, and synthetic inputs carry the headline "SYNTHETIC VERIFICATION - NOT AN
+EVALUATION RESULT". `write_gate_report` writes JSON and Markdown write-once.
+
 ## Artifact workspace
 Default external workspace: **`evaluation-artifacts/`** at the repository root (`constants.DEFAULT_ARTIFACT_DIR`).
 It is outside the `ai/` package, so it is never copied into the AI Docker image, and `artifacts.write_frozen` refuses
