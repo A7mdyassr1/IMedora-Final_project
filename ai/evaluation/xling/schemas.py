@@ -141,6 +141,14 @@ class ReviewDecision(str, Enum):
     REJECT = "reject"
 
 
+class ReviewRole(str, Enum):
+    """Stage 8.4.1: the assignment a review record came from (set by the importer from the packet kind).
+    VALIDATOR - a validator's rejection of an AI draft (accepted validations live in `AuthoredQuery.validation`);
+    APPROVER  - any decision (approve, revise or reject) from an approval assignment."""
+    VALIDATOR = "validator"
+    APPROVER = "approver"
+
+
 # ---------------------------------------------------------------------------------------------------------------
 # Queries
 # ---------------------------------------------------------------------------------------------------------------
@@ -453,6 +461,9 @@ class ReviewRecord(_Strict):
     # Stage 8.2: SHA-256 of the exact query text reviewed (UTF-8). Required for an approval of an
     # ai_assisted_human_validated query to count; an approval of different text is stale.
     reviewed_text_sha256: Optional[Sha256] = None
+    # Stage 8.4.1: role from the packet assignment. Optional for backward compatibility: on a human-authored query
+    # every review is an approval; on an AI-assisted query a record without a role is unverifiable history (G2).
+    role: Optional[ReviewRole] = None
 
 
 class StatusChange(_Strict):

@@ -13,7 +13,7 @@ from typing import Any, Dict, List
 from ai.evaluation.xling.constants import PRIMARY_DIALECTS
 from ai.evaluation.xling.dataset import LoadedDataset
 from ai.evaluation.xling.eligibility import NegativeRole, final_gate_ineligibility, negative_role
-from ai.evaluation.xling.rules import approval_advisories, approval_problems, stale_reviews
+from ai.evaluation.xling.rules import approval_advisories, approval_problems, dataset_coordinators, stale_reviews
 from ai.evaluation.xling.schemas import GoldApprovalStatus, NegativeClass, effective_gold_page_decisions
 
 PLANNED_PILOT_TOPICS = 18
@@ -32,6 +32,7 @@ def dataset_readiness(loaded: LoadedDataset) -> Dict[str, Any]:
     gold = Counter()
     eligible = 0
     ineligibility = Counter()
+    coordinators = dataset_coordinators(topics)
     for t in topics:
         needs: List[str] = []
         for (doc, page), decision in sorted(effective_gold_page_decisions(t).items()):
@@ -45,7 +46,7 @@ def dataset_readiness(loaded: LoadedDataset) -> Dict[str, Any]:
             needs.append("answerable topic has no approved gold page")
         if t.negative.negative_class is NegativeClass.AMBIGUOUS and t.negative.adjudication is None:
             needs.append("ambiguous negative: adjudication missing (excluded from every metric until decided)")
-        needs.extend(approval_problems(t))
+        needs.extend(approval_problems(t, coordinators))
         for flag in t.review_flags:
             unvalidated = [v for v in ("EN", "AR", "MIX") if getattr(t.queries, v).origin.value == "ai_draft"]
             if unvalidated:
@@ -56,7 +57,7 @@ def dataset_readiness(loaded: LoadedDataset) -> Dict[str, Any]:
             if q.origin.value == "ai_draft":
                 needs.append(f"{v}: dialect {q.dialect.value!r} is an AI-proposed assignment; the native-Arabic "
                              "author must confirm or change it")
-        reasons = final_gate_ineligibility(t, dataset_synthetic=ds.synthetic)
+        reasons = final_gate_ineligibility(t, dataset_synthetic=ds.synthetic, coordinators=coordinators)
         eligible += not reasons
         ineligibility.update(re.sub(r"\d+", "#", r) for r in reasons)   # group by rule, counts masked
         if needs:

@@ -210,3 +210,22 @@ decisions; reclassification recorded as deferred, never applied). Every import w
 `lineage` entry, an `import_record.json` and the returned packet, write-once outside `ai/`; `provenance_violations`
 enforces append-only history and verbatim preservation of AI drafts. `apply_status_change` is the coordinator's
 status step (the schema refuses `approved` unless every rule is met). Dataset v1 = v0 plus structured review flags.
+
+### Stage 8.3 / 8.4 review operations
+`review_ops.py` keeps a linear, crash-safe review workspace (`review-workspace-init`, `review-workspace-status`,
+`review-merge` for blind reviewer copies, `review-import`, `review-status-change`). Each version has at most one
+successor: the claim record is written in full under `ledger/claims/` and published by an exclusive hard link as
+`ledger/children/<parent>.json`; losing, interrupted or failed attempts stay visible as orphan / incomplete versions
+and nothing written is ever modified. Verified with independent processes on local Windows NTFS only
+(`test_review_concurrency.py`); keep workspaces off network shares and synced folders. Stages 8.4 - 8.4.3 enforce
+the approved per-topic reviewer independence: within a topic one person holds at most one role (validator,
+approver, gold reviewer) whatever the language or decision, and no coordinator (anyone who changed a status)
+reviews. Review records carry their `role` from the packet assignment; `rules.role_conflicts` derives roles from
+the stored history and is applied both at import and in gate G2; imports (before the packet is read) and status
+changes fail closed on a parent whose history already has a conflict or cannot be verified, while read-only
+inspection stays available (`test_review_independence.py`, `test_g2_independence.py`, `test_parent_integrity.py`).
+Stage 8.4 also refuses invisible direction / control characters in reviewer-entered query text and explains ANSI
+or `;`-separated spreadsheet saves (`test_review_input_hygiene.py`, `test_review_failure_modes.py`).
+`test_pilot_dry_run.py` drives the whole lifecycle through the CLI with synthetic TST-xx reviewers in a temporary
+directory; it is a dry run, never a human review.
+Governance and readiness reports: `governance/` (write-once, versioned).

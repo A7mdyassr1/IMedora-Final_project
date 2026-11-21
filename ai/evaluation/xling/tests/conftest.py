@@ -98,7 +98,7 @@ def approved_topic_raw(raw: dict, split: str = "final") -> dict:
         "gold_reviewer_ids": ["SYN-REVIEWER-GOLD-01"],
         "status_history": [{"status": "draft", "by": "SYN-AUTHOR-EN-01", "at": "2026-11-18T00:00:00Z"},
                            {"status": "in_review", "by": "SYN-AUTHOR-EN-01", "at": "2026-11-18T12:00:00Z"},
-                           {"status": "approved", "by": "SYN-REVIEWER-GOLD-01", "at": "2026-11-19T02:00:00Z"}],
+                           {"status": "approved", "by": "SYN-COORDINATOR-01", "at": "2026-11-19T02:00:00Z"}],
     }
     return topic
 

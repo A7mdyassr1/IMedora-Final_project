@@ -1,6 +1,6 @@
 # Reviewer instructions - cross-lingual retrieval evaluation dataset (pilot draft v1)
 
-Version 3 (Stage 8.3). English first; the Arabic section below states the same requirements (sections A1-A10 mirror
+Version 4 (Stage 8.4.1). English first; the Arabic section below states the same requirements (sections A1-A10 mirror
 1-10). If the two ever differ, stop and ask the coordinator.
 
 **What you are reviewing.** `datasets/pilot-draft-v1/` is an AI-drafted proposal: 18 answerable topics (54 EN / AR /
@@ -58,6 +58,11 @@ native-Arabic reviewers with a biomedical role; EN queries need at least **one f
 fill two slots of the same query. Decide `approve`, `revise` or `reject` with a note; for AR / MIX also answer
 `equivalent_to_en` and `natural` (approve requires yes / yes). An approval counts only for the exact text shown; if
 the text changes, earlier reviews become stale (kept for the record, never counted) and must be repeated.
+**Independence is per topic (approved policy, Stage 8.4.1):** within one topic a person holds at most ONE role -
+validator, approver or gold reviewer (gold page and negative decisions) - in any language and whatever the decision:
+an approver who chose `revise` or `reject` is still an approver, a validator who rejected the draft is still a
+validator. The coordinator never validates, approves or decides gold pages. Roles may overlap across different topics.
+The import refuses every violation and the final-eligibility gate checks the stored history again.
 
 ## 8. Pseudonymity and privacy
 - Use **one stable alias** of the form `REV-07` for every decision. Names, e-mail addresses and phone numbers are
@@ -73,7 +78,9 @@ Edit only the editable columns: in `query_validation.csv` they start at `final_q
 `reviewer_alias` (in a right-to-left spreadsheet they appear on the LEFT). Never change fixed columns, row ids, headers or `export_manifest.json`
 - the import refuses the whole packet. Leave `decision` blank for rows you do not decide; a row with entries but no
 decision is refused. Every decision needs a substantive note or rationale (at least six distinct words; "ok",
-"approved", "LGTM" are refused). Timestamps are ISO 8601 UTC (for example `2026-12-01T09:30:00Z`).
+"approved", "LGTM" are refused). Timestamps are ISO 8601 UTC (for example `2026-12-01T09:30:00Z`). Save the files
+as **CSV UTF-8** (comma delimited): an ANSI / Windows-1256 save or a `;` separator is refused with an explanation. Do
+not paste invisible direction marks into `final_query_text`; the import refuses them.
 
 ## 10. Coordinator procedure (operations)
 1. Once: `python -m ai.evaluation.xling review-workspace-init <ws> --base ai/evaluation/xling/datasets/pilot-draft-v1/dataset.json`
@@ -98,7 +105,7 @@ roster follow the project owner's decision.
 
 # تعليمات المراجعين (بالعربية) - نفس المتطلبات
 
-النسخة 3 (المرحلة 8.3). الأقسام A1-A10 تقابل الأقسام 1-10 في النسخة الإنجليزية. إذا اختلفت النسختان فتوقف واسأل المنسق.
+النسخة 4 (المرحلة 8.4.1). الأقسام A1-A10 تقابل الأقسام 1-10 في النسخة الإنجليزية. إذا اختلفت النسختان فتوقف واسأل المنسق.
 
 **ما الذي تراجعه.** مجلد `datasets/pilot-draft-v1/` مقترح كتبه الذكاء الاصطناعي: 18 موضوعًا لها إجابات (54 استعلامًا
 إنجليزيًا وعربيًا ومختلطًا) مستندة إلى مجموعة الأدلة الفنية للأجهزة وإجراءات منظمة الصحة العالمية، إضافة إلى 4 مواضيع
@@ -152,6 +159,10 @@ roster follow the project owner's decision.
 خانتين للاستعلام نفسه. اختر `approve` أو `revise` أو `reject` مع ملاحظة؛ وفي العربي والمختلط أجب أيضًا عن `equivalent_to_en`
 و`natural` (الموافقة تتطلب yes / yes). الموافقة تُحتسب للنص المعروض بعينه فقط؛ إذا تغيّر النص تصبح المراجعات السابقة قديمة
 (تُحفظ للسجل ولا تُحتسب أبدًا) ويجب تكرارها.
+**الاستقلالية على مستوى الموضوع (سياسة معتمدة، المرحلة 8.4.1):** في الموضوع الواحد يتولى الشخص دورًا **واحدًا** على الأكثر -
+متحقق أو موافق أو مراجع ذهبي (قرارات الصفحات الذهبية والقرارات السلبية) - بأي لغة وأيًّا كان قراره: الموافق الذي اختار `revise`
+أو `reject` يبقى موافقًا، والمتحقق الذي رفض المسودة يبقى متحققًا. لا يتحقق المنسق ولا يوافق ولا يقرر الصفحات الذهبية. يجوز
+تداخل الأدوار بين مواضيع مختلفة. يرفض الاستيراد كل مخالفة، وتعيد بوابة الأهلية النهائية فحص السجل المخزَّن.
 
 ## A8. الأسماء المستعارة والخصوصية
 - استخدم **اسمًا مستعارًا ثابتًا واحدًا** بصيغة `REV-07` في كل قراراتك. الأسماء وعناوين البريد الإلكتروني وأرقام الهواتف
@@ -166,7 +177,8 @@ roster follow the project owner's decision.
 `reviewer_alias` (في جدول من اليمين إلى اليسار تظهر هذه الأعمدة على اليسار). لا تغيّر أبدًا الأعمدة الثابتة أو معرّفات الصفوف أو العناوين أو
 `export_manifest.json` - وإلا رُفضت الحزمة كلها. اترك `decision` فارغًا للصفوف التي لا تقرر فيها؛ الصف الذي فيه بيانات بلا
 قرار مرفوض. كل قرار يحتاج ملاحظة أو مبررًا فعليًا (ست كلمات مختلفة على الأقل؛ "ok" و"approved" و"LGTM" مرفوضة). التوقيت بصيغة
-ISO 8601 بالتوقيت العالمي (مثل `2026-12-01T09:30:00Z`).
+ISO 8601 بالتوقيت العالمي (مثل `2026-12-01T09:30:00Z`). احفظ الملفات بصيغة **CSV UTF-8** (مفصولة بفواصل): يُرفض الحفظ
+بترميز ANSI / Windows-1256 أو بفاصل `;` مع توضيح السبب. لا تُلصق علامات اتجاه غير مرئية في `final_query_text`؛ يرفضها الاستيراد.
 
 ## A10. إجراءات المنسق
 يعمل المنسق وفق القسم 10 في النسخة الإنجليزية: مساحة مراجعة خارج `ai/` (عادة داخل `evaluation-private/` غير المتتبَّع)،

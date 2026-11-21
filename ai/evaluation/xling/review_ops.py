@@ -33,7 +33,7 @@ from ai.evaluation.xling.dataset import LoadedDataset, load_dataset
 from ai.evaluation.xling.determinism import content_sha256
 from ai.evaluation.xling.review_workflow import (
     FILES, PACKET_SCHEMA, PREFILLED, ImportResult, ReviewWorkflowError, _csv_text, _iso, _read_table,
-    apply_status_change, import_packet, write_import,
+    apply_status_change, import_packet, parent_integrity_problems, write_import,
 )
 
 BASE_ID = "BASE"
@@ -142,6 +142,9 @@ def import_into_workspace(workspace: Path, corpus, packet_dir: Path, version_id:
                           at: datetime) -> Tuple[Path, ImportResult]:
     root = Path(workspace)
     parent = head(root, corpus)
+    integrity = parent_integrity_problems(parent)       # Stage 8.4.2: fail closed before the packet is even read
+    if integrity:
+        raise WorkspaceError(integrity)
     try:
         manifest = json.loads((Path(packet_dir) / "export_manifest.json").read_bytes())
         manifest_sha = manifest["manifest_sha256"]

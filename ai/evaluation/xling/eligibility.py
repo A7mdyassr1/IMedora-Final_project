@@ -5,7 +5,9 @@ A topic qualifies only if ALL hold:
   - split == final (pilot topics feed only pilot diagnostics; diagnostic topics feed nothing);
   - status == approved;
   - AR and MIX queries use a primary dialect (MSA, Egyptian, Gulf);
-  - the reviewer-approval rule is satisfied when re-checked here (the stored status alone is not trusted).
+  - the reviewer-approval rule is satisfied when re-checked here (the stored status alone is not trusted), including
+    Stage 8.4.1 topic-level reviewer independence derived from the stored history; `coordinators` adds the
+    coordinator identities of the whole dataset (final_gate_topics passes them).
 
 Gate code receives `GateTopic`, which is built field by field and has no diagnostic_labels and no review data.
 Diagnostic labels are reachable only through diagnostics.py, which gate code must not import.
@@ -14,12 +16,12 @@ Negative roles (policy): an AMBIGUOUS negative is never a clean negative and nev
 (e.g. a negative AUROC gate) unless a human adjudicated it as `clean_negative`.
 """
 from enum import Enum
-from typing import List, Tuple
+from typing import AbstractSet, List, Tuple
 
 from pydantic import BaseModel, ConfigDict
 
 from ai.evaluation.xling.constants import PRIMARY_DIALECTS
-from ai.evaluation.xling.rules import approval_problems
+from ai.evaluation.xling.rules import approval_problems, dataset_coordinators
 from ai.evaluation.xling.schemas import (
     Dataset, DerivedQuery, GoldCandidates, Negative, NegativeAdjudicationDecision, NegativeClass, Queries,
     RequiredConcept, RequiredEntity, Split, Topic, TopicStatus,
@@ -63,7 +65,8 @@ class GateTopic(BaseModel):
         return negative_role(self.negative)
 
 
-def final_gate_ineligibility(topic: Topic, *, dataset_synthetic: bool) -> List[str]:
+def final_gate_ineligibility(topic: Topic, *, dataset_synthetic: bool,
+                             coordinators: AbstractSet[str] = frozenset()) -> List[str]:
     """Every reason `topic` cannot feed a final acceptance gate. Empty list = eligible."""
     reasons = []
     if dataset_synthetic:
@@ -76,7 +79,7 @@ def final_gate_ineligibility(topic: Topic, *, dataset_synthetic: bool) -> List[s
         dialect = getattr(topic.queries, variant).dialect
         if dialect is None or dialect.value not in PRIMARY_DIALECTS:
             reasons.append(f"{variant} dialect is not primary (diagnostic only)")
-    reasons.extend(approval_problems(topic))
+    reasons.extend(approval_problems(topic, coordinators))
     return reasons
 
 
@@ -95,5 +98,6 @@ def to_gate_topic(topic: Topic) -> GateTopic:
 def final_gate_topics(dataset: Dataset) -> Tuple[GateTopic, ...]:
     if dataset.synthetic:
         raise SyntheticGateInputError("synthetic datasets can never feed final acceptance gates")
+    coordinators = dataset_coordinators(dataset.topics)
     return tuple(to_gate_topic(t) for t in dataset.topics
-                 if not final_gate_ineligibility(t, dataset_synthetic=False))
+                 if not final_gate_ineligibility(t, dataset_synthetic=False, coordinators=coordinators))

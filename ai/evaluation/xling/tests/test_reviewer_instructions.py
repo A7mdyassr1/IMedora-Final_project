@@ -14,7 +14,8 @@ MARKERS = ["ai_assisted_human_validated", "human_authored", "I accept responsibi
            "gold_page_decisions.csv", "negative_decisions.csv", "query_approval.csv", "provenance.json",
            "P06-CLINICAL-SCOPE", "P09-MODEL-NAMING", "N03-AMBIGUOUS-DEVICE", "N04-AMBIGUOUS-GENERIC",
            "clean_negative", "exclude", "confirm", "reclassify", "equivalent_to_en", "natural", "native_arabic",
-           "biomedical_role", "REV-07", "export_manifest.json", "reviewer_alias", "evaluation-private"]
+           "biomedical_role", "REV-07", "export_manifest.json", "reviewer_alias", "evaluation-private",
+           "CSV UTF-8", "Windows-1256"]
 
 
 @pytest.mark.parametrize("marker", MARKERS)

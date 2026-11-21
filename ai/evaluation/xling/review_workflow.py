@@ -21,6 +21,7 @@ import hashlib
 import io
 import json
 import re
+import unicodedata
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
@@ -32,7 +33,9 @@ from ai.evaluation.xling.artifacts import create_new_dir, write_new_bytes
 from ai.evaluation.xling.constants import MIN_EN_APPROVERS, MIN_NATIVE_ARABIC_APPROVERS
 from ai.evaluation.xling.dataset import LoadedDataset, corpus_reference_errors
 from ai.evaluation.xling.determinism import canonical_sha256, content_sha256
-from ai.evaluation.xling.rules import trivial_rationale
+from ai.evaluation.xling.rules import (
+    dataset_coordinators, role_conflict_categories, role_conflicts, topic_roles, trivial_rationale,
+)
 from ai.evaluation.xling.schemas import Dataset, Topic
 
 PACKET_SCHEMA = "imedora.xling.review_packet/1"
@@ -184,13 +187,21 @@ def derive_with_review_flags(parent: LoadedDataset, flags: Dict[str, Sequence[Tu
 
 
 def apply_status_change(parent: LoadedDataset, topic_id: str, status: str, by: str, at: datetime) -> bytes:
-    """Coordinator step. `approved` is refused by the schema unless every approval rule is met."""
+    """Coordinator step. `approved` is refused by the schema unless every approval rule is met. Stage 8.4.3: like an
+    import, it fails closed on a parent whose stored history already breaks reviewer independence."""
+    integrity = parent_integrity_problems(parent, "status change")
+    if integrity:                                       # checked first: nothing is computed or written
+        raise ReviewWorkflowError(integrity)
     if not PSEUDONYM_RE.match(by):
         raise ReviewWorkflowError([f"{by!r} is not a pseudonymous alias"])
     obj = parent.dataset.model_dump(mode="json")
     topic = next((t for t in obj["topics"] if t["topic_id"] == topic_id), None)
     if topic is None:
         raise ReviewWorkflowError([f"unknown topic {topic_id}"])
+    reviewing = sorted(t.topic_id for t in parent.dataset.topics if by in topic_roles(t)[0])
+    if reviewing:                                       # Stage 8.4.1: the coordinator never reviews in the pilot
+        raise ReviewWorkflowError([f"{by} is a validator, approver or gold reviewer of {', '.join(reviewing)}; the "
+                                   "coordinator must not review (coordinator independence)"])
     topic["status"] = status
     topic["review"]["status_history"].append({"status": status, "by": by, "at": _iso(at)})
     obj["lineage"] = obj["lineage"] + [{"parent_dataset_id": obj["dataset_id"], "parent_sha256": parent.sha256,
@@ -384,11 +395,18 @@ def _alias(value: str, row: str, problems: List[str]) -> Optional[str]:
 
 def _read_table(raw: bytes, name: str, spec: Dict[str, Any], packet_id: str,
                 problems: List[str]) -> List[Dict[str, str]]:
-    text = raw.decode("utf-8-sig")
+    try:
+        text = raw.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        problems.append(f"{name}: not UTF-8 text (an ANSI / Windows-1256 save); save it again as 'CSV UTF-8'")
+        return []
     reader = csv.reader(io.StringIO(text))
     rows = list(reader)
     if not rows or rows[0] != spec["columns"]:
-        problems.append(f"{name}: header changed (tampered packet)")
+        if rows and len(rows[0]) == 1 and next(csv.reader(io.StringIO(text), delimiter=";"), []) == spec["columns"]:
+            problems.append(f"{name}: saved with ';' as the separator; save it again as 'CSV UTF-8 (comma delimited)'")
+        else:
+            problems.append(f"{name}: header changed (tampered packet)")
         return []
     seen, out = set(), []
     n_fixed = len(spec["fixed_columns"])
@@ -424,8 +442,26 @@ def _undecided(row: Dict[str, str], editable: Sequence[str], decision_col: str, 
     return True
 
 
+def parent_integrity_problems(parent: LoadedDataset, action: str = "import") -> List[str]:
+    """Stage 8.4.2 / 8.4.3 fail-closed check: the parent's WHOLE stored review history, under the same rules as gate G2
+    (rules.role_conflicts, including unverifiable or inconsistent history). Any existing problem - possible only
+    through an edit outside the workflow - refuses every import and every status change; read-only inspection
+    (status, readiness, validation) stays available. The message names topics and categories, never an alias."""
+    coordinators = dataset_coordinators(parent.dataset.topics)
+    found = [f"{t.topic_id}: {c}" for t in parent.dataset.topics for c in role_conflict_categories(t, coordinators)]
+    if not found:
+        return []
+    where = "before the packet is read " if action == "import" else ""
+    return [f"the parent dataset version already breaks reviewer independence ({'; '.join(found)}); the {action} is "
+            f"refused {where}and nothing was written - the dataset owner must correct the history outside the review "
+            "workflow"]
+
+
 def import_packet(parent: LoadedDataset, corpus, packet_dir: Path, import_id: str,
                   imported_at: datetime) -> ImportResult:
+    integrity = parent_integrity_problems(parent)
+    if integrity:                                       # fail closed: nothing is read, consumed or written
+        raise ReviewWorkflowError(integrity)
     packet_dir = Path(packet_dir)
     problems: List[str] = []
     try:
@@ -479,6 +515,8 @@ def import_packet(parent: LoadedDataset, corpus, packet_dir: Path, import_id: st
         _apply_negatives(tables["negative_decisions.csv"], topics, window, applied, deferred, problems)
     else:
         _apply_approvals(tables["query_approval.csv"], topics, window, applied, problems, declared)
+    if not problems:
+        problems.extend(_new_independence_conflicts(parent, topics))
     if problems:
         raise ReviewWorkflowError(problems)
     if not applied and not deferred:
@@ -506,6 +544,23 @@ def import_packet(parent: LoadedDataset, corpus, packet_dir: Path, import_id: st
         record["record_sha256"] = content_sha256(record, "record_sha256")
     return ImportResult(dataset_bytes=data, child_sha256=record["child_sha256"], record=record,
                         filled_files={**filled, **extra, "export_manifest.json": manifest_raw})
+
+
+def _new_independence_conflicts(parent: LoadedDataset, topics: Dict[str, Dict[str, Any]]) -> List[str]:
+    """Stage 8.4.1: the SAME rule as gate G2 (rules.role_conflicts), applied to the would-be child. Roles come from the
+    packet assignment (validation rows -> validator, approval rows -> approver, gold / negative rows -> gold
+    reviewer) whatever the decision; coordinators are everyone who changed a topic's status. Only conflicts that the
+    parent does not already have are reported, so a packet is refused exactly when it would create one."""
+    coordinators = dataset_coordinators(parent.dataset.topics)
+    before = {t.topic_id: set(role_conflicts(t, coordinators)) for t in parent.dataset.topics}
+    out = []
+    for tid, raw in topics.items():
+        try:
+            topic = Topic.model_validate(raw)
+        except ValidationError:
+            continue                                    # reported with its location when the child is validated
+        out += [f"{tid}: {c}" for c in role_conflicts(topic, coordinators) if c not in before.get(tid, set())]
+    return out
 
 
 def write_import(result: ImportResult, out_dir: Path) -> Path:
@@ -555,6 +610,13 @@ def _consistent(alias: str, native: bool, declared: Dict[str, bool], rid: str, p
     return True
 
 
+_INVISIBLE_CATEGORIES = ("Cc", "Cf")       # control characters; invisible format / direction marks (e.g. U+202E)
+
+
+def _invisible_characters(text: str) -> List[str]:
+    return sorted({f"U+{ord(c):04X}" for c in text if unicodedata.category(c) in _INVISIBLE_CATEGORIES})
+
+
 def _apply_validations(rows, topics, parent, packet_id, window, applied, problems, declared) -> None:
     cols = VALIDATION_EDITABLE
     for row in rows:
@@ -580,7 +642,7 @@ def _apply_validations(rows, topics, parent, packet_id, window, applied, problem
             topic["review"][variant].append({
                 "reviewer_id": alias, "native_arabic": native, "biomedical_role": row["biomedical_role"].strip(),
                 "decision": "reject", "equivalent_to_en": None, "natural": None, "at": _iso(at), "note": rationale,
-                "reviewed_text_sha256": text_sha256(query["text"])})
+                "reviewed_text_sha256": text_sha256(query["text"]), "role": "validator"})
             applied.append(f"{query['query_id']}: AI draft rejected by {alias}")
             continue
         if decision != "validate":
@@ -602,6 +664,11 @@ def _apply_validations(rows, topics, parent, packet_id, window, applied, problem
         dialect = row["final_dialect"].strip() or None
         terms = [t.strip() for t in row["final_code_switched_terms"].split(";") if t.strip()]
         flags = [f.strip() for f in row["flags_acknowledged (flag ids; ...)"].split(";") if f.strip()]
+        hidden = _invisible_characters(final_text + "".join(terms))
+        if hidden:                             # displayed text would differ from the evaluated text: never accepted
+            problems.append(f"{rid}: final_query_text / final_code_switched_terms contain invisible control or "
+                            f"direction characters ({', '.join(hidden)}); retype the text without them")
+            continue
         if not evidence or not final_text:
             if not final_text:
                 problems.append(f"{rid}: final_query_text is empty")
@@ -737,5 +804,5 @@ def _apply_approvals(rows, topics, window, applied, problems, declared) -> None:
         topic["review"][variant].append({
             "reviewer_id": alias, "native_arabic": native, "biomedical_role": row["biomedical_role"].strip(),
             "decision": decision, "equivalent_to_en": eq, "natural": nat, "at": _iso(at),
-            "note": row["note"].strip()[:1000], "reviewed_text_sha256": text_sha256(query["text"])})
+            "note": row["note"].strip()[:1000], "reviewed_text_sha256": text_sha256(query["text"]), "role": "approver"})
         applied.append(f"{query['query_id']}: {decision} by {alias}")

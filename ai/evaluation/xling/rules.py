@@ -5,12 +5,15 @@
   role whose latest decision is "approve", who confirmed equivalence and naturalness, and who did not author the
   query. Any reviewer whose latest decision is "revise" or "reject" blocks approval. EN needs >= 1 non-author
   approver. Gold candidates (or the negative classification) need >= 1 named gold reviewer.
+- Stage 8.4.1 reviewer independence, part of G2: within a topic one person holds at most one of the roles validator,
+  approver, gold reviewer (any language, any decision outcome), and no coordinator holds any of them. Roles are
+  derived here from the stored history, independently of the import-time checks.
 - A heuristic patient-information screen. It is a safety net, not a substitute for the dataset owner's
   attestation (`contains_patient_information: false`) and reviewer checks.
 """
 import hashlib
 import re
-from typing import TYPE_CHECKING, Any, Dict, Iterable, Iterator, List, Sequence, Tuple
+from typing import TYPE_CHECKING, AbstractSet, Any, Dict, FrozenSet, Iterable, Iterator, List, Sequence, Set, Tuple
 
 from ai.evaluation.xling.constants import MIN_EN_APPROVERS, MIN_NATIVE_ARABIC_APPROVERS
 
@@ -89,8 +92,90 @@ def stale_reviews(topic: "Topic") -> Dict[str, List[str]]:
     return out
 
 
-def approval_problems(topic: "Topic") -> List[str]:
-    """Every reason the topic does not meet the approval rule. Empty list = rule satisfied."""
+# ---------------------------------------------------------------------------------------------------------------
+# Stage 8.4.1: topic-level reviewer independence, derived from the stored (immutable) history
+# ---------------------------------------------------------------------------------------------------------------
+REVIEWER_ROLES = ("validator", "approver", "gold reviewer")
+_HUMAN_ORIGINS = ("human_authored", "human_authored_native")
+
+
+def status_actors(topic: "Topic") -> Set[str]:
+    """Coordinator identities known from one topic: whoever changed its status after the creation entry."""
+    return {s.by for s in topic.review.status_history[1:]}
+
+
+def dataset_coordinators(topics: Iterable["Topic"]) -> FrozenSet[str]:
+    return frozenset(alias for t in topics for alias in status_actors(t))
+
+
+def topic_roles(topic: "Topic") -> Tuple[Dict[str, Set[str]], List[str]]:
+    """alias -> reviewer roles held in this topic, and every way the stored history is inconsistent with how the
+    workflow writes it (a sign of editing outside the workflow). Roles come from the assignment, not the outcome:
+    an approver who decided `revise` or `reject` is still an approver; a validator who rejected is a validator."""
+    roles: Dict[str, Set[str]] = {}
+    problems: List[str] = []
+    for variant in ("EN", "AR", "MIX"):
+        query = getattr(topic.queries, variant)
+        validation = query.validation
+        if validation is not None:
+            roles.setdefault(validation.validator_id, set()).add("validator")
+        workflow = query.origin.value not in _HUMAN_ORIGINS
+        for r in getattr(topic.review, variant):
+            where = f"{variant}: review by {r.reviewer_id} at {r.at.isoformat()}"
+            role = r.role.value if r.role is not None else (None if workflow else "approver")
+            if role is None:
+                problems.append(f"{where} records no role (unverifiable history)")
+                continue
+            if role == "validator":
+                if not workflow or r.decision.value != "reject" or (validation is not None and r.at > validation.at):
+                    problems.append(f"{where} is not a validator's rejection of the draft (inconsistent history)")
+            elif query.origin.value == "ai_draft" or (validation is not None and r.at < validation.at):
+                problems.append(f"{where} is an approval of a text that was not yet validated (inconsistent history)")
+            roles.setdefault(r.reviewer_id, set()).add(role)
+    named = set(topic.review.gold_reviewer_ids)
+    deciders = {a.reviewer_id for a in topic.gold_page_approvals}
+    if topic.negative.adjudication is not None:
+        deciders.add(topic.negative.adjudication.adjudicator_id)
+    if deciders - named:
+        problems.append(f"gold decisions by {', '.join(sorted(deciders - named))} are not recorded as gold reviewers "
+                        "(inconsistent history)")
+    for alias in named | deciders:
+        roles.setdefault(alias, set()).add("gold reviewer")
+    return roles, problems
+
+
+INCONSISTENT_HISTORY = "unverifiable or inconsistent review history"
+
+
+def _independence_findings(topic: "Topic", coordinators: AbstractSet[str]) -> List[Tuple[str, str]]:
+    """(category, detailed message) for every independence violation; the category never names a reviewer."""
+    roles, problems = topic_roles(topic)
+    findings = [(INCONSISTENT_HISTORY, p) for p in problems]
+    coordinators = set(coordinators) | status_actors(topic)
+    for alias in sorted(roles):
+        held = " + ".join(r for r in REVIEWER_ROLES if r in roles[alias])
+        if len(roles[alias]) > 1:
+            findings.append((held, f"independence: {alias} holds more than one reviewer role in this topic ({held})"))
+        if alias in coordinators:
+            findings.append(("coordinator + reviewer",
+                             f"independence: {alias} is a coordinator and also acts as {held} in this topic"))
+    return findings
+
+
+def role_conflicts(topic: "Topic", coordinators: AbstractSet[str] = frozenset()) -> List[str]:
+    """Every independence violation in the topic (empty = none). `coordinators` adds coordinator identities known
+    beyond this topic (e.g. dataset_coordinators of the whole dataset)."""
+    return [message for _, message in _independence_findings(topic, coordinators)]
+
+
+def role_conflict_categories(topic: "Topic", coordinators: AbstractSet[str] = frozenset()) -> List[str]:
+    """The same violations as role_conflicts, as anonymous categories (e.g. "validator + approver") - for messages
+    that must not reveal reviewer identities. Empty exactly when role_conflicts is empty."""
+    return sorted({category for category, _ in _independence_findings(topic, coordinators)})
+
+
+def approval_problems(topic: "Topic", coordinators: AbstractSet[str] = frozenset()) -> List[str]:
+    """Every reason the topic does not meet the approval rule (G2). Empty list = rule satisfied."""
     problems: List[str] = []
     review = topic.review
     for variant in ("EN", "AR", "MIX"):
@@ -121,6 +206,7 @@ def approval_problems(topic: "Topic") -> List[str]:
         problems.append("gold candidates / negative classification have no named gold reviewer")
     if not review.status_history or review.status_history[-1].status != topic.status:
         problems.append("status history does not end in the current status")
+    problems.extend(role_conflicts(topic, coordinators))
     return problems
 
 

@@ -25,6 +25,7 @@ from ai.evaluation.xling.artifacts import ArtifactWriteError
 from ai.evaluation.xling.corpus import CorpusInfo, CorpusIntegrityError
 from ai.evaluation.xling.dataset import DatasetValidationError, load_dataset
 from ai.evaluation.xling.eligibility import final_gate_ineligibility
+from ai.evaluation.xling.rules import dataset_coordinators
 from ai.evaluation.xling.model_artifacts import (
     ModelArtifactError, create_model_manifest, verify_model_artifact, write_model_manifest,
 )
@@ -49,7 +50,8 @@ def validate_dataset(corpus: CorpusInfo, path: Path, allow_synthetic: bool = Fal
     print(f"OK dataset {ds.dataset_id} ({'SYNTHETIC - not evaluation data' if ds.synthetic else 'real'}) "
           f"sha256={loaded.sha256} topics={len(ds.topics)}")
     for topic in ds.topics:
-        reasons = final_gate_ineligibility(topic, dataset_synthetic=ds.synthetic)
+        reasons = final_gate_ineligibility(topic, dataset_synthetic=ds.synthetic,
+                                           coordinators=dataset_coordinators(ds.topics))
         state = "final-gate eligible" if not reasons else "not final-gate eligible: " + "; ".join(reasons)
         print(f"   {topic.topic_id} split={topic.split.value} status={topic.status.value} -> {state}")
     for warning in loaded.warnings:
