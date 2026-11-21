@@ -4,7 +4,7 @@ import json
 import pytest
 from pydantic import ValidationError
 
-from ai.evaluation.xling.artifacts import ArtifactWriteError, read_frozen, write_frozen
+from ai.evaluation.xling.artifacts import ArtifactWriteError, link_new, read_frozen, write_frozen, write_new_bytes
 from ai.evaluation.xling.constants import AI_PACKAGE_DIR, DEFAULT_ARTIFACT_DIR
 from ai.evaluation.xling.pooling import PoolManifest, build_pool
 from ai.evaluation.xling.tests.builders import T0, two_runs
@@ -24,6 +24,16 @@ def test_never_overwrites(tmp_path, pool):
     write_frozen(tmp_path / "pool.json", pool)
     with pytest.raises(ArtifactWriteError, match="never overwritten"):
         write_frozen(tmp_path / "pool.json", pool)
+
+
+def test_link_new_publishes_a_complete_file_and_never_replaces_a_name(tmp_path):
+    a, b = write_new_bytes(tmp_path / "a.json", b"first"), write_new_bytes(tmp_path / "b.json", b"second")
+    link_new(a, tmp_path / "slot.json")
+    with pytest.raises(ArtifactWriteError, match="never overwritten"):
+        link_new(b, tmp_path / "slot.json")
+    assert (tmp_path / "slot.json").read_bytes() == b"first" and b.read_bytes() == b"second"
+    with pytest.raises(ArtifactWriteError, match="inside the ai/ package tree"):
+        link_new(a, AI_PACKAGE_DIR / "evaluation" / "xling" / "slot.json")
 
 
 def test_refuses_ai_tree_and_missing_parent(tmp_path, pool):

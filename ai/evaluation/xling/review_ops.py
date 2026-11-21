@@ -3,15 +3,20 @@
 Workspace (outside ai/, normally under the git-ignored evaluation-private/):
 
     <ws>/ledger/base.json                     the base dataset version (write-once)
-    <ws>/ledger/children/<parent_sha256>.json the ONE successor of a version: claimed by exclusive creation
+    <ws>/ledger/claims/<version_id>.json      every claim attempt, written completely (write-once) before publishing
+    <ws>/ledger/children/<parent_sha256>.json the ONE successor of a version: a claim published by exclusive hard link
     <ws>/versions/BASE/                       copy of the base dataset + COMPLETE.json
     <ws>/versions/<version_id>/               dataset.json, import_record.json, packet/, COMPLETE.json (last)
 
 Every import or status change (1) loads the current head and refuses any other parent, (2) writes the new version
-completely and seals it with COMPLETE.json, and only then (3) claims the parent's successor slot by exclusive file
-creation. So a replayed or concurrent import can never fork the history: exactly one claim per parent wins, a losing
-or interrupted attempt stays on disk as a visible orphan / incomplete version, and nothing already written is ever
-modified or deleted. Recovery is always: fix the cause and retry with a NEW version id.
+completely and seals it with COMPLETE.json, and only then (3) claims the parent's successor slot: the claim record is
+written in full under ledger/claims/ and then published as ledger/children/<parent>.json by an exclusive hard link,
+which appears atomically with its whole content or not at all (a process terminated mid-claim can never leave a
+truncated successor record that blocks the workspace). So a replayed or concurrent import can never fork the
+history: exactly one claim per parent wins, a losing or interrupted attempt stays on disk as a visible orphan /
+incomplete version, and nothing already written is ever modified or deleted. Recovery is always: fix the cause and
+retry with a NEW version id. Cross-process claims are verified on local Windows NTFS only (Stage 8.3.1); network
+shares, synced folders and other operating systems are not verified.
 
 Merging: reviewers of one packet each fill their OWN copy (so nobody sees another reviewer's decisions). The
 coordinator merges the copies; a row filled in more than one copy is a conflict and nothing is merged. The merge
@@ -23,7 +28,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
-from ai.evaluation.xling.artifacts import ArtifactWriteError, create_new_dir, write_new_bytes
+from ai.evaluation.xling.artifacts import ArtifactWriteError, create_new_dir, link_new, write_new_bytes
 from ai.evaluation.xling.dataset import LoadedDataset, load_dataset
 from ai.evaluation.xling.determinism import content_sha256
 from ai.evaluation.xling.review_workflow import (
@@ -65,7 +70,7 @@ def init_workspace(workspace: Path, base: LoadedDataset, at: datetime) -> Path:
     if _sha(data) != base.sha256:
         raise WorkspaceError(["the base dataset file changed after it was loaded"])
     root = create_new_dir(Path(workspace))
-    for sub in ("ledger", "ledger/children", "versions"):
+    for sub in ("ledger", "ledger/children", "ledger/claims", "versions"):
         create_new_dir(root / sub)
     vdir = create_new_dir(root / "versions" / BASE_ID)
     write_new_bytes(vdir / "dataset.json", data)
@@ -104,10 +109,22 @@ def head(workspace: Path, corpus) -> LoadedDataset:
     return load_dataset(vdir / "dataset.json", corpus)
 
 
-def _claim(workspace: Path, parent_sha: str, entry: Dict[str, Any]) -> None:
-    path = Path(workspace) / "ledger" / "children" / f"{parent_sha}.json"
+def _claims_dir(ledger: Path) -> Path:
+    """ledger/claims/ (workspaces created before Stage 8.3.1 lack it; concurrent creators are both fine)."""
+    path = ledger / "claims"
     try:
-        write_new_bytes(path, _json(entry))
+        return create_new_dir(path)
+    except ArtifactWriteError:
+        if path.is_dir():
+            return path
+        raise
+
+
+def _claim(workspace: Path, parent_sha: str, entry: Dict[str, Any]) -> None:
+    ledger = Path(workspace) / "ledger"
+    staged = write_new_bytes(_claims_dir(ledger) / f"{entry['version_id']}.json", _json(entry))   # complete first
+    try:
+        link_new(staged, ledger / "children" / f"{parent_sha}.json")      # then published atomically, exclusively
     except ArtifactWriteError:
         raise WorkspaceError([f"a successor of this version was already recorded (concurrent or repeated import); "
                               f"attempt {entry['version_id']} is left on disk as an orphan and was NOT applied"]) \

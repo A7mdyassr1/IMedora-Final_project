@@ -4,7 +4,7 @@
   Optional heavy libraries are imported lazily (inside functions) and only by the module that owns them:
   sentence_transformers by encoders.py, psutil by resources.py.
 - No harness module writes, deletes or renames files - except artifacts.py, which may only create new files
-  exclusively (open mode "xb").
+  exclusively (open mode "xb", exclusive mkdir, or an exclusive hard link that never replaces an existing name).
 - Gate code never touches diagnostic labels.
 - No production module imports the harness.
 - Importing the harness loads no production AI module and no model/provider library.
@@ -31,7 +31,7 @@ LAZY_ALLOWED = {"encoders.py": {"sentence_transformers"}, "resources.py": {"psut
 WRITER_MODULE = "artifacts.py"
 ALLOWED_THIRD_PARTY = {"pydantic"}
 WRITE_ATTRIBUTES = {"write_text", "write_bytes", "mkdir", "unlink", "rmdir", "rename", "replace", "touch",
-                    "rmtree", "remove", "removedirs", "makedirs", "chmod", "symlink_to", "hardlink_to", "save"}
+                    "rmtree", "remove", "removedirs", "makedirs", "chmod", "symlink_to", "hardlink_to", "save", "link"}
 FORBIDDEN_LIBRARIES = {"torch", "transformers", "sentence_transformers", "huggingface_hub", "openai", "anthropic",
                        "httpx", "requests", "urllib3", "psutil", "numpy"}
 
@@ -85,8 +85,8 @@ def test_no_file_writes_outside_the_writer_module(path):
     allowed_modes = {"rb", "r", "xb"} if path.name == WRITER_MODULE else {"rb", "r"}
     for node in ast.walk(_tree(path)):
         if isinstance(node, ast.Attribute):
-            if path.name == WRITER_MODULE and node.attr == "mkdir":
-                continue  # exclusive directory creation (exist_ok=False) is the writer's job
+            if path.name == WRITER_MODULE and node.attr in {"mkdir", "link"}:
+                continue  # exclusive directory creation (exist_ok=False) and exclusive hard links are the writer's
             assert node.attr not in WRITE_ATTRIBUTES, f"{path.name}: .{node.attr} (the harness never mutates files)"
         if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "open":
             mode = node.args[1] if len(node.args) > 1 else next((k.value for k in node.keywords if k.arg == "mode"), None)

@@ -1,6 +1,7 @@
 """The ONLY module of the harness that writes to disk: frozen artifacts, write-once.
 
-- Files are created exclusively (mode "xb"): an existing artifact is never overwritten.
+- Files are created exclusively (mode "xb"): an existing artifact is never overwritten. A complete file may also be
+  published under a second name by an exclusive hard link (link_new), which never replaces an existing name.
 - Directories are created exclusively, one level at a time (the parent must exist; an existing directory is an
   error), so an artifact directory (e.g. an evaluation index) is always new.
 - Nothing is written inside the `ai/` package tree (source code, production corpus/index, Docker build context);
@@ -8,6 +9,7 @@
 - Reading a model back re-validates it, which recomputes and checks its self-hash.
 """
 import json
+import os
 from pathlib import Path
 from typing import Any, Type, TypeVar
 
@@ -41,6 +43,18 @@ def write_new_bytes(path: Path, data: bytes) -> Path:
     try:
         with open(target, "xb") as handle:
             handle.write(data)
+    except FileExistsError as exc:
+        raise ArtifactWriteError(f"artifact already exists and is never overwritten: {target}") from exc
+    return target
+
+
+def link_new(source: Path, path: Path) -> Path:
+    """Publish an already complete write-once file under a second name, exclusively and atomically (a hard link):
+    the new name appears with the file's whole content or not at all, and an existing name is never replaced, so
+    concurrent publishers of one name have exactly one winner. Verified on local NTFS only (Stage 8.3.1)."""
+    origin, target = _check_target(source), _check_target(path)
+    try:
+        os.link(origin, target)
     except FileExistsError as exc:
         raise ArtifactWriteError(f"artifact already exists and is never overwritten: {target}") from exc
     return target
