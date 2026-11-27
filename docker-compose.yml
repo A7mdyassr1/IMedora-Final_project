@@ -35,15 +35,24 @@ services:
       - "8000:8000"
     environment:            # explicit allowlist
       DATABASE_URL: ${DATABASE_URL:-}
-      IMEDORA_AI_URL: http://ai:8100
+      AI_SERVICE_URL: http://ai:8100
+      AI_CONTEXT_PRIVATE_KEY_FILE: /run/imedora/keys/backend_context_private.pem
     depends_on:
       - database
       - ai
     networks:
       - default
       - ai_internal         # the only service that can reach the AI
-    # Not yet implemented — placeholder service definition.
-    # The backend's PRIVATE context-signing key belongs here only (never in the ai service).
+    volumes:
+      # The backend's PRIVATE context-signing key (B9 x AI-11.2), read-only, single file. It signs one
+      # single-use context per AI request; the ai service gets only the matching PUBLIC key (never this one).
+      - type: bind
+        source: ./deploy/backend/keys/backend_context_private.pem
+        target: /run/imedora/keys/backend_context_private.pem
+        read_only: true
+        bind:
+          create_host_path: false
+    # Not yet implemented — placeholder service definition (no backend/Dockerfile yet).
 
   ai:
     build:

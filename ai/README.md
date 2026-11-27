@@ -455,7 +455,9 @@ python -m pytest ai/tests/ -v
   - *Docker*: `ai/Dockerfile` (production by default, non-root, read-only
     files, one worker, no key or `.env` in the image - `/.dockerignore`).
     `docker-compose.yml`: no service receives the root `.env`; frontend
-    gets nothing, backend an allowlist (`DATABASE_URL`, `IMEDORA_AI_URL`).
+    gets nothing, backend an allowlist (`DATABASE_URL`, `AI_SERVICE_URL`,
+    `AI_CONTEXT_PRIVATE_KEY_FILE` - its own signing key, mounted read-only; see
+    `docs/api/ai-service-contract.md` for the backend side, integrated with B9).
     The ai service reads its configuration (LLM key included) ONLY from
     the dedicated, gitignored `deploy/ai/.env` (template
     `deploy/ai/env.example`); nothing AI-related is interpolated from the

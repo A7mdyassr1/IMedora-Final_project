@@ -9,6 +9,7 @@ __pycache__/
 # Key material (AI-11.2): the AI deployment key directory and private keys are never committed.
 # Public keys elsewhere are not ignored. (deploy/ai/.env is already covered by the .env rule above.)
 deploy/ai/keys/
+deploy/backend/keys/
 *.key
 *private*.pem
 *.p12

@@ -46,7 +46,21 @@ def test_backend_has_an_explicit_allowlist():
     backend = service("backend")
     block = backend.split("environment:", 1)[1].split("depends_on:", 1)[0]
     names = re.findall(r"^\s+([A-Z_]+):", block, flags=re.M)
-    assert names == ["DATABASE_URL", "IMEDORA_AI_URL"] and "DATABASE_URL: ${DATABASE_URL:-}" in backend
+    assert names == ["DATABASE_URL", "AI_SERVICE_URL", "AI_CONTEXT_PRIVATE_KEY_FILE"]
+    assert "DATABASE_URL: ${DATABASE_URL:-}" in backend and "AI_SERVICE_URL: http://ai:8100" in backend
+
+
+def test_only_the_backend_holds_the_context_signing_key():
+    """B9 x AI-11.2: the backend signs with its PRIVATE key (mounted read-only, single file, git-ignored);
+    the ai service verifies with the PUBLIC key only."""
+    backend = service("backend")
+    assert "AI_CONTEXT_PRIVATE_KEY_FILE: /run/imedora/keys/backend_context_private.pem" in backend
+    assert "source: ./deploy/backend/keys/backend_context_private.pem" in backend
+    assert "target: /run/imedora/keys/backend_context_private.pem" in backend
+    mount = backend.split("volumes:", 1)[1]
+    assert "read_only: true" in mount and "create_host_path: false" in mount
+    assert "private" not in service("ai").lower()
+    assert _git_ignored("deploy/backend/keys/backend_context_private.pem")
 
 
 def test_the_dedicated_ai_env_file_is_gitignored_and_never_in_an_image():

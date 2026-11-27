@@ -38,6 +38,12 @@ class HospitalRepository:
             select(Hospital).where(Hospital.id == hospital_id, Hospital.organization_id == organization_id)
         ).first()
 
+    def active_hospital_ids(self, org_id: uuid.UUID) -> List[uuid.UUID]:
+        """Ids of the organization's active hospitals (the AI context of an administrator)."""
+        return list(self.db.scalars(
+            select(Hospital.id).where(Hospital.organization_id == org_id, Hospital.is_active.is_(True)).order_by(Hospital.id)
+        ))
+
     def list_hospitals(self, org_id, page, page_size, q: Optional[str] = None, is_active: Optional[bool] = None,
                        within_hospital: Optional[uuid.UUID] = None) -> Tuple[List[Hospital], int]:
         stmt = select(Hospital).where(Hospital.organization_id == org_id)

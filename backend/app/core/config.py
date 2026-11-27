@@ -59,10 +59,16 @@ class Settings(BaseSettings):
     storage_dir: Path = REPO_ROOT / "storage" / "attachments"
     max_upload_mb: int = Field(default=5, ge=1, le=50)
 
-    # AI assistant proxy (B9, Decision 7). The AI service runs on the internal network; the backend
-    # authenticates to it with AI_SERVICE_API_KEY. Unset AI_SERVICE_URL = the assistant is off (503).
+    # AI assistant proxy (B9). The AI service runs on the internal network. Every request carries a
+    # context signed with the backend's Ed25519 PRIVATE key (AI-11.2 contract, app/core/ai_context.py);
+    # the AI service holds the matching public key (its AI_AUTH_PUBLIC_KEY_FILE).
+    # Unset AI_SERVICE_URL = the assistant is off (503).
     ai_service_url: Optional[str] = None                      # e.g. http://ai:8100
-    ai_service_api_key: Optional[SecretStr] = None            # required when AI_SERVICE_URL is set
+    ai_context_private_key_file: Optional[Path] = None        # required when AI_SERVICE_URL is set
+    ai_context_issuer: str = Field(default="imedora-backend", min_length=1, max_length=200)  # = AI_AUTH_ISSUER
+    ai_context_audience: str = Field(default="imedora-ai", min_length=1, max_length=200)     # = AI_AUTH_AUDIENCE
+    # One token per HTTP request; it only has to outlive the trip to the AI (max 900 on the AI side).
+    ai_context_ttl_seconds: int = Field(default=60, ge=5, le=300)
     ai_service_timeout_seconds: float = Field(default=30, ge=1, le=120)
     # Limits of POST /ai/chat (team decision 2026-11-26).
     ai_question_max_chars: int = Field(default=2000, ge=1, le=10000)
@@ -99,9 +105,11 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def _ai_key_with_url(self):
-        # Decision 7: the backend always authenticates to the AI service; never call it without a key.
-        if self.ai_service_url and not (self.ai_service_api_key and self.ai_service_api_key.get_secret_value()):
-            raise ValueError("AI_SERVICE_API_KEY is required when AI_SERVICE_URL is set")
+        # The backend never calls the AI service without signing the request context.
+        if self.ai_service_url and self.ai_context_private_key_file is None:
+            raise ValueError("AI_CONTEXT_PRIVATE_KEY_FILE is required when AI_SERVICE_URL is set")
+        if self.ai_context_private_key_file is not None and not self.ai_context_private_key_file.is_absolute():
+            raise ValueError("AI_CONTEXT_PRIVATE_KEY_FILE must be an absolute path")
         return self
 
     @property

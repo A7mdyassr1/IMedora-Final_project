@@ -364,34 +364,41 @@ Decision 7: the AI service will read hospital data only by calling this API back
   - GET requests see exactly what the user sees (same scope).
 - **Issued by** `create_ai_token()` (`app/core/security.py`), only for the AI service, by `/ai/chat` (below).
 
-## AI assistant (B9 CP2)
+## AI assistant (B9, integrated with the AI-11.2 service)
 
 `POST /ai/chat` `{question, device_id?, history?}` answers `{text, follow_ups, source_type, data_available}`.
 - **Who:** every signed-in role (team decision 2026-11-26).
 - **Contracts:**
   - `docs/api/mobile-contract.md` §4.5 (the app);
-  - `docs/api/ai-service-contract.md` (the AI service, a proposal for the AI owner).
+  - `docs/api/ai-service-contract.md` (the AI service - implemented on both sides).
 
-**How it works (Decision 7):**
+**How it works:**
 1. A `device_id` must be a device the caller can see (403 `department_required` / 404), checked before anything is sent.
-2. The backend issues the caller's read-only AI token (above) and releases its database connection.
-3. It calls `POST {AI_SERVICE_URL}/v1/chat` with `X-API-Key: AI_SERVICE_API_KEY`, the question, the history, the caller's role and the token.
-4. The AI service reads data only by calling this API back with that token: same scope as the user, no writes, no chat-in-chat.
+2. The backend prepares the caller's scope and releases its database connection.
+3. It calls `POST {AI_SERVICE_URL}/internal/v1/chat` with `{question, device_id, history}` and a context signed for
+   this one request with the backend's Ed25519 private key (`X-IMedora-Context`, `app/core/ai_context.py`):
+   own hospital for engineers and technicians, every active hospital for admins, no hospital data for
+   department users (general knowledge and documents only). The AI service enforces that scope on every tool
+   call and accepts each context once.
+4. Decision 7's read-only callback token (above) is not sent until the AI service has a `BackendDataProvider`
+   (open item, see the contract §5).
 
 **Errors:**
-- `503 ai_unavailable`: `AI_SERVICE_URL` is unset (the assistant is off), or the AI service is unreachable, slower than `AI_SERVICE_TIMEOUT_SECONDS` (default 30) or answering 5xx.
-- `502 ai_bad_response`: the AI service answered anything else.
+- `503 ai_unavailable`: `AI_SERVICE_URL` is unset or its signing key unusable (the assistant is off), or the AI service is unreachable, slower than `AI_SERVICE_TIMEOUT_SECONDS` (default 30) or answering 5xx.
+- `502 ai_bad_response`: the AI service refused the context (401: check the keys, issuer and audience) or answered anything else unusable.
+- A data access outside the caller's scope (AI 403) is a normal answer saying so (`source_type: unavailable`).
 - The AI service's own text never reaches the client.
 
-**Limits (422 above them; each is a setting):** question `AI_QUESTION_MAX_CHARS` 2,000; history `AI_HISTORY_MAX_MESSAGES` 20 of `AI_HISTORY_MESSAGE_MAX_CHARS` 4,000.
+**Limits (422 above them; each is a setting):** question `AI_QUESTION_MAX_CHARS` 2,000; history `AI_HISTORY_MAX_MESSAGES` 20 of `AI_HISTORY_MESSAGE_MAX_CHARS` 4,000. The oldest history is dropped if the body would exceed the AI's 256 KiB.
 
 **Client rules:**
 - no redirects followed;
 - no proxy settings taken from the environment;
 - reply at most 256 KiB, checked field by field;
-- `AI_SERVICE_API_KEY` is required whenever `AI_SERVICE_URL` is set.
+- `AI_CONTEXT_PRIVATE_KEY_FILE` (absolute path) is required whenever `AI_SERVICE_URL` is set; `AI_CONTEXT_ISSUER` /
+  `AI_CONTEXT_AUDIENCE` must match the AI's `AI_AUTH_ISSUER` / `AI_AUTH_AUDIENCE`. Key generation: the contract §6.
 
-**Logs:** metadata only (user, role, sizes, outcome, duration). Never the question, history, answer, token or key. No audit row (a chat changes no data).
+**Logs:** metadata only (user, role, sizes, outcome, duration). Never the question, history, answer, signed context or key. No audit row (a chat changes no data).
 
 ## Planned API Domains
 

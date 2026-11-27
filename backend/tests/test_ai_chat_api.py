@@ -1,24 +1,27 @@
-"""B9 CP2 - POST /ai/chat against REAL PostgreSQL, with a fake AI service (httpx.MockTransport) in place
-of the real one (contract: docs/api/ai-service-contract.md).
+"""B9 x AI-11.2 - POST /ai/chat against REAL PostgreSQL, with a fake AI service (httpx.MockTransport) in place
+of the real one (contract: docs/api/ai-service-contract.md). The real AI service's acceptance of these
+contexts is checked on the AI side (ai/tests/test_backend_context_contract.py).
 
 - Every signed-in role may ask (team decision 2026-11-26). A device question needs a device the caller can
   see; that is checked before anything is sent.
-- The AI service gets the question, the history, the caller's role and a read-only token of the caller
-  (Decision 7). Calling the API back with that token, it sees exactly the caller's scope and can change
-  nothing. The chat's database connection is released while it waits.
+- The AI service gets only the question, the device and the history, plus a single-use context signed for
+  the caller (X-IMedora-Context) whose scope is never wider than the backend's own rules. No key and no
+  token of the caller is sent. The chat's database connection is released while it waits.
 - Off, unreachable or failing AI service: clean 503 / 502. Logs hold metadata only. No audit rows.
 
 Skipped unless TEST_DATABASE_URL is set; the fixtures remove everything they create.
 """
+import base64
 import json
 import logging
 
 import httpx
-import jwt
 import pytest
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from sqlalchemy import text
 
 from app.api.endpoints.ai import get_ai_client
+from app.core.ai_context import CONTEXT_HEADER, AiContextSigner
 from app.core.database import get_db, get_session_factory
 from app.services.ai_client import AiServiceClient
 from tests.scope_scene import scene  # noqa: F401
@@ -26,9 +29,19 @@ from tests.test_devices_flow import cat  # noqa: F401
 from tests.world import API
 
 URL = f"{API}/ai/chat"
-KEY = "test-ai-service-key"
-GOOD = {"message": "The ICU ventilator is active.", "source_type": "structured_data", "sources": ["get_device"],
-        "data_available": True, "follow_ups": ["When was it last serviced?"]}
+SIGNING_KEY = Ed25519PrivateKey.generate()
+CHAT = {"message": "The ICU ventilator is active.", "source_type": "structured_data", "sources": ["get_device"],
+        "data_available": True, "issues": []}
+GOOD = {"correlation_id": "bk-1", "status": "SUCCESS", "agent_name": "chatbot", "message": CHAT["message"],
+        "response": CHAT, "error_code": None, "error_message": None}       # the AI's OrchestrationResult.public_dict()
+
+
+def _context(request) -> dict:
+    """The signed context of a request, checked with the backend's public key."""
+    version, payload, signature = request.headers[CONTEXT_HEADER].split(".")
+    pad = lambda s: s + "=" * (-len(s) % 4)  # noqa: E731
+    SIGNING_KEY.public_key().verify(base64.urlsafe_b64decode(pad(signature)), f"{version}.{payload}".encode())
+    return json.loads(base64.urlsafe_b64decode(pad(payload)))
 
 
 class FakeAiService:
@@ -49,7 +62,8 @@ def ai(client):
     """Installs a fake AI service for the test; yields it."""
     fake = FakeAiService()
     client.app.dependency_overrides[get_ai_client] = lambda: AiServiceClient(
-        "http://ai.test:8100", KEY, 5, transport=httpx.MockTransport(fake.handler))
+        "http://ai.test:8100", AiContextSigner(SIGNING_KEY, "imedora-backend", "imedora-ai", 60), 5,
+        transport=httpx.MockTransport(fake.handler))
     yield fake
     client.app.dependency_overrides.pop(get_ai_client, None)
 
@@ -80,11 +94,14 @@ def test_every_role_may_ask_and_the_reply_is_mapped(client, scene, ai):
     for who in ("admin", "eng_h1", "tech_h1", "dept_icu", "dept_none"):
         r = _ask(client, h[who], "Which devices need service soon?")
         assert r.status_code == 200, (who, r.text)
-        assert r.json() == {"text": GOOD["message"], "follow_ups": GOOD["follow_ups"],
+        assert r.json() == {"text": CHAT["message"], "follow_ups": [],
                             "source_type": "structured_data", "data_available": True}
-    roles = [p["caller"]["role"] for _, p in ai.requests]
-    assert roles == ["admin", "biomedical_engineer", "technician", "department_user", "department_user"]
-    assert _audit_rows(scene["world"]["org"]) == before                    # a chat changes no data
+    world = scene["world"]
+    scopes = [sorted(h["hospital_id"] for h in _context(rq)["hospitals"]) for rq, _ in ai.requests]
+    assert set(scopes[0]) >= {str(world["h1"]), str(world["h2"])}       # admin: every active hospital of the org
+    assert scopes[1:] == [[str(world["h1"])], [str(world["h1"])], [], []]   # own hospital; department users: none
+    assert len({_context(rq)["correlation_id"] for rq, _ in ai.requests}) == 5   # one context per request
+    assert _audit_rows(world["org"]) == before                          # a chat changes no data
 
 
 def test_what_the_ai_service_receives(client, scene, ai, world):
@@ -94,17 +111,16 @@ def test_what_the_ai_service_receives(client, scene, ai, world):
              history=history)
     assert r.status_code == 200, r.text
     (request, payload), = ai.requests
-    assert request.headers["X-API-Key"] == KEY
-    assert set(payload) == {"question", "device_id", "history", "caller", "backend_token", "backend_token_expires_in"}
+    assert set(payload) == {"question", "device_id", "history"}       # nothing else: the AI refuses other fields
+    assert "authorization" not in request.headers and "x-api-key" not in request.headers
     assert payload["question"] == "Is this device OK?" and payload["device_id"] == scene["d"]["icu"]["id"]
     assert payload["history"] == [{"role": "user", "content": "Hello"},
                                   {"role": "assistant", "content": "Hi, how can I help?"}]
-    assert payload["caller"] == {"role": "department_user"}           # no name, e-mail or ids: not needed
-    claims = jwt.decode(payload["backend_token"], options={"verify_signature": False})
+    context = _context(request)
     with get_session_factory()() as db:
         staff_id = db.scalar(text("SELECT id FROM users WHERE email = :e"), {"e": world["staff"]})
-    assert (claims["sub"], claims["scp"], claims["exp"] - claims["iat"]) == (str(staff_id), "read", 300)
-    assert payload["backend_token_expires_in"] == 300
+    assert (context["user_id"], context["organization_id"], context["hospitals"]) == (str(staff_id),
+                                                                                       str(world["org"]), [])
 
 
 @pytest.mark.parametrize("who, device, status, code", [
@@ -148,14 +164,21 @@ def test_failures_are_clean_and_leak_nothing(client, scene, ai, respond, status,
     ai.respond = respond
     r = _ask(client, scene["h"]["tech_h1"])
     _err(r, status, code)
-    assert "sk-live-123" not in r.text and "PROVIDER" not in r.text and KEY not in r.text
+    assert "sk-live-123" not in r.text and "PROVIDER" not in r.text
 
 
-# ---- the AI service calls back with the token (Decision 7) ------------------------------------------------
-def test_the_ai_service_sees_only_what_the_caller_sees(client, scene, ai):
-    """While the chat is open the fake AI service calls the API back with the token it received. The
-    chat's database connection has already been released; the token reads exactly the caller's scope,
-    and every write, including another chat, is refused."""
+def test_an_out_of_scope_denial_is_a_plain_answer(client, scene, ai):
+    ai.respond = lambda rq, p: httpx.Response(403, json={"status": "DENIED", "error_message": "AI-TEXT-SECRET"})
+    r = _ask(client, scene["h"]["dept_icu"], "Show the ICU maintenance history")
+    assert r.status_code == 200, r.text
+    assert (r.json()["source_type"], r.json()["data_available"]) == ("unavailable", False)
+    assert "AI-TEXT-SECRET" not in r.text
+
+
+# ---- no credential leaves the backend; the DB connection is released while waiting ------------------------
+def test_no_caller_credential_reaches_the_ai_service_and_the_session_is_released(client, scene, ai):
+    """Decision 7's read-only callback token is not sent until the AI side has a BackendDataProvider (B9 CP3);
+    only the signed, single-use context is. The chat's database connection is released before the call."""
     d, sessions, seen = scene["d"], [], {}
 
     def capturing_db():
@@ -168,13 +191,8 @@ def test_the_ai_service_sees_only_what_the_caller_sees(client, scene, ai):
 
     def respond(request, payload):
         seen["chat_session_in_transaction"] = sessions[0].in_transaction()
-        h = {"Authorization": f"Bearer {payload['backend_token']}"}
-        seen["me"] = client.get(f"{API}/auth/me", headers=h).json()["email"]
-        seen["own_device"] = client.get(f"{API}/devices/{d['icu']['id']}", headers=h).status_code
-        seen["other_hospital"] = client.get(f"{API}/devices/{d['h2']['id']}", headers=h).status_code
-        seen["listed"] = sorted(x["device_code"] for x in client.get(f"{API}/devices", headers=h).json()["items"])
-        seen["write"] = client.post(f"{API}/tickets", headers=h, json={}).json()["error"]["code"]
-        seen["chat_again"] = client.post(URL, headers=h, json={"question": "loop"}).json()["error"]["code"]
+        seen["headers"] = {k.lower() for k in request.headers}
+        seen["payload"] = set(payload)
         return httpx.Response(200, json=GOOD)
 
     ai.respond = respond
@@ -184,20 +202,19 @@ def test_the_ai_service_sees_only_what_the_caller_sees(client, scene, ai):
     finally:
         client.app.dependency_overrides.pop(get_db, None)
     assert r.status_code == 200, r.text
-    assert seen == {"chat_session_in_transaction": False, "me": scene["world"]["tech"], "own_device": 200,
-                    "other_hospital": 404, "listed": ["S-ICU", "S-LAB"], "write": "read_only_token",
-                    "chat_again": "read_only_token"}
-    assert len(ai.requests) == 1                                        # the second chat never reached it
+    assert seen["chat_session_in_transaction"] is False
+    assert seen["payload"] == {"question", "device_id", "history"}
+    assert CONTEXT_HEADER.lower() in seen["headers"] and not {"authorization", "x-api-key", "cookie"} & seen["headers"]
 
 
 # ---- logs ------------------------------------------------------------------------------------------------
 def test_logs_hold_metadata_only(client, scene, ai, caplog):
     secret_q, secret_h = "QUESTION-SECRET-41", "HISTORY-SECRET-42"
-    ai.respond = lambda rq, p: httpx.Response(200, json={**GOOD, "message": "ANSWER-SECRET-43"})
+    ai.respond = lambda rq, p: httpx.Response(200, json={**GOOD, "response": {**CHAT, "message": "ANSWER-SECRET-43"}})
     with caplog.at_level(logging.DEBUG):
         r = _ask(client, scene["h"]["dept_icu"], secret_q, history=[{"role": "user", "text": secret_h}])
     assert r.status_code == 200
-    (_, payload), = ai.requests
-    for secret in (secret_q, secret_h, "ANSWER-SECRET-43", payload["backend_token"], KEY):
+    (request, _), = ai.requests
+    for secret in (secret_q, secret_h, "ANSWER-SECRET-43", request.headers[CONTEXT_HEADER]):
         assert secret not in caplog.text
     assert "AI chat user_id=" in caplog.text and "outcome=ok" in caplog.text and "history=1" in caplog.text
