@@ -12,7 +12,11 @@ Backend integration boundary (Phase AI-9): the ONE entry point the backend calls
 
 Returns an OrchestrationResult; `.public_dict()` is what may be forwarded to the client.
 The AI service is meant to be reachable only from the backend (internal network).
+
+Build it with ai.runtime.startup.build_guarded_request_handler() (or run the HTTP service, ai/service/).
+In production the handler accepts only the verifier built from configuration (AI-11.2 review M-2).
 """
+import re
 from typing import Any, List, Mapping, Optional
 
 from ai.agents.base import AgentRequest
@@ -24,11 +28,30 @@ from ai.security.errors import AuthErrorCode, AuthorizationError
 from ai.security.verification import ContextVerifier
 
 ALLOWED_FIELDS = frozenset({"question", "device_id", "history", "agent"})
+_FIELD_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]{0,39}")  # a plain identifier; anything else is never echoed
 MAX_HISTORY_MESSAGES = 50
+
+
+def require_production_verifier(verifier: Any) -> None:
+    """AI-11.2 (review M-2): with AI_ENVIRONMENT=production only the verifier built from AI_AUTH_* configuration
+    by ai.runtime.trust.build_trusted_verifier() is accepted - AI-9 Ed25519 under the configured keys, canonical
+    form, single use. An injected verifier (a test issuer's, a lenient one, a bare AI-9 verifier without replay
+    protection, a wrapper or subclass) is refused, whichever entry point builds the handler. No effect elsewhere."""
+    from ai.runtime.guard import GuardViolation, is_production
+    if not is_production():
+        return
+    from ai.runtime.errors import ProductionGuardError
+    from ai.runtime.trust import is_configured_verifier
+    if not is_configured_verifier(verifier):
+        raise ProductionGuardError([GuardViolation(
+            "UNTRUSTED_VERIFIER", "verifier",
+            "Production accepts only the verifier built from AI_AUTH_* settings (build_trusted_verifier); "
+            "an injected verifier is refused.")])
 
 
 class AIRequestHandler:
     def __init__(self, verifier: ContextVerifier, orchestrator: Orchestrator):
+        require_production_verifier(verifier)
         self._verifier, self._orchestrator = verifier, orchestrator
 
     def handle(self, payload: Any, auth_token: Optional[str]) -> OrchestrationResult:
@@ -54,9 +77,17 @@ class AIRequestHandler:
     def _check_payload(payload: Any) -> Optional[str]:
         if not isinstance(payload, Mapping):
             return "The request must be a JSON object."
-        extra = sorted(str(k)[:40] for k in payload if k not in ALLOWED_FIELDS)
-        if extra:
-            return f"Unsupported request field(s): {', '.join(extra[:5])}. Access scope comes only from the sign-in."
+        unexpected = [k for k in payload if k not in ALLOWED_FIELDS]
+        if unexpected:
+            # AI-11.2: only well-formed field NAMES are repeated (to the client and the security log); anything else
+            # a client chose (newlines, '=', forged log text...) is counted, never echoed.
+            named = sorted(k for k in unexpected if isinstance(k, str) and _FIELD_NAME.fullmatch(k))
+            others = len(unexpected) - len(named)
+            listed = ", ".join(named[:5]) + (f" (+{len(named) - 5} more)" if len(named) > 5 else "")
+            parts = [listed] if named else []
+            if others:
+                parts.append(f"{others} field(s) with an invalid name")
+            return f"Unsupported request field(s): {'; '.join(parts)}. Access scope comes only from the sign-in."
         if not isinstance(payload.get("question"), str):
             return "question is required and must be text."
         for key in ("device_id", "agent"):
@@ -74,13 +105,19 @@ class AIRequestHandler:
 
 def build_request_handler(verifier: Optional[ContextVerifier] = None, llm: Any = None, provider: Any = None,
                           timeout_seconds: float = 120.0) -> AIRequestHandler:
-    """Production wiring: the configured verifier (fails closed if no backend key), LLM and data provider."""
+    """Wiring: the configured verifier (fails closed if no backend key), LLM and data provider.
+
+    Without a verifier, the one ai.runtime.trust.build_trusted_verifier() builds from AI_AUTH_* settings - AI-9
+    checks under the current + previous keys, canonical form and single-use (replay) protection - never the bare
+    AI-9 verifier. In production an injected verifier is refused before anything else is built (review M-2).
+    Services should use ai.runtime.startup.build_guarded_request_handler(), which also runs the production guard."""
     from ai.agents.catalog import build_agent_registry
     from ai.tools.registry import build_registry
 
     if verifier is None:
-        from ai.security.settings import build_verifier
-        verifier = build_verifier()
+        from ai.runtime.trust import build_trusted_verifier
+        verifier, _ = build_trusted_verifier()
+    require_production_verifier(verifier)
     if llm is None:
         from ai.services.llm.factory import get_llm_service
         llm = get_llm_service()

@@ -13,6 +13,7 @@ import pickle
 import sys
 import types
 from pathlib import Path
+from typing import Any
 
 import pytest
 from cryptography.hazmat.primitives import serialization
@@ -124,6 +125,10 @@ class BackendDataProviderStub(DataProvider):
 
 
 BackendDataProviderStub.__abstractmethods__ = frozenset()
+
+
+def backend_stub() -> DataProvider:
+    return BackendDataProviderStub()  # pyright: ignore[reportAbstractUsage]  (abstract methods cleared above)
 
 
 class UnknownLLM:
@@ -286,7 +291,7 @@ def test_ai_environment_in_an_env_file_is_ignored(tmp_path, pkg):
 def test_directly_built_settings_read_no_env_file(tmp_path, pkg):
     write(pkg / ".env", "LLM_MODEL=from-package\n")
     write(tmp_path / "cwd" / ".env", "LLM_MODEL=from-cwd\n")
-    assert AISettings.model_config["env_file"] is None
+    assert AISettings.model_config.get("env_file", "<unset>") is None
     assert AISettings().llm_model == "mock-model"
 
 
@@ -298,11 +303,11 @@ def test_load_settings_is_fresh_and_get_settings_is_cached(monkeypatch):
 
 
 def test_settings_differences_names_fields_never_values():
-    a = AISettings(_env_file=None, llm_model="m1", llm_api_key=SECRET_KEY)
-    b = AISettings(_env_file=None, llm_model="m2")
+    a = settings(llm_model="m1", llm_api_key=SECRET_KEY)
+    b = settings(llm_model="m2")
     diff = settings_differences(a, b)
     assert diff == ("LLM_API_KEY", "LLM_MODEL") and settings_differences(a, a) == ()
-    assert settings_differences(a, AISettings(_env_file=None, llm_model="m1", llm_api_key="other")) == ("LLM_API_KEY",)
+    assert settings_differences(a, settings(llm_model="m1", llm_api_key="other")) == ("LLM_API_KEY",)
     assert_no_secrets(diff)
 
 
@@ -324,7 +329,7 @@ def test_startup_never_mutates_settings_configuration_or_the_environment(monkeyp
         start_ai_runtime(LocalContextIssuer().verifier() if environment != "production" else None)
     except ProductionGuardError:  # production refuses the default configuration; only side effects matter here
         assert environment == "production"
-    assert dict(AISettings.model_config) == config_before and AISettings.model_config["env_file"] is None
+    assert dict(AISettings.model_config) == config_before and AISettings.model_config.get("env_file", "<unset>") is None
     assert dict(os.environ) == env_before
 
 
@@ -340,7 +345,7 @@ def test_concurrent_startups_do_not_interfere():
     issuer = LocalContextIssuer()
     with ThreadPoolExecutor(max_workers=8) as pool:
         results = list(pool.map(lambda _: start_ai_runtime(issuer.verifier()).diagnostics, range(16)))
-    assert len(set(results)) == 1 and AISettings.model_config["env_file"] is None
+    assert len(set(results)) == 1 and AISettings.model_config.get("env_file", "<unset>") is None
 
 
 def test_concurrent_first_loads_agree(pkg):
@@ -374,8 +379,9 @@ def test_development_startup_refuses_settings_cached_before_a_change(monkeypatch
 # ---------------------------------------------------------------------------
 # production guard - settings
 # ---------------------------------------------------------------------------
-def settings(**values):
-    return AISettings(_env_file=None, **values)
+def settings(**values: Any) -> AISettings:
+    """AISettings that reads no env file (`_env_file` is a pydantic-settings init option type checkers cannot see)."""
+    return AISettings(_env_file=None, **values)  # pyright: ignore[reportCallIssue]
 
 
 REAL = dict(llm_provider="anthropic", llm_model="claude-test-model", llm_api_key=SECRET_KEY,
@@ -431,12 +437,12 @@ def test_an_ignored_env_file_with_ai_settings_is_refused_in_production(tmp_path,
 # ---------------------------------------------------------------------------
 def approve_backend_stub(monkeypatch):
     monkeypatch.setitem(APPROVED_PRODUCTION_TYPES, "data_provider",
-                        frozenset({type_name(BackendDataProviderStub())}))
+                        frozenset({type_name(backend_stub())}))
 
 
 def test_real_components_pass(monkeypatch):
     approve_backend_stub(monkeypatch)
-    assert check_components(anthropic_llm(), BackendDataProviderStub(), local_embedder(),
+    assert check_components(anthropic_llm(), backend_stub(), local_embedder(),
                             "local:test-embedding-model") == []
 
 
@@ -458,7 +464,7 @@ def test_a_mock_subclass_pretending_to_be_real_is_still_refused(monkeypatch):
 
 
 def test_unknown_implementations_are_refused():
-    v = check_components(UnknownLLM(), BackendDataProviderStub(), object(), "local:x")
+    v = check_components(UnknownLLM(), backend_stub(), object(), "local:x")
     assert codes(v) == ["UNAPPROVED_DATA_PROVIDER", "UNAPPROVED_EMBEDDING", "UNAPPROVED_LLM"]
 
 
@@ -471,7 +477,7 @@ def test_no_production_data_provider_is_approved_yet():
 ])
 def test_the_document_index_must_match_the_production_embedder(monkeypatch, index, expected):
     approve_backend_stub(monkeypatch)
-    assert codes(check_components(anthropic_llm(), BackendDataProviderStub(), local_embedder(), index)) == [expected]
+    assert codes(check_components(anthropic_llm(), backend_stub(), local_embedder(), index)) == [expected]
 
 
 def test_read_index_embedder(tmp_path):
@@ -556,7 +562,7 @@ def test_production_with_real_configuration_and_an_approved_data_provider_starts
         monkeypatch, tmp_path, pkg, fake_sentence_transformers, caplog):
     real_production_env(monkeypatch, tmp_path)
     approve_backend_stub(monkeypatch)
-    monkeypatch.setattr("ai.services.data.factory.get_data_provider", lambda: BackendDataProviderStub())
+    monkeypatch.setattr("ai.services.data.factory.get_data_provider", lambda: backend_stub())
     caplog.set_level(logging.INFO, logger=RUNTIME_LOGGER)
     result = start_ai_runtime()
     assert isinstance(result.handler, AIRequestHandler)
@@ -716,13 +722,16 @@ def test_production_refuses_a_value_that_only_a_working_directory_env_provides(m
 
 @pytest.mark.parametrize("entry_point", ["build_request_handler", "build_chatbot_agent", "get_llm_service",
                                          "get_data_provider", "build_embedding_service"])
-def test_unguarded_entry_points_cannot_get_a_mock_in_production(monkeypatch, entry_point):
+def test_unguarded_entry_points_cannot_get_a_mock_in_production(monkeypatch, tmp_path, entry_point):
     monkeypatch.setenv("AI_ENVIRONMENT", "production")
+    monkeypatch.setenv("AI_AUTH_PUBLIC_KEY_FILE", str(public_key_file(tmp_path)))
     from ai.agents.chatbot import build_chatbot_agent
     from ai.integration.handler import build_request_handler
     from ai.services.llm.factory import get_llm_service
     calls = {
-        "build_request_handler": lambda: build_request_handler(LocalContextIssuer().verifier()),
+        # no verifier: the configured one is built (an injected one is refused first - review M-2), so the
+        # refusal under test is the mock provider's
+        "build_request_handler": lambda: build_request_handler(),
         "build_chatbot_agent": build_chatbot_agent,
         "get_llm_service": get_llm_service,
         "get_data_provider": get_data_provider,
@@ -773,7 +782,7 @@ def test_production_factory_accepts_settings_from_the_environment(monkeypatch, t
 
 def test_production_factory_refuses_settings_that_differ_from_the_environment(monkeypatch, tmp_path):
     real_production_env(monkeypatch, tmp_path)
-    forged = AISettings(_env_file=None, llm_provider="anthropic", llm_model="other-model", llm_api_key=SECRET_KEY)
+    forged = settings(llm_provider="anthropic", llm_model="other-model", llm_api_key=SECRET_KEY)
     with pytest.raises(ProductionGuardError) as exc:
         build_llm_service(forged)
     assert exc.value.codes == ("SETTINGS_MISMATCH",) and "LLM_MODEL" in str(exc.value)
@@ -835,7 +844,7 @@ SETTINGS_REPRESENTATIONS = {
 
 @pytest.mark.parametrize("representation", sorted(SETTINGS_REPRESENTATIONS))
 def test_settings_object_representations_do_not_expose_the_api_key(representation):
-    s = AISettings(_env_file=None, llm_provider="anthropic", llm_model="m", llm_api_key=SECRET_KEY)
+    s = settings(llm_provider="anthropic", llm_model="m", llm_api_key=SECRET_KEY)
     assert SECRET_KEY not in SETTINGS_REPRESENTATIONS[representation](s)
 
 
@@ -847,7 +856,7 @@ def test_get_settings_validation_errors_do_not_echo_values(monkeypatch):
 
 
 def fake_key_settings(**extra):
-    return AISettings(_env_file=None, llm_provider="anthropic", llm_model="m", llm_api_key=SECRET_KEY, **extra)
+    return settings(llm_provider="anthropic", llm_model="m", llm_api_key=SECRET_KEY, **extra)
 
 
 SERIALISATIONS = {
@@ -877,7 +886,7 @@ def test_settings_serialisation_never_exposes_the_api_key(serialisation):
 def test_the_api_key_is_a_secret_and_only_unwrapped_on_request():
     s = fake_key_settings()
     assert isinstance(s.llm_api_key, SecretStr) and s.llm_api_key_value() == SECRET_KEY
-    assert AISettings(_env_file=None).llm_api_key_value() is None
+    assert settings().llm_api_key_value() is None
 
 
 def test_the_provider_sdk_still_receives_the_real_key(monkeypatch):
@@ -900,7 +909,7 @@ def test_the_provider_sdk_still_receives_the_real_key(monkeypatch):
 ])
 def test_direct_validation_errors_never_echo_values(values):
     with pytest.raises(ValidationError) as exc:
-        AISettings(_env_file=None, **values)
+        settings(**values)
     assert SECRET_KEY not in str(exc.value) and SECRET_KEY not in repr(exc.value)
     assert SECRET_KEY not in json.dumps(exc.value.errors(include_input=False), default=str)
 

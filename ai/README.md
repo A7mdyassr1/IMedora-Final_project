@@ -64,6 +64,8 @@ python -m pytest ai/tests/ -v
 | Call a tool by name | `build_registry(get_data_provider()).call("get_device", device_id="dev-001")` |
 | Ask the chatbot | `from ai.agents.chatbot import build_chatbot_agent; build_chatbot_agent().chat("Status of DEV-001?")` |
 | Build the backend entry point (guarded) | `from ai.runtime.startup import build_guarded_request_handler; build_guarded_request_handler()` |
+| Run the HTTP service (one worker, 127.0.0.1:8100) | `python -m ai.service` |
+| Build the AI container (from the repo root) | `docker build -f ai/Dockerfile -t imedora-ai .` |
 
 ## Progress
 
@@ -363,25 +365,148 @@ python -m pytest ai/tests/ -v
   - **Production is still refused today:** no production `DataProvider`
     exists (the backend is not built) and the shipped document index uses
     mock embeddings. The guard reports exactly that.
-  - **Production blocker (AI-9, not fixed):** `build_request_handler()`
-    called directly in production still accepts an injected
-    `LocalContextIssuer` (test) verifier and skips the startup's auth
-    and index checks. Closing it needs a change in `ai/security/` or
-    `ai/integration/`. Only `build_guarded_request_handler()` refuses an
-    injected verifier.
+  - *Verifier injection (fixed in AI-11.2, review M-2):* in production
+    `AIRequestHandler` - and therefore `build_request_handler()` - accepts
+    only the verifier `build_trusted_verifier()` built from `AI_AUTH_*`
+    settings (`UNTRUSTED_VERIFIER` otherwise, before anything is built);
+    a test issuer's, a lenient, a bare AI-9 (no replay protection), a
+    wrapped or a subclassed verifier is refused. Without a verifier,
+    `build_request_handler()` builds that configured one, never the bare
+    AI-9 verifier. It still skips the startup's settings and index checks:
+    services use `build_guarded_request_handler()` or `python -m ai.service`.
   - *Residual:* only the API key is a secret type. `llm_base_url` and
     `backend_api_base_url` are plain strings (diagnostics log the host
     only); `llm_api_key_value()` and `get_secret_value()` return the key
     by design; pickling a settings object keeps the key.
   - Tests: `test_runtime_config.py` (154; the six former strict `xfail`
     leak tests now pass unchanged).
+- **Phase AI-11.2:** HTTP service entry point (`ai/service/`, FastAPI +
+  uvicorn, pinned) on top of the unchanged AI-9 handler and the AI-11.1
+  guarded startup.
+  - `POST /internal/v1/chat`: header `X-IMedora-Context: <AI-9 v1 token>`,
+    body `{"question", "device_id"?, "history"?, "agent"?}`, reply
+    `OrchestrationResult.public_dict()` (unchanged). HTTP status: 200
+    (SUCCESS / NOT_FOUND / DATA_CONFLICT), 400 invalid input or scope
+    fields in the body, 401 missing/invalid/expired/replayed context, 403
+    denied, 413 body too large (default 256 KiB, checked on the bytes
+    received), 415 not JSON, 502 tool error, 503 timeout / busy / not
+    ready / replay storage full, 500 generic. Every response has a
+    server-generated `X-Request-ID`; `X-Correlation-ID` is the trusted
+    token's. No tracebacks, `/docs` and `/openapi.json` are disabled.
+  - `GET /health/live` (process up), `GET /health/ready` (guarded startup
+    passed, verifier configured, replay storage has room, not shutting
+    down). Neither exposes configuration.
+  - Startup = the AI-11.1 guarded startup (fail fast; production refuses
+    mocks, an injected verifier, missing keys, a mock document index).
+    *Slow-sender protection (M-2)*, three layers:
+    1. connection: a connection that keeps the server waiting on its peer
+       is closed after `AI_HTTP_HEADER_TIMEOUT_SECONDS` (default 5):
+       request headers not complete (also idle connections and the next
+       request on a kept-alive connection), or - review H-1 - a request
+       already answered before its body was read (401, 413, 415, 408, 503,
+       a route without a body) whose body is still pending; later bytes
+       never restart the deadline (`ai/service/protocol.py`; uvicorn alone
+       has neither deadline). uvicorn limits open connections
+       (`AI_HTTP_MAX_CONNECTIONS`, 64).
+    2. admission: the context token is fully verified FROM THE HEADER
+       (canonical form, AI-9 signature/issuer/audience/expiry, not already
+       used) before a slot is taken or a body byte is read
+       (`ReplayGuardVerifier.admit`). Unauthenticated peers get 401 and
+       never hold a slot. No slot free: 503, the token is NOT used up (the
+       caller may retry with it).
+    3. slot + claim (review M-1): an admitted request takes one of
+       `AI_HTTP_MAX_CONCURRENT_REQUESTS` slots and its token is consumed
+       at that moment (`ReplayGuardVerifier.claim`), so a request that then
+       fails (415, 413, 408, invalid JSON, client gone) cannot be repeated
+       with the same token to hold a slot again; the handler's `verify()`
+       redeems the claim exactly once, re-running every check.
+    4. body: it must arrive within `AI_HTTP_BODY_READ_TIMEOUT_SECONDS` (408)
+       and within `AI_HTTP_MAX_BODY_BYTES` (413); an incomplete body (client
+       gone) is 400; the slot is released on every path exactly once.
+    Residual: a holder of valid signed tokens (i.e. the backend) can still
+    occupy a slot for up to the body deadline - once per token. Agent and HTTP timeouts;
+    graceful shutdown closes the worker pools. The access log records the
+    route template (or the re-quoted raw path), never the decoded path.
+  - *Key rotation* (`ai/runtime/trust.py`): `AI_AUTH_PUBLIC_KEY_FILE`
+    (current) plus optional `AI_AUTH_PREVIOUS_PUBLIC_KEY_FILES`
+    (comma-separated, at most 3). Same v1 protocol; only a signature
+    failure moves on to the next key. Absolute paths to Ed25519 PUBLIC
+    keys only - a relative path, a private key or another key type stops
+    startup with `AUTH_NOT_CONFIGURED`.
+  - *Canonical tokens*: the AI-9 verifier tolerates surrounding
+    whitespace and lenient base64, so different strings could verify as
+    the same token (found by the AI-11.2 audit: replays over real HTTP
+    with a trailing `\xa0`/`\x85` byte or altered unused signature bits).
+    The service accepts exactly one representation - base64url without
+    padding, nothing around it, every segment re-encoding to itself - and
+    refuses anything else before verification (`non-canonical token`).
+    This is the encoding the AI-9 contract already specifies.
+  - *Replay protection*: each token is accepted once. Its identity is the
+    SHA-256 of the exact signed portion (`v1.` + payload), never the raw
+    token string; the digest is kept until the token's `expires_at`,
+    atomically, in bounded storage (`AI_AUTH_REPLAY_CACHE_MAX_ENTRIES`,
+    full -> 503, fail closed). Tokens are refused from `expires_at` on (the AI-9
+    30-second post-expiry tolerance is not applied). **Limits:** the
+    storage is in ONE process's memory - no protection across processes,
+    workers, containers or replicas, and none across a restart (a token
+    captured before a restart can be used once more until it expires).
+    Hence one uvicorn worker per instance. The backend must sign a new
+    token for every HTTP request, including retries.
+  - *Docker*: `ai/Dockerfile` (production by default, non-root, read-only
+    files, one worker, no key or `.env` in the image - `/.dockerignore`).
+    `docker-compose.yml`: no service receives the root `.env`; frontend
+    gets nothing, backend an allowlist (`DATABASE_URL`, `IMEDORA_AI_URL`).
+    The ai service reads its configuration (LLM key included) ONLY from
+    the dedicated, gitignored `deploy/ai/.env` (template
+    `deploy/ai/env.example`); nothing AI-related is interpolated from the
+    root `.env`, and `AI_ENVIRONMENT=production` and the key path are
+    fixed. No published port (backend-only `ai_internal` network), the
+    backend's public key (`deploy/ai/keys/backend_context_public.pem`)
+    mounted read-only as a single file, read-only root filesystem,
+    `cap_drop: ALL`. Requires Compose v2.24+.
+    **Docker has NOT been built or run**: the dev machine has no Docker,
+    no WSL and virtualization disabled in firmware. Validated instead,
+    and labelled as such: the build context computed from
+    `.dockerignore` (no `.env`, key or secrets file reaches it or the
+    image), and the image's CMD run as a process on an image-equivalent
+    copy of the files with the compose/Dockerfile environment
+    (production refuses the shipped template, mocks, and today's missing
+    data provider / embeddings / mock index; test mode serves, rejects,
+    shuts down gracefully, logs no secrets). The image does not install
+    `sentence-transformers`, so `EMBEDDING_PROVIDER=local` cannot work in
+    it as built.
+    **User action:** move the AI settings (`LLM_*`) out of the root `.env`
+    into `deploy/ai/.env` (containers) or `ai/.env` (local development);
+    they are no longer read from the root `.env` by anything in the AI path.
+  - *Security audit log* (`ai/security/audit.py`, AI-9 file changed with
+    explicit approval): every `log_security_event` value is escaped
+    centrally (`\\`, `=` -> `\x3d`, `\n`/`\r`/`\t`, other control, format
+    and separator characters -> `\xNN`/`\uNNNN`, capped at 200 chars), so
+    a client-chosen JSON key or an LLM-chosen tool name can never end the
+    line or forge a `key=value` field. `ai/integration/handler.py` (also
+    approved) repeats only well-formed unknown field names and counts the
+    rest. Event names, codes, levels and the structured `extra` shape are
+    unchanged.
+  - *Fail-closed guard*: a missing, blank, oversized or non-text token is
+    always refused, even if the wrapped verifier would accept it, and only
+    a verifier-minted `TrustedAuthContext` is ever accepted.
+  - Not changed: the AI-9 token format and cryptography,
+    `ai/security/verification.py`, the authorization engine, scoping,
+    `ai/grounding/`, the orchestrator, tools, `ChatResponse`, `public_dict`.
+  - Deferred (documented, not in AI-11.2): distributed replay storage,
+    Docker secrets instead of an env file (values in `deploy/ai/.env`
+    appear in `docker inspect`), runtime-only image requirements and a
+    digest-pinned base image, PEM-independent duplicate-key comparison,
+    orchestrator pool sizing, real providers and embeddings.
+  - Tests: `test_trust.py` (72), `test_http_service.py` (80),
+    `test_deployment_config.py` (14), `test_security_audit_log.py` (37).
 - **Phase AI-11 – AI-12 (next):** Knowledge, Analytics and Report agents;
   orchestrator routing.
 - **Phase AI-13:** evaluation framework.
 - **Phase AI-14:** CLI.
 - **Phase AI-15:** final integration test.
 
-**1003 tests: 998 passing and 5 skipped** (the opt-in real-provider tests)
+**1206 tests: 1201 passing and 5 skipped** (the opt-in real-provider tests)
 against the mock implementation, no external services required. Passing
 tests show what the code guarantees with a scripted mock model; they do
 not show how a real model behaves.

@@ -4,6 +4,15 @@
 # This file defines the future service topology. No services are
 # implemented yet — build contexts and images will be added once
 # each service has a working starter application.
+#
+# Environment (Phase AI-11.2): no service receives the root .env.
+# - frontend: nothing.
+# - backend: an explicit allowlist (DATABASE_URL is interpolated from
+#   the shell / root .env - it is the one value the backend requires).
+# - ai: its runtime configuration, including the LLM API key, comes
+#   ONLY from the dedicated, gitignored ./deploy/ai/.env (template:
+#   deploy/ai/env.example). No AI value is interpolated from the root
+#   .env, so AI credentials left there never reach any container.
 # ------------------------------------------------------------------
 version: "3.9"
 
@@ -13,8 +22,8 @@ services:
       context: ./frontend
     ports:
       - "3000:3000"
-    env_file:
-      - .env
+    # No env_file: the browser-facing container never receives the root .env
+    # (database URL, AI credentials). Add explicit public build variables here when needed.
     depends_on:
       - backend
     # Not yet implemented — placeholder service definition.
@@ -24,22 +33,52 @@ services:
       context: ./backend
     ports:
       - "8000:8000"
-    env_file:
-      - .env
+    environment:            # explicit allowlist
+      DATABASE_URL: ${DATABASE_URL:-}
+      IMEDORA_AI_URL: http://ai:8100
     depends_on:
       - database
+      - ai
+    networks:
+      - default
+      - ai_internal         # the only service that can reach the AI
     # Not yet implemented — placeholder service definition.
+    # The backend's PRIVATE context-signing key belongs here only (never in the ai service).
 
   ai:
     build:
-      context: ./ai
-    ports:
-      - "8100:8100"
+      context: .            # the code is the `ai` package (see ai/Dockerfile)
+      dockerfile: ai/Dockerfile
+    # No `ports:` — never published to the host; reachable only by the backend over ai_internal.
+    expose:
+      - "8100"
+    # AI runtime configuration (LLM_*, DATA_PROVIDER, EMBEDDING_*, AI_AUTH_ISSUER/AUDIENCE, ...) from the
+    # dedicated AI file only - never interpolated from the root .env. Missing file -> the container starts with
+    # mock defaults, which production refuses (fail closed). Requires Compose v2.24+ (env_file `required`).
     env_file:
-      - .env
-    depends_on:
-      - backend
-    # Not yet implemented — placeholder service definition.
+      - path: ./deploy/ai/.env
+        required: false
+    environment:            # fixed values; these override the file and are not configurable from outside
+      AI_ENVIRONMENT: production
+      BACKEND_API_BASE_URL: http://backend:8000
+      AI_AUTH_PUBLIC_KEY_FILE: /run/imedora/keys/backend_context_public.pem
+    volumes:
+      # The backend's PUBLIC verification key only, read-only, single file (never a directory, never a private key).
+      - type: bind
+        source: ./deploy/ai/keys/backend_context_public.pem
+        target: /run/imedora/keys/backend_context_public.pem
+        read_only: true
+        bind:
+          create_host_path: false
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - "no-new-privileges:true"
+    networks:
+      - ai_internal         # not on the default network: frontend and database cannot reach it
 
   database:
     image: postgres:16
@@ -52,6 +91,9 @@ services:
       - "5432:5432"
     volumes:
       - db_data:/var/lib/postgresql/data
+
+networks:
+  ai_internal: {}           # backend <-> ai only (not `internal: true`: the AI needs egress to its LLM provider)
 
 volumes:
   db_data:

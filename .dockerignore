@@ -1,0 +1,46 @@
+# Build context hygiene (Phase AI-11.2). The AI image is built from the repository root
+# (docker build -f ai/Dockerfile .), so everything not needed is excluded - above all secrets.
+
+# Environment files and key material must never enter an image.
+.env
+**/.env
+**/.env.*
+!**/.env.example
+**/*.pem
+**/*.key
+**/*.p12
+secrets/
+deploy/
+
+# Local tooling and caches
+.git/
+.venv/
+**/__pycache__/
+**/*.pyc
+.pytest_cache/
+**/node_modules/
+
+# Not part of the AI service image
+mobile/
+frontend/
+docs/
+tests/
+ai/tests/
+
+# AI-10.1 cross-lingual evaluation harness: evaluation only, never part of the AI image
+# (no production module imports ai.evaluation). Artifacts, private review data and model files stay out too.
+ai/evaluation/
+evaluation-artifacts/
+evaluation-private/
+imedora-model-cache/
+**/models--*/
+**/*.safetensors
+**/*.onnx
+**/*.gguf
+**/*.ckpt
+**/*.pt
+**/*.pth
+**/pytorch_model*.bin
+**/*roster*.csv
+**/*roster*.json
+**/*roster*.xlsx

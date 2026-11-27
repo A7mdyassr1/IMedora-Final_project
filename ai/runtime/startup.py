@@ -92,6 +92,8 @@ class StartupDiagnostics:
 class StartupResult:
     handler: Any
     diagnostics: StartupDiagnostics
+    replay_cache: Any = None  # ai.runtime.trust.TokenReplayCache guarding this handler's tokens
+    verifier: Any = None      # the ReplayGuardVerifier the handler uses (its admit() is the HTTP pre-check)
 
 
 @dataclass
@@ -141,20 +143,25 @@ def start_ai_runtime(verifier: Any = None, *, timeout_seconds: float = 120.0) ->
         if violations:
             _fail(settings, resolution, components, violations)
 
+    # AI-11.2: the verifier is the AI-9 Ed25519 check under the current + previous backend keys, wrapped in
+    # single-use (replay) protection - built here from configuration; production never accepts an injected one.
+    from ai.runtime.trust import ReplayGuardVerifier, TokenReplayCache, TrustSettings, build_trusted_verifier
+    from ai.security.errors import AuthConfigurationError
     if verifier is None:
-        from ai.security.errors import AuthConfigurationError
-        from ai.security.settings import build_verifier
         try:
-            verifier = build_verifier()
+            verifier, replay_cache = build_trusted_verifier()
         except AuthConfigurationError as exc:  # its messages carry no key material
             raise StartupError("AUTH_NOT_CONFIGURED", str(exc)) from None
+    else:  # development / test only (production refused it above)
+        replay_cache = TokenReplayCache(TrustSettings().replay_cache_max_entries)
+        verifier = ReplayGuardVerifier(verifier, replay_cache)
 
     from ai.integration.handler import build_request_handler
     handler = build_request_handler(verifier, llm=components.llm, provider=components.data_provider,
                                     timeout_seconds=timeout_seconds)
     diagnostics = _diagnostics(settings, resolution, components, "passed" if production else "not_required")
     logger.info(diagnostics.log_line(), extra={"startup": diagnostics.log_fields()})
-    return StartupResult(handler, diagnostics)
+    return StartupResult(handler, diagnostics, replay_cache, verifier)
 
 
 def build_guarded_request_handler(verifier: Any = None, *, timeout_seconds: float = 120.0) -> Any:

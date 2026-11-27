@@ -2,8 +2,8 @@
 
 - AI_ENVIRONMENT defaults to "test" (an explicitly exported value is kept): no env file is read, so the
   suite never depends on the working directory, the root .env or ai/.env.
-- Provider settings exported in the developer's shell (LLM_*, DATA_PROVIDER, EMBEDDING_*...) and
-  AI_ENV_FILE are removed for the test process, so no real credential can reach a test. The opt-in
+- Provider settings exported in the developer's shell (LLM_*, DATA_PROVIDER, EMBEDDING_*...), AI_ENV_FILE,
+  AI_AUTH_* and AI_HTTP_* are removed for the test process, so no real credential can reach a test. The opt-in
   real-model run (IMEDORA_REAL_MODEL_TEST=1) keeps them: it needs
       AI_ENV_FILE=<absolute path to ai/.env>   (or the settings exported)
 - Settings and the services built from them are re-read for every test, so a test that changes the
@@ -23,7 +23,10 @@ REAL_MODEL_RUN = os.environ.get("IMEDORA_REAL_MODEL_TEST") == "1"
 os.environ.setdefault(ENVIRONMENT_VARIABLE, "test")
 if not REAL_MODEL_RUN:
     for _name in list(os.environ):
-        if _name.upper() in AI_SETTING_NAMES or _name.upper() == ENV_FILE_VARIABLE:
+        _upper = _name.upper()
+        # AI-11.2: verifier (AI_AUTH_*) and HTTP (AI_HTTP_*) settings from the shell never reach tests either.
+        if (_upper in AI_SETTING_NAMES or _upper == ENV_FILE_VARIABLE
+                or _upper.startswith("AI_AUTH_") or _upper.startswith("AI_HTTP_")):
             del os.environ[_name]
 
 
