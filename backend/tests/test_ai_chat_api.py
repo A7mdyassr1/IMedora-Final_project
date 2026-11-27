@@ -6,7 +6,8 @@ contexts is checked on the AI side (ai/tests/test_backend_context_contract.py).
   see; that is checked before anything is sent.
 - The AI service gets only the question, the device and the history, plus a single-use context signed for
   the caller (X-IMedora-Context) whose scope is never wider than the backend's own rules. No key and no
-  token of the caller is sent. The chat's database connection is released while it waits.
+  token of the caller is sent unless AI_DATA_CALLBACKS_ENABLED is on (Decision 7: a read-only data token bound
+  to the request, revoked when it ends). The chat's database connection is released while it waits.
 - Off, unreachable or failing AI service: clean 503 / 502. Logs hold metadata only. No audit rows.
 
 Skipped unless TEST_DATABASE_URL is set; the fixtures remove everything they create.
@@ -16,6 +17,7 @@ import json
 import logging
 
 import httpx
+import jwt
 import pytest
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from sqlalchemy import text
@@ -177,7 +179,7 @@ def test_an_out_of_scope_denial_is_a_plain_answer(client, scene, ai):
 
 # ---- no credential leaves the backend; the DB connection is released while waiting ------------------------
 def test_no_caller_credential_reaches_the_ai_service_and_the_session_is_released(client, scene, ai):
-    """Decision 7's read-only callback token is not sent until the AI side has a BackendDataProvider (B9 CP3);
+    """With AI_DATA_CALLBACKS_ENABLED off (the default) no data token is sent (Decision 7);
     only the signed, single-use context is. The chat's database connection is released before the call."""
     d, sessions, seen = scene["d"], [], {}
 
@@ -205,6 +207,37 @@ def test_no_caller_credential_reaches_the_ai_service_and_the_session_is_released
     assert seen["chat_session_in_transaction"] is False
     assert seen["payload"] == {"question", "device_id", "history"}
     assert CONTEXT_HEADER.lower() in seen["headers"] and not {"authorization", "x-api-key", "cookie"} & seen["headers"]
+
+
+def test_with_callbacks_on_a_data_token_bound_to_the_request_is_sent_and_dies_with_it(client, scene, ai, monkeypatch):
+    """Decision 7: AI_DATA_CALLBACKS_ENABLED on -> engineers, technicians and admins get a read-only data token in
+    X-IMedora-Data-Token whose cid equals the signed context's correlation id. It works while the chat runs and is
+    refused (401) once the reply is in. Department users never get one."""
+    from app.core.ai_data_access import CORRELATION_HEADER, DATA_TOKEN_HEADER
+    from app.core.config import get_settings
+    monkeypatch.setattr(get_settings(), "ai_data_callbacks_enabled", True)
+    seen = {}
+
+    def respond(request, payload):
+        seen["token"] = request.headers.get(DATA_TOKEN_HEADER)
+        seen["cid"] = _context(request)["correlation_id"]
+        seen["during"] = client.get(f"{API}/devices", headers={"Authorization": f"Bearer {seen['token']}",
+                                                               CORRELATION_HEADER: seen["cid"]}).status_code
+        return httpx.Response(200, json=GOOD)
+
+    ai.respond = respond
+    assert _ask(client, scene["h"]["tech_h1"]).status_code == 200
+    payload = jwt.decode(seen["token"], options={"verify_signature": False})
+    assert (payload["cid"], payload["aud"], payload["scp"]) == (seen["cid"], "imedora-ai-data", "read")
+    assert seen["during"] == 200
+    after = client.get(f"{API}/devices", headers={"Authorization": f"Bearer {seen['token']}",
+                                                  CORRELATION_HEADER: seen["cid"]})
+    assert after.status_code == 401                                   # revoked when the chat ended
+
+    ai.respond = lambda rq, p: (seen.__setitem__("dept", rq.headers.get(DATA_TOKEN_HEADER)),
+                                httpx.Response(200, json=GOOD))[1]
+    assert _ask(client, scene["h"]["dept_icu"]).status_code == 200
+    assert seen["dept"] is None
 
 
 # ---- logs ------------------------------------------------------------------------------------------------

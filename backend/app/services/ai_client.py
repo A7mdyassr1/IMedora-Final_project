@@ -30,6 +30,7 @@ import httpx
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, ValidationError
 
 from app.core.ai_context import CONTEXT_HEADER, AiContextSigner
+from app.core.ai_data_access import DATA_TOKEN_HEADER
 from app.core.exceptions import AppError
 from app.schemas.ai import SourceType
 
@@ -51,6 +52,7 @@ class CallerContext:
     organization_id: str
     own_hospital_id: str
     organization_hospital_ids: Tuple[str, ...] = ()
+    correlation_id: Optional[str] = None   # shared by the signed context and the Decision 7 data token
 
 
 class AiUnavailableError(AppError):
@@ -121,10 +123,13 @@ class AiServiceClient:
         self._timeout = httpx.Timeout(timeout_seconds)
         self._transport = transport  # tests: httpx.MockTransport
 
-    def chat(self, payload: dict, caller: CallerContext) -> AiServiceReply:
-        """`payload`: question, device_id, history. `caller`: who asks (signed into a fresh context)."""
+    def chat(self, payload: dict, caller: CallerContext, data_token: Optional[str] = None) -> AiServiceReply:
+        """`payload`: question, device_id, history. `caller`: who asks (signed into a fresh context).
+        `data_token`: the Decision 7 read-only data token, sent in its own header (never in the body or a log)."""
         content = encode_request(payload)
         headers = {CONTEXT_HEADER: self._signer.token_for(**caller.__dict__), "Content-Type": "application/json"}
+        if data_token is not None:
+            headers[DATA_TOKEN_HEADER] = data_token
         try:
             with httpx.Client(base_url=self._base_url, timeout=self._timeout, transport=self._transport,
                               follow_redirects=False, trust_env=False) as http:

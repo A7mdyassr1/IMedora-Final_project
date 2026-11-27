@@ -255,3 +255,26 @@ def test_the_client_comes_from_the_settings(monkeypatch, tmp_path, caplog):
         assert ai_endpoint.get_ai_client() is None
     assert "AI assistant disabled" in caplog.text and "SECRET-KEY-MATERIAL" not in caplog.text
     ai_endpoint._signer.cache_clear()
+
+
+# ---- Decision 7: the data token travels in its own header, bound to the context's correlation id -----------
+def test_the_data_token_is_a_header_only_when_given_and_shares_the_correlation_id(caplog):
+    from app.core.ai_data_access import DATA_TOKEN_HEADER
+    seen = []
+
+    def handler(request):
+        seen.append(request)
+        return httpx.Response(200, json=GOOD)
+
+    cid = "bk-" + "c" * 32
+    caller = CallerContext(role="technician", user_id="u-1", organization_id="o-1", own_hospital_id="h-1",
+                           correlation_id=cid)
+    with caplog.at_level(logging.DEBUG):
+        _client(handler).chat({"question": "q"}, caller, data_token="DATA-TOKEN-SECRET-9")
+        _client(handler).chat({"question": "q"}, CALLER)
+    with_token, without = seen
+    assert with_token.headers[DATA_TOKEN_HEADER] == "DATA-TOKEN-SECRET-9"
+    assert b"DATA-TOKEN-SECRET-9" not in with_token.content                     # never in the body
+    assert _verify(with_token.headers[CONTEXT_HEADER])["correlation_id"] == cid
+    assert DATA_TOKEN_HEADER not in without.headers
+    assert "DATA-TOKEN-SECRET-9" not in caplog.text

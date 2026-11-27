@@ -36,9 +36,14 @@ class Settings(BaseSettings):
     jwt_algorithm: Literal["HS256", "HS384", "HS512"] = "HS256"
     # Default = one 8-hour hospital shift (Decision 2). Configurable via ACCESS_TOKEN_EXPIRE_MINUTES.
     access_token_expire_minutes: int = Field(default=480, ge=1, le=1440)
-    # Decision 7 (B9): the read-only token the backend gives the AI service for one chat request.
-    # "Short-lived, about 5 minutes"; capped at 15 so a misconfiguration cannot make it long-lived.
-    ai_token_expire_minutes: int = Field(default=5, ge=1, le=15)
+    # Decision 7: the read-only DATA token the backend gives the AI service for one chat request, so it can
+    # read data back through this API (app/core/ai_data_access.py). Off by default: an unused credential never
+    # leaves the backend. Turn on together with the AI's DATA_PROVIDER=backend.
+    ai_data_callbacks_enabled: bool = False
+    # Lifetime; never longer than AI_SERVICE_TIMEOUT_SECONDS (the token is also revoked when the chat ends).
+    ai_data_token_ttl_seconds: int = Field(default=60, ge=5, le=120)
+    # Callbacks one token may make (one chat request).
+    ai_data_token_max_calls: int = Field(default=60, ge=1, le=200)
 
     db_pool_size: int = Field(default=5, ge=1)
     db_max_overflow: int = Field(default=10, ge=0)

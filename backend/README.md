@@ -350,19 +350,26 @@ The Flutter app's requirements (Master Instructions section 5, `mobile/lib/featu
 - **Forgot password:** `POST /auth/forgot-password` `{email}` (or `identifier`), no sign-in. Every well-formed request gets `202` with the same message; the request is processed **after** the answer is sent (own session), so neither the answer nor its timing shows whether the account exists. IMedora has no e-mail service: for an account that can sign in, the organization's admins get one in-app `password_reset_requested` notification (not repeated while unread) and set a new password with `POST /users/{id}/reset-password`. Unknown or blocked accounts: nothing is stored. Audited (no actor). The account row is locked `FOR NO KEY UPDATE` (requests for two admins at once cannot deadlock). Limits: an organization's only admin cannot be helped this way (nobody else to notify); not rate limited (limit it at the reverse proxy).
 - **Device picker:** `GET /devices?q=` matches the device name, device code, serial number, QR identifier **and department name** (case-insensitive), inside the caller's scope.
 
-## Read-only AI token (B9 CP1)
+## Read-only AI data token (Decision 7)
 
-Decision 7: the AI service will read hospital data only by calling this API back **as the requesting user**, with a token the backend gives it for one chat request.
+The AI service reads hospital data only by calling this API back **as the requesting user**, with a data token the
+backend mints for one chat request. Full rules: `docs/api/ai-service-contract.md` §5.
 
-- **The token:** a normal token of that user plus `"scp": "read"`.
-  - It lives `AI_TOKEN_EXPIRE_MINUTES` (default 5, at most 15).
-  - It always carries the password stamp.
-  - It stops working, like any token, after a password change or reset, or when the user, their hospital or their organization is deactivated.
-  - Tokens from login carry no `scp`. Any other `scp` value is rejected (401).
-- **The guard:** `get_current_user`, which every signed-in endpoint uses, refuses a read-only token on any method other than GET / HEAD / OPTIONS: `403 read_only_token`, before the endpoint runs.
-  - A token that is invalid in any other way is still 401.
-  - GET requests see exactly what the user sees (same scope).
-- **Issued by** `create_ai_token()` (`app/core/security.py`), only for the AI service, by `/ai/chat` (below).
+- **Off by default:** `AI_DATA_CALLBACKS_ENABLED=true` turns it on (with the AI's `DATA_PROVIDER=backend`). Never
+  minted for department users.
+- **The token** (`create_ai_token`, `app/core/security.py`): the user's token plus `scp: "read"`,
+  `aud: "imedora-ai-data"`, a unique `jti`, and `cid` (the signed context's correlation id). Lifetime
+  `AI_DATA_TOKEN_TTL_SECONDS` (60) but never longer than `AI_SERVICE_TIMEOUT_SECONDS`; revoked when the chat ends.
+  A password change or reset, or deactivation, ends it like any token.
+- **The guard** (`check_ai_data_callback` in `app/api/deps.py`, run by `get_current_user` for such a token): GET
+  only (403 `read_only_token`); no department users and only allowlisted routes and query parameters
+  (403 `ai_route_not_allowed`, list in `app/core/ai_data_access.py`); `X-Correlation-ID` must equal `cid` and the
+  `jti` must be live and bound to that user (401); call budget `AI_DATA_TOKEN_MAX_CALLS` (60) per token, counted
+  atomically (429 `ai_budget_exceeded`). Then the normal scope rules (404 outside scope).
+- **One worker process** while callbacks are on: the token ledger lives in the process (another worker refuses
+  the token - fail closed).
+- **Logs:** one line per callback (user, `cid`, route template, parameter names, outcome) - never the token or
+  query values.
 
 ## AI assistant (B9, integrated with the AI-11.2 service)
 
@@ -380,8 +387,8 @@ Decision 7: the AI service will read hospital data only by calling this API back
    own hospital for engineers and technicians, every active hospital for admins, no hospital data for
    department users (general knowledge and documents only). The AI service enforces that scope on every tool
    call and accepts each context once.
-4. Decision 7's read-only callback token (above) is not sent until the AI service has a `BackendDataProvider`
-   (open item, see the contract §5).
+4. With `AI_DATA_CALLBACKS_ENABLED=true`, a read-only data token bound to the request (above) is sent in
+   `X-IMedora-Data-Token` (not for department users) and revoked as soon as the AI service has answered.
 
 **Errors:**
 - `503 ai_unavailable`: `AI_SERVICE_URL` is unset or its signing key unusable (the assistant is off), or the AI service is unreachable, slower than `AI_SERVICE_TIMEOUT_SECONDS` (default 30) or answering 5xx.
@@ -398,7 +405,7 @@ Decision 7: the AI service will read hospital data only by calling this API back
 - `AI_CONTEXT_PRIVATE_KEY_FILE` (absolute path) is required whenever `AI_SERVICE_URL` is set; `AI_CONTEXT_ISSUER` /
   `AI_CONTEXT_AUDIENCE` must match the AI's `AI_AUTH_ISSUER` / `AI_AUTH_AUDIENCE`. Key generation: the contract §6.
 
-**Logs:** metadata only (user, role, sizes, outcome, duration). Never the question, history, answer, signed context or key. No audit row (a chat changes no data).
+**Logs:** metadata only (user, role, sizes, outcome, duration, `ai_data_reads`). Never the question, history, answer, signed context, data token or key. No audit row (a chat changes no data).
 
 ## Planned API Domains
 
@@ -469,5 +476,6 @@ Decision 7: the AI service will read hospital data only by calling this API back
 - **B9 (AI proxy)** on `feature/backend-b9-jana`, in progress (plan `B9_PLAN.md`):
   - **Checkpoint 1:** the read-only AI token and its guard (Decision 7, conditions 1 and 4; the guard deferred from B3.1).
   - **Checkpoint 2:** `POST /ai/chat` proxy, built against the proposed AI service contract (`docs/api/ai-service-contract.md`, team decisions 2026-11-26).
-  - **Checkpoints 3–4** (the data endpoints for `BackendDataProvider`; cross-scope and prompt-injection tests against the real AI service) need the AI owner.
+  - **Checkpoint 3 (Decision 7, integration branch):** the data token (`aud`, `jti`, `cid`, short lifetime), the callback allowlist, correlation binding, per-token call budget and revocation; the AI's `BackendDataProvider` uses existing endpoints only.
+  - **Checkpoint 4** (cross-scope and prompt-injection tests against the real AI service with PostgreSQL) still needs a test database.
   - No schema change and no migration.

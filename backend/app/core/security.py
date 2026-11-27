@@ -2,7 +2,7 @@
 import hashlib
 import hmac
 import uuid
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from functools import lru_cache
 from typing import Optional, Tuple
@@ -59,25 +59,42 @@ def stamp_matches(token_stamp: Optional[str], password_hash: str) -> bool:
     return hmac.compare_digest(token_stamp.encode(), password_stamp(password_hash).encode())
 
 
-# ---- read-only AI token (Decision 7, B9) -------------------------------------------------
-# For one chat request the backend gives the AI service a token of the requesting user that can
-# only READ, through the normal endpoints and their scope checks (conditions 1, 2 and 4). It is a
-# normal token plus `scp = "read"`, with a short lifetime and a mandatory password stamp. Tokens
-# from login carry no `scp`. Any other `scp` value is rejected, so a future scope can never be
-# mistaken for a full token by this code.
+# ---- read-only AI data token (Decision 7) ------------------------------------------------
+# For one chat request the backend gives the AI service a token of the requesting user that can only READ
+# a fixed list of routes (app/core/ai_data_access.py) through the normal endpoints and their scope checks.
+# It is a normal token plus `scp = "read"`, `aud = imedora-ai-data`, a unique `jti` (call budget and
+# revocation) and `cid` (the signed AI context's correlation id, which every callback must repeat in
+# X-Correlation-ID). Short-lived, with a mandatory password stamp. Login tokens carry no `scp` and no `aud`;
+# any other `scp` or `aud` value is rejected, so neither kind can pass for the other.
 SCOPE_CLAIM = "scp"
 READ_ONLY_SCOPE = "read"
+AUDIENCE_CLAIM = "aud"
+JTI_CLAIM = "jti"
+CID_CLAIM = "cid"
 
 
 @dataclass(frozen=True)
 class TokenClaims:
     user_id: uuid.UUID
     password_stamp: Optional[str]
-    scope: Optional[str] = None  # None = a normal (full) token; READ_ONLY_SCOPE = the AI token
+    scope: Optional[str] = None  # None = a normal (full) token; READ_ONLY_SCOPE = the AI data token
+    jti: Optional[str] = None
+    cid: Optional[str] = None
 
     @property
     def read_only(self) -> bool:
         return self.scope == READ_ONLY_SCOPE
+
+
+@dataclass(frozen=True)
+class AiDataToken:
+    token: str = field(repr=False)
+    jti: str
+    cid: str
+    expires_in: int
+
+    def __repr__(self) -> str:  # never the token
+        return f"AiDataToken(jti={self.jti!r}, cid={self.cid!r}, expires_in={self.expires_in})"
 
 
 def create_access_token(user_id: uuid.UUID, password_hash: Optional[str] = None) -> Tuple[str, int]:
@@ -94,34 +111,61 @@ def create_access_token(user_id: uuid.UUID, password_hash: Optional[str] = None)
     return token, s.access_token_expire_minutes * 60
 
 
-def create_ai_token(user_id: uuid.UUID, password_hash: str) -> Tuple[str, int]:
-    """The read-only token of `user_id` for the AI service (Decision 7). Returns (token,
-    expires_in_seconds). The password stamp is mandatory: a password change or reset invalidates
-    it like any other token, and deactivation does too (checked on every request)."""
+def ai_data_token_ttl_seconds() -> int:
+    """AI_DATA_TOKEN_TTL_SECONDS, never longer than the backend waits for the AI service."""
+    s = get_settings()
+    return max(1, min(s.ai_data_token_ttl_seconds, int(s.ai_service_timeout_seconds)))
+
+
+def create_ai_token(user_id: uuid.UUID, password_hash: str, correlation_id: str) -> AiDataToken:
+    """The read-only data token of `user_id` for ONE AI chat request (Decision 7). `correlation_id` is the
+    signed AI context's. The password stamp is mandatory: a password change or reset invalidates it like any
+    other token, and deactivation does too (checked on every request). The caller registers the `jti` in the
+    ledger (app/core/ai_data_access.py) and revokes it when the chat ends."""
+    from app.core.ai_data_access import CID_PATTERN, DATA_TOKEN_AUDIENCE
+    if not CID_PATTERN.fullmatch(correlation_id or ""):
+        raise ValueError("correlation_id must be a backend correlation id (bk-<32 hex>)")
     s = get_settings()
     now = datetime.now(timezone.utc)
-    claims = {"sub": str(user_id), "iat": now, "exp": now + timedelta(minutes=s.ai_token_expire_minutes),
-              STAMP_CLAIM: password_stamp(password_hash), SCOPE_CLAIM: READ_ONLY_SCOPE}
+    ttl = ai_data_token_ttl_seconds()
+    jti = uuid.uuid4().hex
+    claims = {"sub": str(user_id), "iat": now, "exp": now + timedelta(seconds=ttl),
+              STAMP_CLAIM: password_stamp(password_hash), SCOPE_CLAIM: READ_ONLY_SCOPE,
+              AUDIENCE_CLAIM: DATA_TOKEN_AUDIENCE, JTI_CLAIM: jti, CID_CLAIM: correlation_id}
     token = jwt.encode(claims, s.jwt_secret_key.get_secret_value(), algorithm=s.jwt_algorithm)
-    return token, s.ai_token_expire_minutes * 60
+    return AiDataToken(token=token, jti=jti, cid=correlation_id, expires_in=ttl)
 
 
 def decode_token(token: str) -> TokenClaims:
+    from app.core.ai_data_access import CID_PATTERN, DATA_TOKEN_AUDIENCE, JTI_PATTERN
     s = get_settings()
     try:
         payload = jwt.decode(
             token,
             s.jwt_secret_key.get_secret_value(),
             algorithms=[s.jwt_algorithm],  # pinned: rejects alg=none and algorithm swaps
-            options={"require": ["exp", "sub"]},
+            options={"require": ["exp", "sub"], "verify_aud": False},  # audience checked below, per token kind
         )
         stamp = payload.get(STAMP_CLAIM)
         scope = payload.get(SCOPE_CLAIM)
-        if scope is not None and scope != READ_ONLY_SCOPE:
+        if scope is None:
+            # A login token: none of the data-token claims may appear on it.
+            if any(k in payload for k in (AUDIENCE_CLAIM, JTI_CLAIM, CID_CLAIM)):
+                raise ValueError("unexpected claims on a login token")
+            jti = cid = None
+        elif scope == READ_ONLY_SCOPE:
+            if payload.get(AUDIENCE_CLAIM) != DATA_TOKEN_AUDIENCE:
+                raise ValueError("wrong audience")
+            jti, cid = payload.get(JTI_CLAIM), payload.get(CID_CLAIM)
+            if not (isinstance(jti, str) and JTI_PATTERN.fullmatch(jti)):
+                raise ValueError("invalid jti")
+            if not (isinstance(cid, str) and CID_PATTERN.fullmatch(cid)):
+                raise ValueError("invalid cid")
+        else:
             raise ValueError("unknown token scope")
         return TokenClaims(user_id=uuid.UUID(payload["sub"]), password_stamp=stamp if isinstance(stamp, str) else None,
-                           scope=scope)
-    except (jwt.PyJWTError, ValueError, KeyError, TypeError):
+                           scope=scope, jti=jti, cid=cid)
+    except (jwt.PyJWTError, ValueError, KeyError, TypeError, AttributeError):
         raise UnauthorizedError("Invalid or expired token.")
 
 

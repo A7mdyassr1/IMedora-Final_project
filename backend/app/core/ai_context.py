@@ -139,14 +139,15 @@ class AiContextSigner:
         return f"{TOKEN_VERSION}.{payload_b64}.{b64url(signature)}"
 
     def token_for(self, *, role: str, user_id: str, organization_id: str, own_hospital_id: str,
-                  organization_hospital_ids: Sequence[str] = ()) -> str:
-        """A fresh, single-use token for one HTTP request to the AI service.
+                  organization_hospital_ids: Sequence[str] = (), correlation_id: Optional[str] = None) -> str:
+        """A fresh, single-use token for one HTTP request to the AI service. `correlation_id`: the request's
+        (bk-<hex>), shared with the Decision 7 data token; a new one is generated when omitted.
 
         If an administrator's organization has so many hospitals that the token would exceed what the
         AI accepts, the context is narrowed to their own hospital: never wider, and the chat still works."""
         common = dict(role=role, user_id=user_id, organization_id=organization_id, own_hospital_id=own_hospital_id,
                       issuer=self.issuer, audience=self.audience, issued_at=self._clock(),
-                      ttl_seconds=self.ttl_seconds)
+                      ttl_seconds=self.ttl_seconds, correlation_id=correlation_id)
         token = self.sign(build_context(organization_hospital_ids=organization_hospital_ids, **common))
         if len(token) > MAX_TOKEN_LENGTH:
             token = self.sign(build_context(organization_hospital_ids=[own_hospital_id], **common))
