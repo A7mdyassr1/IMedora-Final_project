@@ -16,6 +16,7 @@ from app.api.router import api_v1_router
 from app.core.config import get_settings
 from app.core.database import check_database_connection, dispose_engine, safe_database_url
 from app.core.exceptions import register_exception_handlers
+from app.core.request_logging import RequestLogMiddleware
 from app.middleware.upload_limit import UploadSizeLimitMiddleware
 from app.core.logging_config import setup_logging
 
@@ -62,6 +63,10 @@ def create_app() -> FastAPI:
         allow_methods=["*"],
         allow_headers=["*"],
     )
+
+    # One log line per request (request id, method, route template, status, duration) - never query values,
+    # headers or bodies. Added last = outermost, so it also sees CORS and upload-limit answers.
+    app.add_middleware(RequestLogMiddleware, api_prefix=settings.api_v1_prefix)
 
     register_exception_handlers(app)
     app.include_router(health.router)

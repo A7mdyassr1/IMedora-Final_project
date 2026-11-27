@@ -232,3 +232,14 @@ def test_the_ai_model_cache_is_mounted_read_only_and_never_downloaded():
     assert _git_ignored("deploy/ai/models/hub/version.txt")
     index = service("ai-index")
     assert "network_mode: none" in index and 'profiles: ["tools"]' in index
+
+
+def test_request_logs_carry_no_query_values():
+    """Access-log privacy: the backend container logs requests through its middleware (route templates, no query
+    values) instead of uvicorn's access log; both services keep httpx (full URLs at INFO) quiet."""
+    assert '"--no-access-log"' in BACKEND_DOCKERFILE
+    from ai.service.__main__ import configure_logging
+    import logging
+    configure_logging()
+    for name in ("httpx", "httpcore"):
+        assert logging.getLogger(name).getEffectiveLevel() >= logging.WARNING, name

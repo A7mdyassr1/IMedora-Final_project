@@ -133,7 +133,11 @@ def register_exception_handlers(app: FastAPI) -> None:
 
     @app.exception_handler(Exception)
     async def handle_unexpected(request: Request, exc: Exception):
-        logger.error("Unhandled exception on %s %s", request.method, request.url.path, exc_info=exc)
+        # The route TEMPLATE, never the concrete path or query (they carry ids and user text).
+        from app.core.config import get_settings
+        from app.core.request_logging import route_template
+        logger.error("Unhandled exception on %s %s", request.method,
+                     route_template(request.scope, get_settings().api_v1_prefix) or "unmatched", exc_info=exc)
         return JSONResponse(
             error_body("internal_error", "An unexpected error occurred."), status_code=500
         )

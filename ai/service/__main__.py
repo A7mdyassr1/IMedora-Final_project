@@ -19,6 +19,9 @@ def configure_logging() -> None:
     .llm) carry metadata only (see their modules) and are emitted at INFO."""
     logging.basicConfig(level=logging.WARNING, format=LOG_FORMAT)
     logging.getLogger("imedora").setLevel(logging.INFO)
+    # Decision 7: httpx would log each backend callback's full URL (query values included) at INFO.
+    for name in ("httpx", "httpcore"):
+        logging.getLogger(name).setLevel(logging.WARNING)
 
 
 def main() -> None:

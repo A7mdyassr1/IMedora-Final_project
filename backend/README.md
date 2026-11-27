@@ -73,6 +73,14 @@ Docs: `/docs`, `/redoc`. Health: `/health`, `/health/db`. Versioned prefix: `/ap
 
 Access rules: any logged-in user can read (always limited to their own organization). Hospitals, departments, locations and the organization itself are changed by `admin`. Devices and the device catalog (categories, manufacturers, models) are changed by `admin` or `biomedical_engineer`. Devices are never hard-deleted: `DELETE /devices/{id}` archives (decommissions) them.
 
+## Request logs (privacy)
+
+One line per request from `app/core/request_logging.py`: a server-generated request id (also returned as
+`X-Request-ID`), method, **route template** (`/api/v1/devices/{device_id}`), status and duration. Never the query
+string (search text), headers, tokens or bodies. uvicorn's own access log has every query value replaced with
+`[redacted]`; containers turn it off (`--no-access-log`). Unhandled errors log the route template, not the path.
+`httpx` / `httpcore` stay at WARNING (they would log full outbound URLs).
+
 ## Access scope (B3.1 CP3)
 
 Who can see and change what is decided in one place, `app/core/access.py`. The scope comes from the logged-in user's own database row, never from request parameters.
