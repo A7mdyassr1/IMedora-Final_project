@@ -1,3 +1,27 @@
-# IMedora Backend — Python dependencies
-# TODO: pin actual framework and library versions once chosen
-# (e.g. fastapi, uvicorn, sqlalchemy, alembic, pydantic, python-dotenv)
+# IMedora Backend - Python dependencies (exact pins)
+#
+# These exact versions were installed and the full backend suite was run against them,
+# including the PostgreSQL integration tests, on Python 3.11, 3.12 and 3.13 (B3.1, 2026-11-14).
+# Windows (win_amd64) wheels exist for every pin on those Python versions.
+#
+# Python 3.11 or newer is required (the code uses enum.StrEnum).
+# To upgrade: change one pin, run the full suite with TEST_DATABASE_URL set, then commit.
+# psycopg2-binary matches the driver the database/ layer already uses.
+
+fastapi==0.162.7
+starlette==1.10.0         # pulled in by fastapi; pinned so the tested pair stays together
+uvicorn[standard]==0.54.0
+SQLAlchemy==2.1.8
+psycopg2-binary==2.9.13
+pydantic==2.14.3
+pydantic-settings==2.16.3
+python-dotenv==1.2.4
+argon2-cffi==25.1.0       # password hashing (Argon2id)
+PyJWT==2.15.1             # access tokens
+# B5 (attachments, Decision 5) - tested on Python 3.11 / 3.12 / 3.13; win_amd64 wheels exist for each
+python-multipart==0.0.34  # multipart/form-data parsing for photo uploads (FastAPI UploadFile)
+Pillow==13.0.0            # checks JPEG / PNG from the content and removes EXIF / GPS metadata
+
+# testing
+pytest==8.4.2
+httpx==0.28.1             # the AI service client (B9) and FastAPI's TestClient

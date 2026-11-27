@@ -1,0 +1,119 @@
+"""
+Application settings - everything environment-driven, nothing hardcoded.
+
+Values come from real environment variables first, then from the
+repository-root `.env` (the same file database/ already uses). The
+database URL is a SecretStr so it can never leak through repr()/logs.
+"""
+from functools import lru_cache
+from pathlib import Path
+from typing import List, Literal, Optional
+
+from pydantic import Field, SecretStr, field_validator, model_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+# backend/app/core/config.py -> parents[3] is the repository root
+REPO_ROOT = Path(__file__).resolve().parents[3]
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_file=REPO_ROOT / ".env",
+        env_file_encoding="utf-8",
+        extra="ignore",  # the shared .env also holds variables for other services
+    )
+
+    app_name: str = "IMedora API"
+    app_version: str = "0.1.0"
+    app_env: Literal["development", "test", "production"] = "development"
+    api_v1_prefix: str = "/api/v1"
+
+    # Required: no default on purpose, the app must not start pointed at a guess.
+    database_url: SecretStr
+
+    # Required, no default: a default signing key would be a published secret.
+    jwt_secret_key: SecretStr
+    jwt_algorithm: Literal["HS256", "HS384", "HS512"] = "HS256"
+    # Default = one 8-hour hospital shift (Decision 2). Configurable via ACCESS_TOKEN_EXPIRE_MINUTES.
+    access_token_expire_minutes: int = Field(default=480, ge=1, le=1440)
+    # Decision 7 (B9): the read-only token the backend gives the AI service for one chat request.
+    # "Short-lived, about 5 minutes"; capped at 15 so a misconfiguration cannot make it long-lived.
+    ai_token_expire_minutes: int = Field(default=5, ge=1, le=15)
+
+    db_pool_size: int = Field(default=5, ge=1)
+    db_max_overflow: int = Field(default=10, ge=0)
+    db_pool_timeout: int = Field(default=30, ge=1)
+    db_connect_timeout: int = Field(default=5, ge=1)
+
+    # Comma-separated list, e.g. "http://localhost:3000,https://imedora.hospital.local"
+    cors_origins: str = "http://localhost:3000"
+
+    log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"] = "INFO"
+    log_json: bool = True
+
+    # Attachments (B5, Decision 5). Files are private: they are served only through the API.
+    # "local" is the only backend today; S3-compatible storage can be added behind the same
+    # interface (app/storage) without changing business logic.
+    storage_backend: Literal["local"] = "local"
+    # Back this directory up together with the database. Git-ignored when left at the default.
+    storage_dir: Path = REPO_ROOT / "storage" / "attachments"
+    max_upload_mb: int = Field(default=5, ge=1, le=50)
+
+    # AI assistant proxy (B9, Decision 7). The AI service runs on the internal network; the backend
+    # authenticates to it with AI_SERVICE_API_KEY. Unset AI_SERVICE_URL = the assistant is off (503).
+    ai_service_url: Optional[str] = None                      # e.g. http://ai:8100
+    ai_service_api_key: Optional[SecretStr] = None            # required when AI_SERVICE_URL is set
+    ai_service_timeout_seconds: float = Field(default=30, ge=1, le=120)
+    # Limits of POST /ai/chat (team decision 2026-11-26).
+    ai_question_max_chars: int = Field(default=2000, ge=1, le=10000)
+    ai_history_max_messages: int = Field(default=20, ge=0, le=100)
+    ai_history_message_max_chars: int = Field(default=4000, ge=1, le=20000)
+
+    @field_validator("log_level", mode="before")
+    @classmethod
+    def _upper_log_level(cls, value):
+        return value.upper() if isinstance(value, str) else value
+
+    @field_validator("database_url")
+    @classmethod
+    def _must_be_postgres(cls, value: SecretStr) -> SecretStr:
+        if not value.get_secret_value().startswith("postgresql"):
+            raise ValueError("DATABASE_URL must be a PostgreSQL URL (postgresql+psycopg2://...)")
+        return value
+
+    @field_validator("jwt_secret_key")
+    @classmethod
+    def _strong_secret(cls, value: SecretStr) -> SecretStr:
+        if len(value.get_secret_value()) < 32:
+            raise ValueError("JWT_SECRET_KEY must be at least 32 characters (see .env.example)")
+        return value
+
+    @field_validator("ai_service_url", mode="before")
+    @classmethod
+    def _http_url(cls, value):
+        if isinstance(value, str):
+            value = value.strip().rstrip("/") or None
+        if value is not None and not value.startswith(("http://", "https://")):
+            raise ValueError("AI_SERVICE_URL must start with http:// or https://")
+        return value
+
+    @model_validator(mode="after")
+    def _ai_key_with_url(self):
+        # Decision 7: the backend always authenticates to the AI service; never call it without a key.
+        if self.ai_service_url and not (self.ai_service_api_key and self.ai_service_api_key.get_secret_value()):
+            raise ValueError("AI_SERVICE_API_KEY is required when AI_SERVICE_URL is set")
+        return self
+
+    @property
+    def max_upload_bytes(self) -> int:
+        return self.max_upload_mb * 1024 * 1024
+
+    @property
+    def cors_origins_list(self) -> List[str]:
+        return [o.strip() for o in self.cors_origins.split(",") if o.strip()]
+
+
+@lru_cache
+def get_settings() -> Settings:
+    """Cached settings singleton - import this, don't construct Settings() directly."""
+    return Settings()
