@@ -24,15 +24,15 @@ UNCOMMENTED = "\n".join(line.split("#")[0] for line in COMPOSE.splitlines())
 
 
 def test_the_root_env_is_never_passed_and_only_ai_has_a_dedicated_env_file():
-    assert UNCOMMENTED.count("env_file") == 1 and "env_file" in service("ai")
-    assert "- path: ./deploy/ai/.env" in service("ai")
+    # The AI service and its one-off index job (same image, same configuration) are the only users.
+    assert UNCOMMENTED.count("env_file") == 2 and "env_file" in service("ai") and "env_file" in service("ai-index")
+    assert "- path: ./deploy/ai/.env" in service("ai") and "- path: ./deploy/ai/.env" in service("ai-index")
     assert not re.search(r"env_file:\s*\n\s*-\s*(path:\s*)?\.?/?\.env\b", UNCOMMENTED)
 
 
-def test_no_ai_value_is_interpolated_from_the_root_env():
-    # Compose interpolates ${...} from the shell and the ROOT .env: no AI setting may come from there.
-    for name in re.findall(r"\$\{([A-Z_]+)", UNCOMMENTED):
-        assert name == "DATABASE_URL", name
+def test_nothing_is_interpolated_from_the_root_env():
+    # Compose interpolates ${...} from the shell and the ROOT .env: no value may come from there (secrets are files).
+    assert not re.findall(r"\$\{([A-Z_]+)", UNCOMMENTED)
     assert "${" not in service("ai")
 
 
@@ -44,10 +44,12 @@ def test_ai_credentials_reach_only_the_ai_container():
 
 def test_backend_has_an_explicit_allowlist():
     backend = service("backend")
-    block = backend.split("environment:", 1)[1].split("depends_on:", 1)[0]
+    block = backend.split("environment:", 1)[1].split("secrets:", 1)[0]
     names = re.findall(r"^\s+([A-Z_]+):", block, flags=re.M)
-    assert names == ["DATABASE_URL", "AI_SERVICE_URL", "AI_CONTEXT_PRIVATE_KEY_FILE"]
-    assert "DATABASE_URL: ${DATABASE_URL:-}" in backend and "AI_SERVICE_URL: http://ai:8100" in backend
+    assert names == ["APP_ENV", "SECRETS_DIR", "STORAGE_DIR", "AI_SERVICE_URL", "AI_CONTEXT_PRIVATE_KEY_FILE",
+                     "AI_SERVICE_TIMEOUT_SECONDS", "AI_DATA_CALLBACKS_ENABLED"]
+    assert "AI_SERVICE_URL: http://ai:8100" in backend
+    assert not re.search(r"(DATABASE_URL|JWT_SECRET_KEY|PASSWORD)\s*:", block)   # secrets only as files
 
 
 def test_only_the_backend_holds_the_context_signing_key():
@@ -156,3 +158,77 @@ def test_an_empty_base_url_from_compose_means_not_set(monkeypatch):
                                  llm_provider="openai", llm_model="m", llm_api_key="k",
                                  llm_base_url="https://example.test/v1"))
     assert made["base_url"] == "https://example.test/v1"
+
+
+
+# ---- deployment readiness (integration): secrets, migrations, health, shutdown, storage --------------------
+BACKEND_DOCKERFILE = (ROOT / "backend" / "Dockerfile").read_text(encoding="utf-8")
+
+
+def test_secrets_are_files_from_a_git_ignored_directory():
+    top = COMPOSE.split("\nsecrets:\n", 1)[1].split("\nnetworks:", 1)[0]
+    assert re.findall(r"file: (\S+)", top) == ["./deploy/secrets/postgres_password", "./deploy/secrets/database_url",
+                                               "./deploy/secrets/jwt_secret_key"]
+    for name in ("postgres_password", "database_url", "jwt_secret_key"):
+        assert _git_ignored(f"deploy/secrets/{name}"), name
+    assert "deploy/" in DOCKERIGNORE                                  # never in a build context either
+    assert "POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password" in service("database")
+    assert not re.search(r"POSTGRES_PASSWORD\s*:", service("database"))
+    assert set(re.findall(r"^\s+- (\w+)$", service("backend").split("secrets:", 1)[1].split("depends_on:", 1)[0],
+                          flags=re.M)) == {"jwt_secret_key", "database_url"}
+    assert "secrets:" not in service("ai")                             # the AI gets no database or JWT secret
+
+
+def test_the_database_port_is_not_published_and_it_reports_health():
+    db = service("database")
+    assert "ports:" not in db and "pg_isready" in db
+
+
+def test_migrations_run_before_the_api_starts():
+    backend, migrate = service("backend"), service("migrate")
+    assert "target: migrate" in migrate and "alembic upgrade head" in migrate
+    assert re.search(r"migrate:\n\s+condition: service_completed_successfully", backend)
+    assert re.search(r"database:\n\s+condition: service_healthy", backend)
+    assert re.search(r"database:\n\s+condition: service_healthy", migrate)
+
+
+def test_attachments_are_persistent_and_containers_are_hardened():
+    backend = service("backend")
+    assert "STORAGE_DIR: /data/attachments" in backend and "- attachments:/data/attachments" in backend
+    for name in ("backend", "ai", "migrate"):
+        block = service(name)
+        assert re.search(r"^\s+read_only: true$", block, flags=re.M), name
+        assert "cap_drop:" in block and "no-new-privileges:true" in block, name
+
+
+def test_shutdown_and_timeouts_are_aligned():
+    backend, ai = service("backend"), service("ai")
+    assert "stop_grace_period: 40s" in backend and "--timeout-graceful-shutdown\", \"35\"" in BACKEND_DOCKERFILE
+    assert "stop_grace_period: 40s" in ai                      # the AI service's own graceful shutdown is 30 s
+    backend_wait = int(re.search(r'AI_SERVICE_TIMEOUT_SECONDS: "(\d+)"', backend).group(1))
+    agent = int(re.search(r'AI_HTTP_AGENT_TIMEOUT_SECONDS: "(\d+)"', ai).group(1))
+    request = int(re.search(r'AI_HTTP_REQUEST_TIMEOUT_SECONDS: "(\d+)"', ai).group(1))
+    assert agent < request < backend_wait                      # the AI never works on after the backend gave up
+
+
+def test_backend_image_is_non_root_single_worker_keyless_and_without_test_tools():
+    assert re.search(r"^USER 10002$", BACKEND_DOCKERFILE, flags=re.M)
+    assert '"--workers", "1"' in BACKEND_DOCKERFILE            # Decision 7 ledger is per process
+    copies = [line for line in BACKEND_DOCKERFILE.splitlines() if line.startswith("COPY")]
+    assert copies == ["COPY backend/requirements.txt /tmp/requirements.txt", "COPY alembic.ini /app/alembic.ini",
+                      "COPY database/migrations /app/database/migrations", "COPY backend/app /app/app"]
+    assert ".env" not in "\n".join(copies) and ".pem" not in BACKEND_DOCKERFILE
+    assert "grep -v" in BACKEND_DOCKERFILE and "pytest" in BACKEND_DOCKERFILE   # pytest filtered out
+    assert "HEALTHCHECK" in BACKEND_DOCKERFILE and "/health" in BACKEND_DOCKERFILE
+
+
+def test_the_ai_model_cache_is_mounted_read_only_and_never_downloaded():
+    ai = service("ai")
+    assert "target: /models" in ai and "source: ./deploy/ai/models" in ai
+    assert re.search(r"target: /app/ai/data/processed\n\s+read_only: true", ai)
+    for env in ("HF_HOME=/models", "HF_HUB_OFFLINE=1", "TRANSFORMERS_OFFLINE=1"):
+        assert env in DOCKERFILE, env
+    assert re.search(r"sentence-transformers==[\d.]+", DOCKERFILE) and re.search(r"torch==[\d.]+", DOCKERFILE)
+    assert _git_ignored("deploy/ai/models/hub/version.txt")
+    index = service("ai-index")
+    assert "network_mode: none" in index and 'profiles: ["tools"]' in index

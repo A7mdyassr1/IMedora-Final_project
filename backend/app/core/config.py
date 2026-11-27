@@ -5,6 +5,7 @@ Values come from real environment variables first, then from the
 repository-root `.env` (the same file database/ already uses). The
 database URL is a SecretStr so it can never leak through repr()/logs.
 """
+import os
 from functools import lru_cache
 from pathlib import Path
 from typing import List, Literal, Optional
@@ -128,5 +129,13 @@ class Settings(BaseSettings):
 
 @lru_cache
 def get_settings() -> Settings:
-    """Cached settings singleton - import this, don't construct Settings() directly."""
+    """Cached settings singleton - import this, don't construct Settings() directly.
+
+    SECRETS_DIR (e.g. /run/secrets in a container): a directory of one-file-per-setting secrets, named after the
+    setting in lower case (jwt_secret_key, database_url). Environment variables still take precedence."""
+    secrets_dir = os.environ.get("SECRETS_DIR", "").strip()
+    if secrets_dir:
+        if not Path(secrets_dir).is_dir():
+            raise ValueError("SECRETS_DIR does not name a directory")
+        return Settings(_secrets_dir=secrets_dir)
     return Settings()

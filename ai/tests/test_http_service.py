@@ -1455,3 +1455,11 @@ def test_a_trickling_peer_never_earns_a_fresh_deadline():
             assert protocol._peer_deadline is second                        # never restarted by bytes
     finally:
         loop.close()
+
+
+def test_the_agent_pool_matches_the_http_concurrency(backend_key, wiring):
+    """AI-11.2 audit F-04: every admitted request gets an agent worker at once (its timeout never runs while it
+    waits in a smaller pool)."""
+    with TestClient(create_app(settings=settings(max_concurrent_requests=6)), raise_server_exceptions=False) as c:
+        orchestrator = service_of(c).runtime.handler._orchestrator
+        assert orchestrator._pool._max_workers == 6

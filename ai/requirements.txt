@@ -10,7 +10,7 @@ fastapi==0.163.2
 starlette==1.10.0
 uvicorn==0.54.0
 h11==0.16.0           # ai/service/protocol.py relies on h11's connection states
-# Tests only (FastAPI TestClient transport), pinned
+# Runtime: BackendDataProvider's client for the backend API (Decision 7); also FastAPI's TestClient transport
 httpx==0.28.1
 # Optional - only if you turn on a real model / real embeddings:
 # anthropic            (LLM_PROVIDER=anthropic)

@@ -124,7 +124,9 @@ def create_app(verifier: Any = None, settings: Optional[ServiceSettings] = None)
         app.state.service = service
         # Fail fast: any configuration/guard error propagates and the server does not start.
         service.runtime = await asyncio.get_running_loop().run_in_executor(
-            None, lambda: start_ai_runtime(verifier, timeout_seconds=service_settings.agent_timeout_seconds))
+            None, lambda: start_ai_runtime(verifier, timeout_seconds=service_settings.agent_timeout_seconds,
+                                           # one agent worker per admitted request (AI-11.2 audit F-04)
+                                           agent_workers=service_settings.max_concurrent_requests))
         service.ready = True
         logger.info("http service ready max_concurrent=%s max_body_bytes=%s",
                     service_settings.max_concurrent_requests, service_settings.max_body_bytes)

@@ -61,3 +61,32 @@ def test_access_token_lifetime_is_configurable_within_bounds(monkeypatch):
 
 def test_log_level_is_case_insensitive():
     assert make(database_url=URL, log_level="debug").log_level == "DEBUG"
+
+
+def test_secrets_dir_supplies_secrets_without_environment_variables(tmp_path, monkeypatch):
+    """Docker secrets (deployment): JWT_SECRET_KEY and DATABASE_URL may come from files in SECRETS_DIR."""
+    from app.core.config import get_settings
+    (tmp_path / "jwt_secret_key").write_text("s" * 40, encoding="utf-8")
+    (tmp_path / "database_url").write_text("postgresql+psycopg2://u:p@database:5432/imedora", encoding="utf-8")
+    monkeypatch.delenv("JWT_SECRET_KEY", raising=False)
+    monkeypatch.delenv("DATABASE_URL", raising=False)
+    monkeypatch.setenv("SECRETS_DIR", str(tmp_path))
+    monkeypatch.setitem(Settings.model_config, "env_file", None)   # never the repository's real .env here
+    get_settings.cache_clear()
+    try:
+        s = get_settings()
+        assert s.jwt_secret_key.get_secret_value() == "s" * 40
+        assert s.database_url.get_secret_value().endswith("@database:5432/imedora")
+    finally:
+        get_settings.cache_clear()
+
+
+def test_a_missing_secrets_dir_is_refused(tmp_path, monkeypatch):
+    from app.core.config import get_settings
+    monkeypatch.setenv("SECRETS_DIR", str(tmp_path / "absent"))
+    get_settings.cache_clear()
+    try:
+        with pytest.raises(ValueError):
+            get_settings()
+    finally:
+        get_settings.cache_clear()

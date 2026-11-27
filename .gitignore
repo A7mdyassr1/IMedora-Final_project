@@ -10,6 +10,10 @@ __pycache__/
 # Public keys elsewhere are not ignored. (deploy/ai/.env is already covered by the .env rule above.)
 deploy/ai/keys/
 deploy/backend/keys/
+# Deployment secrets (docker compose `secrets:`: JWT secret, database URL / password) are never committed.
+deploy/secrets/
+# The AI embedding model cache mounted into the ai container (Hugging Face layout).
+deploy/ai/models/
 *.key
 *private*.pem
 *.p12

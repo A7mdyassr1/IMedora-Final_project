@@ -105,8 +105,10 @@ class _Components:
     violations: List[GuardViolation] = field(default_factory=list)
 
 
-def start_ai_runtime(verifier: Any = None, *, timeout_seconds: float = 120.0) -> StartupResult:
-    """Resolve configuration, enforce the production guard, log diagnostics, build the request handler."""
+def start_ai_runtime(verifier: Any = None, *, timeout_seconds: float = 120.0, agent_workers: int = 4) -> StartupResult:
+    """Resolve configuration, enforce the production guard, log diagnostics, build the request handler.
+    `agent_workers`: the orchestrator's thread pool; the HTTP service passes its concurrency limit, so an admitted
+    request never waits for a worker while its timeout runs."""
     resolution = resolve_settings_source()          # same rule get_settings() uses, plus the ignored-file scan
     production = resolution.environment is RuntimeEnvironment.PRODUCTION
     settings = get_settings()                       # what every factory will use (cached)
@@ -158,7 +160,7 @@ def start_ai_runtime(verifier: Any = None, *, timeout_seconds: float = 120.0) ->
 
     from ai.integration.handler import build_request_handler
     handler = build_request_handler(verifier, llm=components.llm, provider=components.data_provider,
-                                    timeout_seconds=timeout_seconds)
+                                    timeout_seconds=timeout_seconds, agent_workers=agent_workers)
     diagnostics = _diagnostics(settings, resolution, components, "passed" if production else "not_required")
     logger.info(diagnostics.log_line(), extra={"startup": diagnostics.log_fields()})
     return StartupResult(handler, diagnostics, replay_cache, verifier)

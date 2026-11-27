@@ -115,7 +115,7 @@ class AIRequestHandler:
 
 
 def build_request_handler(verifier: Optional[ContextVerifier] = None, llm: Any = None, provider: Any = None,
-                          timeout_seconds: float = 120.0) -> AIRequestHandler:
+                          timeout_seconds: float = 120.0, agent_workers: int = 4) -> AIRequestHandler:
     """Wiring: the configured verifier (fails closed if no backend key), LLM and data provider.
 
     Without a verifier, the one ai.runtime.trust.build_trusted_verifier() builds from AI_AUTH_* settings - AI-9
@@ -135,5 +135,6 @@ def build_request_handler(verifier: Optional[ContextVerifier] = None, llm: Any =
     if provider is None:
         from ai.services.data.factory import get_data_provider
         provider = get_data_provider()
-    orchestrator = Orchestrator(build_agent_registry(), build_registry(provider), llm, timeout_seconds=timeout_seconds)
+    orchestrator = Orchestrator(build_agent_registry(), build_registry(provider), llm, timeout_seconds=timeout_seconds,
+                                max_workers=agent_workers)
     return AIRequestHandler(verifier, orchestrator)
