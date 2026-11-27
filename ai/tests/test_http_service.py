@@ -296,7 +296,8 @@ def production(monkeypatch, tmp_path, **overrides):
     (data / "processed").mkdir(parents=True)
     (data / "processed" / "ingest_state.json").write_text('{"embedder": "local:emb", "documents": {}}')
     values = dict(LLM_PROVIDER="anthropic", LLM_MODEL="claude-test", LLM_API_KEY=SECRET, DATA_PROVIDER="backend",
-                  EMBEDDING_PROVIDER="local", EMBEDDING_MODEL="emb", AI_DATA_DIR=str(data))
+                  BACKEND_API_BASE_URL="http://backend:8000", EMBEDDING_PROVIDER="local", EMBEDDING_MODEL="emb",
+                  AI_DATA_DIR=str(data))
     values.update(overrides)
     for name, value in values.items():
         monkeypatch.setenv(name, value)
@@ -322,11 +323,11 @@ def test_production_with_a_mock_provider_does_not_start(monkeypatch, tmp_path, b
     assert code in exc.value.codes and SECRET not in str(exc.value)
 
 
-def test_production_without_a_real_data_provider_does_not_start(monkeypatch, tmp_path, backend_key):
-    production(monkeypatch, tmp_path)
+def test_production_without_a_backend_url_does_not_start(monkeypatch, tmp_path, backend_key):
+    production(monkeypatch, tmp_path, BACKEND_API_BASE_URL="")
     with pytest.raises(ProductionGuardError) as exc:
         start()
-    assert exc.value.codes == ("DATA_PROVIDER_UNAVAILABLE",)
+    assert "BACKEND_API_BASE_URL_INVALID" in exc.value.codes
 
 
 def test_production_without_a_real_llm_or_embedding_configuration_does_not_start(monkeypatch, tmp_path, backend_key):

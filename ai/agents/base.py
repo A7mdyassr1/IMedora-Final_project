@@ -61,3 +61,6 @@ class AgentRequest:
     device_id: Optional[str] = None
     history: Tuple[ChatMessage, ...] = field(default_factory=tuple)
     agent: Optional[str] = None  # explicit agent selection; validated, never trusted to grant anything
+    # Decision 7: the request's read-only data token (ai.services.data.backend_provider.DataCredential), from its
+    # own header - never from the payload. Used only by the data provider; never shown to agents or the model.
+    data_credential: Any = field(default=None, repr=False, compare=False)

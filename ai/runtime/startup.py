@@ -209,8 +209,9 @@ def _build_components(settings: Any, production: bool) -> _Components:
         return None
 
     out.llm = attempt("LLM_UNAVAILABLE", "LLM_PROVIDER", get_llm_service, (LLMNotConfiguredError,))
+    from ai.services.data.backend_provider import BackendProviderConfigError
     out.data_provider = attempt("DATA_PROVIDER_UNAVAILABLE", "DATA_PROVIDER", get_data_provider,
-                                (NotImplementedError,))
+                                (NotImplementedError, BackendProviderConfigError))
     runtime = attempt("EMBEDDING_UNAVAILABLE", "EMBEDDING_PROVIDER", get_rag_runtime,
                       (NotImplementedError, RuntimeError))
     if runtime is not None:

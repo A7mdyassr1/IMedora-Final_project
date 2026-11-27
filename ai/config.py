@@ -61,8 +61,14 @@ class AISettings(BaseSettings):
     # Vector store backend (Phase AI-6).
     vector_store_type: Literal["local", "pgvector", "qdrant"] = "local"
 
-    # Backend API base URL - only used once data_provider="backend" (not built yet).
-    backend_api_base_url: Optional[str] = None
+    # Backend data access (Decision 7) - used only when data_provider="backend" (BackendDataProvider): the AI
+    # reads hospital data back through the backend API with the per-request read-only data token.
+    backend_api_base_url: Optional[str] = None          # scheme://host[:port] only, e.g. http://backend:8000
+    backend_api_timeout_seconds: float = 5.0            # per call (connect/read/write/pool)
+    backend_api_max_response_bytes: int = 1_048_576     # per reply
+    backend_api_max_pages: int = 10                     # pages of 100 per list
+    backend_api_max_calls: int = 60                     # per chat request (the backend enforces its own budget too)
+    backend_api_retries: int = 1                        # only when the connection could not be made
 
     # Knowledge base + RAG (Phases AI-5/6). Folder layout under ai_data_dir:
     #   device_knowledge/  curated general knowledge (JSON)     manuals/  manufacturer manuals

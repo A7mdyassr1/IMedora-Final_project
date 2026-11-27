@@ -32,14 +32,15 @@ from ai.config import load_settings
 from ai.runtime.environment import EnvFileResolution, RuntimeEnvironment, resolve_environment
 from ai.runtime.errors import ProductionGuardError
 
-# Implementations allowed in production, by exact "module.QualName". A new real provider
-# (for example the future BackendDataProvider) must be added here explicitly.
+# Implementations allowed in production, by exact "module.QualName". A new real provider must be added here
+# explicitly.
 APPROVED_PRODUCTION_TYPES = {
     "llm": frozenset({
         "ai.services.llm.anthropic_llm.AnthropicLLMService",
         "ai.services.llm.openai_llm.OpenAILLMService",
     }),
-    "data_provider": frozenset(),  # no production DataProvider exists yet (the backend is not built)
+    # Decision 7: hospital data read back through the backend API with the per-request read-only data token.
+    "data_provider": frozenset({"ai.services.data.backend_provider.BackendDataProvider"}),
     "embedding": frozenset({"ai.services.rag.embeddings.LocalEmbeddingService"}),
 }
 
@@ -133,6 +134,12 @@ def check_settings(settings: Any, auth_settings: Any = None,
                                     "LLM_API_KEY is not set. Production requires it explicitly."))
     if settings.data_provider == "mock":
         v.append(GuardViolation(*_mock("DATA_PROVIDER")))
+    elif settings.data_provider == "backend":
+        from ai.services.data.backend_provider import BackendProviderConfigError, validate_base_url
+        try:
+            validate_base_url(settings.backend_api_base_url)
+        except BackendProviderConfigError as exc:
+            v.append(GuardViolation("BACKEND_API_BASE_URL_INVALID", "BACKEND_API_BASE_URL", str(exc)))
     if settings.embedding_provider == "mock":
         v.append(GuardViolation(*_mock("EMBEDDING_PROVIDER")))
     elif (settings.embedding_model or "").strip() in PLACEHOLDER_EMBEDDING_MODELS:

@@ -144,3 +144,19 @@ def test_an_admin_reads_across_the_organizations_hospitals(ai_service, signing_k
     wiring.replies(plan(("get_device", {"device_id": "dev-005"})), NO_MORE_TOOLS, "DEV-005 is an MRI Scanner.")
     r = ask(ai_service, _token(signing_key, "admin"), {"question": "Status of dev-005?"})
     assert r.status_code == 200 and any(name == "get_device" for name, _, _ in wiring.provider.calls)
+
+
+def test_a_backend_correlation_id_survives_the_real_verifier_and_binds_the_data_token(signing_key):
+    """Decision 7: the backend signs the context and mints the data token with ONE correlation id; the AI binds the
+    data token to the VERIFIED context's id, which must therefore be exactly what the backend put in."""
+    from ai.services.data.backend_provider import DataCredential
+    verifier, _ = build_trusted_verifier()
+    cid = "bk-" + "e" * 32
+    token = _signer(signing_key).token_for(role="technician", user_id="user-1", organization_id=ORG,
+                                           own_hospital_id=OWN, organization_hospital_ids=[OWN], correlation_id=cid)
+    trusted = verifier.verify(token)
+    assert trusted.correlation_id == cid
+    assert DataCredential("a.b.c", trusted.correlation_id).correlation_id == cid
+    # Without an explicit id the backend still generates one of the same form.
+    generated = verifier.verify(_token(signing_key, "technician")).correlation_id
+    assert DataCredential("a.b.c", generated).correlation_id == generated

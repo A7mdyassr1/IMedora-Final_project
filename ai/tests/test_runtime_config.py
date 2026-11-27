@@ -114,6 +114,7 @@ def real_production_env(monkeypatch, tmp_path, llm_provider="anthropic"):
     monkeypatch.setenv("LLM_MODEL", "claude-test-model")
     monkeypatch.setenv("LLM_API_KEY", SECRET_KEY)
     monkeypatch.setenv("DATA_PROVIDER", "backend")
+    monkeypatch.setenv("BACKEND_API_BASE_URL", "http://backend:8000")
     monkeypatch.setenv("EMBEDDING_PROVIDER", "local")
     monkeypatch.setenv("EMBEDDING_MODEL", "test-embedding-model")
     monkeypatch.setenv("AI_DATA_DIR", str(data_dir(tmp_path, "local:test-embedding-model")))
@@ -385,7 +386,8 @@ def settings(**values: Any) -> AISettings:
 
 
 REAL = dict(llm_provider="anthropic", llm_model="claude-test-model", llm_api_key=SECRET_KEY,
-            data_provider="backend", embedding_provider="local", embedding_model="test-embedding-model")
+            data_provider="backend", backend_api_base_url="http://backend:8000", embedding_provider="local",
+            embedding_model="test-embedding-model")
 
 
 def auth(tmp_path, **values):
@@ -468,8 +470,9 @@ def test_unknown_implementations_are_refused():
     assert codes(v) == ["UNAPPROVED_DATA_PROVIDER", "UNAPPROVED_EMBEDDING", "UNAPPROVED_LLM"]
 
 
-def test_no_production_data_provider_is_approved_yet():
-    assert APPROVED_PRODUCTION_TYPES["data_provider"] == frozenset()
+def test_only_the_backend_data_provider_is_approved():
+    assert APPROVED_PRODUCTION_TYPES["data_provider"] == frozenset(
+        {"ai.services.data.backend_provider.BackendDataProvider"})
 
 
 @pytest.mark.parametrize("index, expected", [
@@ -549,13 +552,33 @@ def test_production_with_one_mock_provider_is_refused(monkeypatch, tmp_path, pkg
     assert exc.value.codes == (code,)
 
 
-def test_production_with_real_configuration_is_blocked_only_by_the_missing_data_provider(
+def test_production_with_real_configuration_is_blocked_by_a_missing_backend_url(
         monkeypatch, tmp_path, pkg, fake_sentence_transformers):
     real_production_env(monkeypatch, tmp_path)
+    monkeypatch.delenv("BACKEND_API_BASE_URL", raising=False)
     with pytest.raises(ProductionGuardError) as exc:
         start_ai_runtime()
-    assert exc.value.codes == ("DATA_PROVIDER_UNAVAILABLE",)
-    assert "BackendDataProvider doesn't exist yet" in str(exc.value)
+    assert "BACKEND_API_BASE_URL_INVALID" in exc.value.codes
+    assert "BACKEND_API_BASE_URL is required" in str(exc.value)
+
+
+@pytest.mark.parametrize("url", ["ftp://backend", "http://user:pw@backend:8000", "http://backend:8000/api",
+                                 "http://backend:8000?x=1", "backend:8000"])
+def test_production_refuses_an_unusable_backend_url(monkeypatch, tmp_path, pkg, fake_sentence_transformers, url):
+    real_production_env(monkeypatch, tmp_path)
+    monkeypatch.setenv("BACKEND_API_BASE_URL", url)
+    with pytest.raises(ProductionGuardError) as exc:
+        start_ai_runtime()
+    assert "BACKEND_API_BASE_URL_INVALID" in exc.value.codes
+    assert "pw" not in str(exc.value) and "user" not in str(exc.value)
+
+
+def test_production_with_real_configuration_and_the_backend_provider_starts(
+        monkeypatch, tmp_path, pkg, fake_sentence_transformers):
+    real_production_env(monkeypatch, tmp_path)
+    monkeypatch.setenv("BACKEND_API_BASE_URL", "http://backend:8000")
+    result = start_ai_runtime()
+    assert type(result.handler._orchestrator._tools.provider).__name__ == "BackendDataProvider"
 
 
 def test_production_with_real_configuration_and_an_approved_data_provider_starts(
@@ -825,6 +848,7 @@ def test_invalid_auth_settings_never_echo_their_values(monkeypatch, tmp_path, pk
 
 def test_runtime_logs_never_carry_the_settings_object(monkeypatch, tmp_path, pkg, fake_sentence_transformers, caplog):
     real_production_env(monkeypatch, tmp_path)
+    monkeypatch.delenv("BACKEND_API_BASE_URL")         # keep a guard failure: the test inspects its logs
     caplog.set_level(logging.DEBUG)
     with pytest.raises(ProductionGuardError):
         start_ai_runtime()
@@ -927,6 +951,7 @@ def test_invalid_env_file_values_never_echo_through_get_settings(pkg, caplog):
 def test_startup_errors_and_diagnostics_never_carry_the_key(monkeypatch, tmp_path, fake_sentence_transformers,
                                                             caplog):
     real_production_env(monkeypatch, tmp_path)
+    monkeypatch.delenv("BACKEND_API_BASE_URL")         # keep a guard failure: the test inspects its logs
     monkeypatch.setenv("LLM_MODEL", SECRET_KEY)        # even a key pasted into the model id is redacted
     caplog.set_level(logging.DEBUG)
     with pytest.raises(ProductionGuardError) as exc:
@@ -939,3 +964,4 @@ def test_startup_errors_and_diagnostics_never_carry_the_key(monkeypatch, tmp_pat
 def test_guard_module_does_not_import_the_testing_issuer():
     source = Path(guard_module.__file__).read_text(encoding="utf-8")
     assert "ai.security.testing" not in source.replace("ai/security/testing", "")
+

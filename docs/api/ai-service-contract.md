@@ -3,12 +3,12 @@
 **Status: IMPLEMENTED on both sides** (integration of backend B9 with the AI service of AI-11.2).
 The B9 draft of this document proposed a shared `X-API-Key`; it was replaced by the AI service's existing
 signed-context contract, which also carries the caller's scope and is single-use. Decision 7 (the AI reading
-hospital data back through this API) is kept as an open item - see §5.
+hospital data back through this API with a read-only data token) is implemented on both sides - see §5.
 
 | Side | Code | Tests |
 |---|---|---|
-| Backend | `backend/app/core/ai_context.py` (signing, scope), `backend/app/services/ai_client.py` (call, mapping), `ai_chat_service.py`, `api/endpoints/ai.py` | `backend/tests/test_ai_context.py`, `test_ai_client_unit.py`, `test_ai_chat_api.py` (PostgreSQL) |
-| AI service | `ai/service/app.py`, `ai/runtime/trust.py`, `ai/security/verification.py` | `ai/tests/test_backend_context_contract.py` (backend-signed contexts against the real verifier and service), `test_http_service.py`, `test_trust.py` |
+| Backend | `backend/app/core/ai_context.py` (signing, scope), `backend/app/services/ai_client.py` (call, mapping), `ai_chat_service.py`, `api/endpoints/ai.py`; Decision 7: `app/core/ai_data_access.py` (allowlist, ledger), `app/core/security.py` (`create_ai_token`), `app/api/deps.py` (`check_ai_data_callback`) | `backend/tests/test_ai_context.py`, `test_ai_client_unit.py`, `test_ai_token.py`, `test_ai_chat_api.py` (PostgreSQL parts) |
+| AI service | `ai/service/app.py`, `ai/runtime/trust.py`, `ai/security/verification.py`; Decision 7: `ai/services/data/backend_provider.py` | `ai/tests/test_backend_context_contract.py` (backend-signed contexts against the real verifier and service), `test_backend_data_provider.py` (against the backend's real allowlist), `test_http_service.py`, `test_trust.py` |
 
 ---
 
@@ -123,15 +123,93 @@ logs only the status code, the error type and which reply fields were invalid - 
 question, the history, the answer or the signed context. `follow_ups` stays `[]`: the AI does not suggest
 follow-up questions yet.
 
-## 5. Open item: Decision 7 (AI reads data through this API)
+## 5. Decision 7: the AI reads hospital data back through this API
 
-Decision 7 says the AI service reads hospital data only by calling this API back as the requesting user,
-with a short-lived read-only token. The backend side exists (`create_ai_token`, the `scp: "read"` guard in
-`api/deps.py`, `test_ai_token.py`), but the AI side does not: it has no `BackendDataProvider` (its production
-guard approves no data provider today), and its request contract has no channel for such a token (the body
-refuses extra fields; tokens belong in headers). Until the AI owner and the backend agree on that channel and
-on the mapping of `DataProvider` methods to endpoints (B9 CP3), **the backend does not send the token**: an
-unused credential never leaves the backend. The signed context already limits the AI to the caller's scope.
+The AI service never connects to PostgreSQL. It reads hospital data only by calling this API back **as the
+requesting user**, with a read-only data token the backend minted for that one chat request. The backend stays the
+only authority: every callback passes the user's normal scope rules (`app/core/access.py`). The AI's
+`ScopedDataProvider` still filters every record by the signed context's hospitals (defence in depth only).
+
+```
+backend ──POST /internal/v1/chat  X-IMedora-Context + X-IMedora-Data-Token──▶ AI service
+AI ──GET {BACKEND_API_BASE_URL}/api/v1/<allowed route>  Authorization: Bearer <data token>, X-Correlation-ID: <cid>──▶ backend
+```
+
+**Off by default.** The backend sends a data token only with `AI_DATA_CALLBACKS_ENABLED=true`, and never for a
+department user (their context grants no hospital data). The AI uses it only with `DATA_PROVIDER=backend`;
+without a token its data tools report "could not retrieve" - never guessed data.
+
+**The data token** (`create_ai_token`, HS256 with the backend's JWT secret): the user's `sub` and password stamp
+(a password change or reset ends it; so does deactivation), `scp: "read"`, `aud: "imedora-ai-data"`, a unique
+`jti`, `cid` = the signed context's `correlation_id`, lifetime `AI_DATA_TOKEN_TTL_SECONDS` (default 60) but never
+longer than `AI_SERVICE_TIMEOUT_SECONDS`. Login tokens carry none of `scp`/`aud`/`jti`/`cid`; a token mixing the two
+kinds is 401.
+
+**Every callback** (`get_current_user` → `check_ai_data_callback`), in order:
+
+| Check | Refusal |
+|---|---|
+| signature, expiry, `aud`, `jti`/`cid` form, password stamp, active user/organization/hospital | 401 |
+| method is `GET` | 403 `read_only_token` |
+| caller is not a department user | 403 `ai_route_not_allowed` |
+| route template on the allowlist below, request path exactly that route, every query parameter name on its list | 403 `ai_route_not_allowed` |
+| exactly one `X-Correlation-ID`, equal to the token's `cid` | 401 |
+| `jti` issued by this process, not revoked, bound to this user and `cid` | 401 |
+| call budget left (`AI_DATA_TOKEN_MAX_CALLS`, default 60; checked and counted atomically) | 429 `ai_budget_exceeded` |
+| the endpoint's own scope rules | 404 for anything outside the user's scope |
+
+The token is **revoked when the chat request that minted it ends** (answer or failure). The ledger is in the
+backend process: run **one** backend worker while callbacks are on (another worker would refuse the token -
+fail closed, never open).
+
+**Allowlist** (`app/core/ai_data_access.py`; every route and parameter is checked against the real API by
+`test_ai_token.py`, and every request the AI makes against this list by `ai/tests/test_backend_data_provider.py`):
+
+| Route (`GET /api/v1…`) | Query parameters | AI data methods |
+|---|---|---|
+| `/devices` | `q`, `status`, `risk_level`, `category_id`, `page`, `page_size` | search, by status / risk / department / category, high / critical risk |
+| `/devices/{device_id}` | - | `get_device`, `get_device_profile` |
+| `/device-categories` | `q`, `page`, `page_size` | by category (name → id) |
+| `/maintenance-records` | `device_id`, `hospital_id`, `performed_from`, `performed_to`, `page`, `page_size` | history, last, corrective, statistics, part usage details |
+| `/devices/{device_id}/maintenance-schedules` | `page`, `page_size` | next maintenance, preventive status |
+| `/tickets` | `q`, `status`, `priority`, `hospital_id`, `created_from`, `created_to`, `page`, `page_size` | search, open, resolved, statistics |
+| `/tickets/{ticket_id}` | - | `get_ticket` |
+| `/devices/{device_id}/tickets` | `page`, `page_size` | device tickets |
+| `/devices/{device_id}/risk-assessments` | `page`, `page_size` | current risk, risk history |
+| `/risk-assessments/summary` | `hospital_id` | risk statistics |
+| `/devices/{device_id}/qa-records` | `record_type`, `page`, `page_size` | QA history, calibration history |
+| `/qa-records` | `status`, `hospital_id`, `page`, `page_size` | failed QA records |
+| `/qa-records/due` | `within_days`, `record_type`, `include_overdue`, `page`, `page_size` | upcoming calibrations |
+| `/qa-records/summary` | `hospital_id` | QA statistics |
+| `/inventory` | `hospital_id`, `q`, `low_stock`, `page`, `page_size` | inventory, low stock, inventory statistics |
+| `/part-usage` | `part_id`, `performed_from`, `page`, `page_size` | part usage |
+
+Everything else is refused, notably `/users*`, `/auth/*`, `/notifications*`, `/attachments/*`,
+`/tickets/{id}/attachments`, `/tickets/mine`, `/parts*`, `/inventory/{id}*`, `/devices/qr/*`, `/ai/chat`, the
+`include_archived` / `include_deleted` / `assigned_to` filters, and every non-GET method. Approved in the proposal
+but not enabled because no AI method uses them: `/devices/{id}/history`, `/devices/{id}/maintenance-records`,
+`/maintenance-types`, `/maintenance-schedules`. `get_devices_by_location` has no endpoint and reports "not
+available".
+
+**AI side** (`BackendDataProvider`): only `BACKEND_API_BASE_URL` (scheme://host[:port]; the production guard
+refuses anything else), only the routes above, path ids must be UUIDs (others are "not found" without a call),
+timeout `BACKEND_API_TIMEOUT_SECONDS` (5), replies at most `BACKEND_API_MAX_RESPONSE_BYTES` (1 MiB), pages of 100 up
+to `BACKEND_API_MAX_PAGES` (10), its own budget `BACKEND_API_MAX_CALLS` (60) per request, one retry only when the
+connection was never made, no redirects, no proxy from the environment. Statistics that would come from a
+truncated list are an error, never a wrong number.
+
+| Backend answer | AI tool result |
+|---|---|
+| 200 | the mapped records |
+| 403, 404 | not found (`DATA_NOT_FOUND`; never says whether the record exists) |
+| 401, 429, other 4xx, 5xx, redirect, timeout, unreachable, oversized or malformed reply | `SERVICE_UNAVAILABLE` ("could not retrieve") |
+
+**Never logged or echoed:** the data token (both sides) and query values (`q` is free text). Logged per callback:
+user, `cid`, route template, query parameter names, outcome; the chat log line adds `ai_data_reads`. Reads are
+logs, not `audit_logs` rows (a database read-audit would need a migration - a separate decision).
+
+**Not yet verified end to end:** the callbacks against a real backend with PostgreSQL (the API tests in
+`test_ai_token.py` and `test_ai_chat_api.py` need `TEST_DATABASE_URL`).
 
 ## 6. Configuration
 
@@ -143,12 +221,15 @@ unused credential never leaves the backend. The signed context already limits th
 | `AI_CONTEXT_TTL_SECONDS` | 60 | 5–300 |
 | `AI_SERVICE_TIMEOUT_SECONDS` | 30 | 1–120 |
 | `AI_QUESTION_MAX_CHARS` / `AI_HISTORY_MAX_MESSAGES` / `AI_HISTORY_MESSAGE_MAX_CHARS` | 2000 / 20 / 4000 | Request limits (422 above them) |
+| `AI_DATA_CALLBACKS_ENABLED` | false | Decision 7: send a read-only data token (§5). One backend worker while on. |
+| `AI_DATA_TOKEN_TTL_SECONDS` / `AI_DATA_TOKEN_MAX_CALLS` | 60 / 60 | 5–120 (capped by `AI_SERVICE_TIMEOUT_SECONDS`) / 1–200 |
 
 | AI service setting | Value |
 |---|---|
 | `AI_AUTH_PUBLIC_KEY_FILE` | the backend's PUBLIC key (absolute path; mounted read-only in compose) |
 | `AI_AUTH_ISSUER` / `AI_AUTH_AUDIENCE` | the same values as the backend's `AI_CONTEXT_ISSUER` / `AI_CONTEXT_AUDIENCE` |
 | `AI_AUTH_PREVIOUS_PUBLIC_KEY_FILES` | during a key rotation: the previous public key(s) |
+| `DATA_PROVIDER` / `BACKEND_API_BASE_URL` | `backend` / e.g. `http://backend:8000` (§5) |
 
 **Key pair** (once per deployment; the private key never leaves the backend's host):
 

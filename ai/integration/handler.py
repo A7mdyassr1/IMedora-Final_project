@@ -54,7 +54,10 @@ class AIRequestHandler:
         require_production_verifier(verifier)
         self._verifier, self._orchestrator = verifier, orchestrator
 
-    def handle(self, payload: Any, auth_token: Optional[str]) -> OrchestrationResult:
+    def handle(self, payload: Any, auth_token: Optional[str], data_token: Optional[str] = None) -> OrchestrationResult:
+        """`data_token`: Decision 7's read-only data token from its own header (ai/service/app.py), or None. It is
+        bound to the VERIFIED context's correlation id (the backend refuses any other) and used only by the data
+        provider for this one request. An unusable token is dropped: data tools then report unavailable."""
         try:
             trusted = self._verifier.verify(auth_token)
         except AuthorizationError as exc:
@@ -69,8 +72,16 @@ class AIRequestHandler:
                                        error_code=AuthErrorCode.INVALID_TOOL_ARGUMENTS.value, error_message=problem)
         history: List[ChatMessage] = [ChatMessage(role=ChatRole(m["role"]), content=m["content"])
                                       for m in payload.get("history") or []]
+        credential = None
+        if data_token is not None:
+            from ai.services.data.backend_provider import DataCredential
+            try:
+                credential = DataCredential(data_token, trusted.correlation_id)
+            except ValueError:
+                log_security_event("data_token_rejected", outcome="deny", correlation_id=trusted.correlation_id,
+                                   user_id=trusted.context.user_id, detail="unusable data token dropped")
         request = AgentRequest(question=payload["question"], context=trusted, device_id=payload.get("device_id"),
-                               history=tuple(history), agent=payload.get("agent"))
+                               history=tuple(history), agent=payload.get("agent"), data_credential=credential)
         return self._orchestrator.handle(request)
 
     @staticmethod

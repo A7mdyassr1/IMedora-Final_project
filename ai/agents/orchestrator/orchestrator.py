@@ -80,7 +80,8 @@ class Orchestrator:
             if not decision.allowed:
                 return self._refuse(cid, user, agent_name, ExecutionStatus.DENIED, decision.code, decision.detail, logged=True)
 
-            session = self._tools.session(trusted, self._tools.usable_tools(trusted, spec.permitted_tools))
+            session = self._tools.session(trusted, self._tools.usable_tools(trusted, spec.permitted_tools),
+                                          data_credential=getattr(request, "data_credential", None))
             agent = spec.factory(AgentDependencies(self._llm, self._tools), session)
             future = self._pool.submit(agent.run, request.question, request.device_id, tuple(request.history))
             try:

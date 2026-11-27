@@ -115,8 +115,15 @@ class ToolRegistry:
         return frozenset(n for n, s in self._specs.items()
                          if (allowed is None or n in allowed) and self.engine.tool_usable(trusted, s.policy))
 
-    def session(self, trusted: Any, permitted_tools: Optional[Iterable[str]] = None) -> "ToolSession":
-        return ToolSession(self, trusted, None if permitted_tools is None else frozenset(permitted_tools))
+    def session(self, trusted: Any, permitted_tools: Optional[Iterable[str]] = None,
+                data_credential: Any = None) -> "ToolSession":
+        """`data_credential`: this request's Decision 7 data token. A provider that reads per request
+        (BackendDataProvider.for_request) is bound to it once, for the whole session; others ignore it."""
+        provider = self.provider
+        bind = getattr(provider, "for_request", None)
+        if callable(bind):
+            provider = bind(data_credential)
+        return ToolSession(self, trusted, None if permitted_tools is None else frozenset(permitted_tools), provider)
 
     def call(self, name: str, /, **kwargs: Any) -> ToolResult:  # positional-only: an argument called "name" can't collide
         """UNSCOPED execution for tests/offline tooling. Refused unless built with allow_unscoped_calls=True."""
@@ -143,12 +150,14 @@ class ToolRegistry:
 class ToolSession:
     """Executes tools for ONE request under ONE verified context. Create with ToolRegistry.session()."""
 
-    __slots__ = ("registry", "trusted", "permitted_tools")
+    __slots__ = ("registry", "trusted", "permitted_tools", "_provider")
 
-    def __init__(self, registry: ToolRegistry, trusted: Any, permitted_tools: Optional[FrozenSet[str]]):
+    def __init__(self, registry: ToolRegistry, trusted: Any, permitted_tools: Optional[FrozenSet[str]],
+                 provider: Any = None):
         object.__setattr__(self, "registry", registry)
         object.__setattr__(self, "trusted", trusted)
         object.__setattr__(self, "permitted_tools", permitted_tools)
+        object.__setattr__(self, "_provider", registry.provider if provider is None else provider)
 
     def __setattr__(self, name: str, value: Any) -> None:  # context and tool set are fixed for the request
         raise AttributeError("ToolSession is immutable")
@@ -193,7 +202,7 @@ class ToolSession:
                             AuthErrorCode.INVALID_TOOL_ARGUMENTS.value)
 
         if decision.scope in (Scope.HOSPITAL, Scope.MULTI_HOSPITAL):
-            provider: Any = ScopedDataProvider(registry.provider, decision.hospital_ids, context.organization_id,
+            provider: Any = ScopedDataProvider(self._provider, decision.hospital_ids, context.organization_id,
                                                context.correlation_id, tool)
         else:
             provider = ReferenceOnlyProvider()

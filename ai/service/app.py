@@ -1,6 +1,7 @@
 """FastAPI application: the backend -> AI HTTP entry point (Phase AI-11.2).
 
     POST /internal/v1/chat   header  X-IMedora-Context: <AI-9 v1 signed context token>
+                             header  X-IMedora-Data-Token: <read-only data token> (optional, Decision 7)
                              body    {"question": ..., "device_id"?: ..., "history"?: [...], "agent"?: ...}
                              reply   OrchestrationResult.public_dict()  (unchanged AI-9 contract)
     GET  /health/live        {"status": "alive"} - the process answers
@@ -47,6 +48,8 @@ if TYPE_CHECKING:
     from ai.runtime.startup import StartupResult
 
 CONTEXT_HEADER = "X-IMedora-Context"
+DATA_TOKEN_HEADER = "X-IMedora-Data-Token"   # Decision 7: the backend's read-only data token for this request
+MAX_DATA_TOKEN_LENGTH = 4096
 CORRELATION_HEADER = "X-Correlation-ID"
 REQUEST_ID_HEADER = "X-Request-ID"
 CHAT_PATH = "/internal/v1/chat"
@@ -66,6 +69,7 @@ _HTTP_ERROR_MESSAGES = {
     "CLIENT_DISCONNECTED": "The request body was incomplete.",
     "INVALID_JSON": "The request body is not valid JSON.",
     "INVALID_CONTEXT_HEADER": "Exactly one sign-in context header is required.",
+    "INVALID_DATA_TOKEN_HEADER": "At most one data access header, of a valid form, is accepted.",
     "SERVICE_BUSY": "The assistant is busy. Please retry shortly.",
     "REQUEST_TIMEOUT": "The assistant took too long to answer.",
     "INTERNAL_ERROR": "The request could not be processed.",
@@ -197,6 +201,13 @@ def create_app(verifier: Any = None, settings: Optional[ServiceSettings] = None)
         except AuthorizationError as exc:
             return _denied(exc, "admission")
 
+        # Decision 7: the optional read-only data token, read only after the context is authenticated. It is
+        # passed to the handler (which binds it to the verified correlation id) and never logged or echoed.
+        data_tokens = request.headers.getlist(DATA_TOKEN_HEADER)
+        if len(data_tokens) > 1 or (data_tokens and not 0 < len(data_tokens[0]) <= MAX_DATA_TOKEN_LENGTH):
+            return _error(400, "INVALID_DATA_TOKEN_HEADER", ExecutionStatus.INVALID_INPUT)
+        data_token = data_tokens[0] if data_tokens else None
+
         # The concurrency slot is taken BEFORE any body byte is read or parsed: at most
         # max_concurrent_requests bodies are ever buffered, and only for authenticated requests.
         # Busy: nothing was consumed and nothing is held - the caller may retry with the same token.
@@ -250,7 +261,10 @@ def create_app(verifier: Any = None, settings: Optional[ServiceSettings] = None)
 
             def work():
                 try:
-                    return handler.handle(payload, token)
+                    # without a data token the call is unchanged (handlers that predate Decision 7 keep working)
+                    if data_token is None:
+                        return handler.handle(payload, token)
+                    return handler.handle(payload, token, data_token)
                 finally:
                     _release(service, verifier, admission)  # when the handler returns, not when the HTTP wait gives up
 

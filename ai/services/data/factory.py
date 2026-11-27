@@ -18,8 +18,10 @@ def get_data_provider() -> DataProvider:
     if settings.data_provider == "mock":
         return MockDataProvider()
     if settings.data_provider == "backend":
-        raise NotImplementedError(
-            "BackendDataProvider doesn't exist yet - the backend hasn't been built. "
-            "Set DATA_PROVIDER=mock until it has."
+        from ai.services.data.backend_provider import BackendDataProvider
+        return BackendDataProvider(
+            settings.backend_api_base_url, timeout_seconds=settings.backend_api_timeout_seconds,
+            max_response_bytes=settings.backend_api_max_response_bytes, max_pages=settings.backend_api_max_pages,
+            max_calls=settings.backend_api_max_calls, retries=settings.backend_api_retries,
         )
     raise ValueError(f"Unknown data_provider setting: {settings.data_provider!r}")
