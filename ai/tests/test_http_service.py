@@ -290,19 +290,23 @@ def test_no_authorization_scope_is_403_without_data_access(client, backend_key, 
 # ---------------------------------------------------------------------------
 # production safety through the HTTP startup
 # ---------------------------------------------------------------------------
+EMB_REV = "614241f622f53c4eeff9890bdc4f31cfecc418b3"   # any 40-hex commit SHA (the fake model loads nothing)
+
+
 def production(monkeypatch, tmp_path, **overrides):
     monkeypatch.setenv("AI_ENVIRONMENT", "production")
     data = tmp_path / "data"
     (data / "processed").mkdir(parents=True)
-    (data / "processed" / "ingest_state.json").write_text('{"embedder": "local:emb", "documents": {}}')
+    (data / "processed" / "ingest_state.json").write_text(json.dumps({"embedder": f"local:emb@{EMB_REV}",
+                                                                       "documents": {}}))
     values = dict(LLM_PROVIDER="anthropic", LLM_MODEL="claude-test", LLM_API_KEY=SECRET, DATA_PROVIDER="backend",
                   BACKEND_API_BASE_URL="http://backend:8000", EMBEDDING_PROVIDER="local", EMBEDDING_MODEL="emb",
-                  AI_DATA_DIR=str(data))
+                  EMBEDDING_MODEL_REVISION=EMB_REV, EMBEDDING_LOCAL_FILES_ONLY="true", AI_DATA_DIR=str(data))
     values.update(overrides)
     for name, value in values.items():
         monkeypatch.setenv(name, value)
     fake = type(sys)("sentence_transformers")
-    setattr(fake, "SentenceTransformer", lambda name: object())
+    setattr(fake, "SentenceTransformer", lambda name, **options: object())
     monkeypatch.setitem(sys.modules, "sentence_transformers", fake)
 
 

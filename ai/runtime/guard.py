@@ -24,6 +24,7 @@ Development and test environments are not restricted.
 Violation messages name settings and classes only - never values.
 """
 import json
+import re
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Iterable, List, Optional
@@ -46,6 +47,7 @@ APPROVED_PRODUCTION_TYPES = {
 
 PLACEHOLDER_LLM_MODELS = frozenset({"", "mock-model"})
 PLACEHOLDER_EMBEDDING_MODELS = frozenset({"", "mock-embedding"})
+_COMMIT_SHA = re.compile(r"[0-9a-f]{40}")
 # Issuer of ai/security/testing.LocalContextIssuer (kept as a literal so production code never imports
 # the testing module; a test keeps the two in sync).
 DEVELOPMENT_ISSUERS = frozenset({"imedora-backend-local"})
@@ -145,6 +147,14 @@ def check_settings(settings: Any, auth_settings: Any = None,
     elif (settings.embedding_model or "").strip() in PLACEHOLDER_EMBEDDING_MODELS:
         v.append(GuardViolation("EMBEDDING_MODEL_NOT_SET", "EMBEDDING_MODEL",
                                 "EMBEDDING_MODEL is empty or the mock placeholder. Set the embedding model name."))
+    if settings.embedding_provider == "local":
+        if not _COMMIT_SHA.fullmatch((settings.embedding_model_revision or "").strip()):
+            v.append(GuardViolation("EMBEDDING_REVISION_NOT_PINNED", "EMBEDDING_MODEL_REVISION",
+                                    "EMBEDDING_MODEL_REVISION must be the model's 40-character commit SHA."))
+        if not settings.embedding_local_files_only:
+            v.append(GuardViolation("EMBEDDING_DOWNLOAD_ALLOWED", "EMBEDDING_LOCAL_FILES_ONLY",
+                                    "EMBEDDING_LOCAL_FILES_ONLY must be true: the model is loaded from the local "
+                                    "cache, never downloaded at runtime."))
     if auth_settings is not None:
         if auth_settings.public_key_file is None:
             v.append(GuardViolation("AUTH_KEY_MISSING", "AI_AUTH_PUBLIC_KEY_FILE",

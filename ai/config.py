@@ -57,6 +57,11 @@ class AISettings(BaseSettings):
     # Embedding provider configuration (Phase AI-6/7).
     embedding_provider: Literal["mock", "openai", "local"] = "mock"
     embedding_model: str = "mock-embedding"
+    # Local embeddings (EMBEDDING_PROVIDER=local). Production requires a pinned revision and offline loading.
+    embedding_model_revision: Optional[str] = None      # 40-character commit SHA of the model repository
+    embedding_local_files_only: bool = False            # never download at runtime (cache: HF_HOME)
+    embedding_query_prefix: str = ""                    # e.g. "query: " for E5 models
+    embedding_document_prefix: str = ""                 # e.g. "passage: " for E5 models
 
     # Vector store backend (Phase AI-6).
     vector_store_type: Literal["local", "pgvector", "qdrant"] = "local"

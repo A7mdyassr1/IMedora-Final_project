@@ -80,8 +80,8 @@ def pkg(tmp_path):
 def fake_sentence_transformers(monkeypatch):
     """A stand-in for the sentence-transformers package (not installed; would download a model)."""
     class SentenceTransformer:
-        def __init__(self, name):
-            self.name = name
+        def __init__(self, name, **options):
+            self.name, self.options = name, options
 
     monkeypatch.setitem(sys.modules, "sentence_transformers", types.SimpleNamespace(SentenceTransformer=SentenceTransformer))
 
@@ -107,6 +107,10 @@ def data_dir(tmp_path, embedder: str) -> Path:
     return d
 
 
+TEST_EMBEDDING_REVISION = "614241f622f53c4eeff9890bdc4f31cfecc418b3"
+TEST_INDEX_EMBEDDER = f"local:test-embedding-model@{TEST_EMBEDDING_REVISION}"
+
+
 def real_production_env(monkeypatch, tmp_path, llm_provider="anthropic"):
     """Production configuration with real (non-mock) providers. Nothing here makes a network call."""
     monkeypatch.setenv("AI_ENVIRONMENT", "production")
@@ -117,7 +121,9 @@ def real_production_env(monkeypatch, tmp_path, llm_provider="anthropic"):
     monkeypatch.setenv("BACKEND_API_BASE_URL", "http://backend:8000")
     monkeypatch.setenv("EMBEDDING_PROVIDER", "local")
     monkeypatch.setenv("EMBEDDING_MODEL", "test-embedding-model")
-    monkeypatch.setenv("AI_DATA_DIR", str(data_dir(tmp_path, "local:test-embedding-model")))
+    monkeypatch.setenv("EMBEDDING_MODEL_REVISION", TEST_EMBEDDING_REVISION)
+    monkeypatch.setenv("EMBEDDING_LOCAL_FILES_ONLY", "true")
+    monkeypatch.setenv("AI_DATA_DIR", str(data_dir(tmp_path, TEST_INDEX_EMBEDDER)))
     monkeypatch.setenv("AI_AUTH_PUBLIC_KEY_FILE", str(public_key_file(tmp_path)))
 
 
@@ -387,7 +393,8 @@ def settings(**values: Any) -> AISettings:
 
 REAL = dict(llm_provider="anthropic", llm_model="claude-test-model", llm_api_key=SECRET_KEY,
             data_provider="backend", backend_api_base_url="http://backend:8000", embedding_provider="local",
-            embedding_model="test-embedding-model")
+            embedding_model="test-embedding-model", embedding_model_revision="614241f622f53c4eeff9890bdc4f31cfecc418b3",
+            embedding_local_files_only=True)
 
 
 def auth(tmp_path, **values):
@@ -593,7 +600,7 @@ def test_production_with_real_configuration_and_an_approved_data_provider_starts
     assert (d.environment, d.production_guard, d.violations) == ("production", "passed", ())
     assert (d.llm_implementation, d.data_provider_implementation, d.embedding_implementation) == (
         "AnthropicLLMService", "BackendDataProviderStub", "LocalEmbeddingService")
-    assert d.llm_model == "claude-test-model" and d.rag_index_embedder == "local:test-embedding-model"
+    assert d.llm_model == "claude-test-model" and d.rag_index_embedder == TEST_INDEX_EMBEDDER
     assert_no_secrets(caplog.text, repr(d), d.log_line())
 
 
@@ -965,3 +972,41 @@ def test_guard_module_does_not_import_the_testing_issuer():
     source = Path(guard_module.__file__).read_text(encoding="utf-8")
     assert "ai.security.testing" not in source.replace("ai/security/testing", "")
 
+
+
+# ---- local embeddings: pinned, offline, prefixed (production readiness) -------------------------------------
+@pytest.mark.parametrize("change, code", [
+    ({"embedding_model_revision": None}, "EMBEDDING_REVISION_NOT_PINNED"),
+    ({"embedding_model_revision": "main"}, "EMBEDDING_REVISION_NOT_PINNED"),
+    ({"embedding_local_files_only": False}, "EMBEDDING_DOWNLOAD_ALLOWED"),
+])
+def test_production_needs_a_pinned_offline_embedding_model(change, code):
+    assert code in codes(check_settings(settings(**{**REAL, **change})))
+
+
+def test_the_local_embedder_passes_pin_offline_and_prefixes(fake_sentence_transformers):
+    e = LocalEmbeddingService("intfloat/multilingual-e5-small", revision="614241f622f53c4eeff9890bdc4f31cfecc418b3", local_files_only=True,
+                              query_prefix="query: ", document_prefix="passage: ")
+    assert e._model.options == {"revision": "614241f622f53c4eeff9890bdc4f31cfecc418b3", "local_files_only": True}
+    assert e.identifier.startswith("local:intfloat/multilingual-e5-small@614241f622f53c4eeff9890bdc4f31cfecc418b3+p")
+    plain = LocalEmbeddingService("intfloat/multilingual-e5-small", revision="614241f622f53c4eeff9890bdc4f31cfecc418b3")
+    assert plain.identifier == "local:intfloat/multilingual-e5-small@614241f622f53c4eeff9890bdc4f31cfecc418b3"   # prefixes change the identity
+    assert LocalEmbeddingService("m").identifier == "local:m"                   # unchanged without pin/prefixes
+    with pytest.raises(ValueError):
+        LocalEmbeddingService("m", revision="main")
+
+
+def test_the_local_embedder_applies_prefixes_on_the_right_side(fake_sentence_transformers):
+    seen = []
+
+    class Model:
+        def encode(self, texts, normalize_embeddings):
+            seen.append(texts)
+            import numpy as np
+            return np.zeros((len(texts), 3)) if isinstance(texts, list) else np.zeros(3)
+
+    e = LocalEmbeddingService("m", query_prefix="query: ", document_prefix="passage: ")
+    e._model = Model()
+    e.embed_text("pump alarm")
+    e.embed_documents(["chapter 1", "chapter 2"])
+    assert seen == ["query: pump alarm", ["passage: chapter 1", "passage: chapter 2"]]
