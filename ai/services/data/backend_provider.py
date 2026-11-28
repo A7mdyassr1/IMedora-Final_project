@@ -35,6 +35,7 @@ from urllib.parse import urlsplit
 
 import httpx
 
+from ai.security.log_redaction import install_log_redaction
 from ai.models.device import DeviceContext, DeviceProfile
 from ai.models.inventory import InventoryContext
 from ai.models.maintenance import MaintenanceEvent, MaintenanceSchedule
@@ -44,6 +45,7 @@ from ai.models.ticket import TicketContext
 from ai.services.data.base import DataProvider
 
 logger = logging.getLogger("imedora.ai.data.backend")
+install_log_redaction()  # httpx would log each callback URL, query values included (ai/security/log_redaction.py)
 
 DATA_TOKEN_HEADER = "X-IMedora-Data-Token"
 CORRELATION_HEADER = "X-Correlation-ID"

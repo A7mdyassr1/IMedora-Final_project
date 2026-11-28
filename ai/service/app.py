@@ -42,6 +42,7 @@ from ai.models.agent import ExecutionStatus
 from ai.runtime.trust import ReplayCapacityExceeded
 from ai.security.audit import log_security_event
 from ai.security.errors import AuthorizationError
+from ai.security.log_redaction import install_log_redaction
 from ai.service.settings import ServiceSettings, load_service_settings
 
 if TYPE_CHECKING:
@@ -55,6 +56,7 @@ REQUEST_ID_HEADER = "X-Request-ID"
 CHAT_PATH = "/internal/v1/chat"
 
 logger = logging.getLogger("imedora.ai.http")
+install_log_redaction()  # no query string in any httpx log line, whatever the entry point
 
 _AUTH_CODES = {"AUTH_CONTEXT_MISSING", "AUTH_CONTEXT_INVALID", "AUTH_CONTEXT_EXPIRED"}
 _STATUS_HTTP = {
