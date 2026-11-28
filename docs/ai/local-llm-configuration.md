@@ -26,16 +26,26 @@ settings belong in `ai/.env`.
 
 ## Migration (by the owner of the `.env` files — not automated)
 
-1. Keep every `LLM_*`, `EMBEDDING_*`, `DATA_PROVIDER` and `BACKEND_API_*` setting only in:
-   - `ai/.env` for local development;
-   - `deploy/ai/.env` for containers (template `deploy/ai/env.example`).
-2. Delete those lines from the root `.env`. It keeps `DATABASE_URL`, the backend settings (`JWT_SECRET_KEY`, …)
-   and, optionally, `TEST_DATABASE_URL`.
-3. Check: start the AI in development (`python -m ai.service`, with `AI_AUTH_*` configured). The
-   `env_file_ignored` warning for the root `.env` must be gone. In production the same file would have been
-   refused.
+**0. Confirm the duplicates yourself — key names only, never values** (PowerShell, repository root):
 
-Nothing else needs to change: no code reads the root copies.
+```powershell
+$names = { param($f) Get-Content $f | Where-Object { $_ -match '^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=' } | ForEach-Object { $Matches[1] } }
+$root = & $names .env; $ai = & $names ai\.env
+"In both files:        " + (($root | Where-Object { $ai -contains $_ }) -join ', ')
+"AI keys in root .env: " + (($root | Where-Object { $_ -match '^(LLM_|EMBEDDING_|DATA_PROVIDER$|BACKEND_API_|VECTOR_STORE_TYPE$|RAG_|AI_DATA_DIR$|MOCK_EMBEDDING_)' }) -join ', ')
+```
+
+1. For each AI key listed in the root `.env`, make sure `ai/.env` holds the value you want, then **delete the line
+   from the root `.env`**. The AI keys are the `LLM_*`, `EMBEDDING_*`, `DATA_PROVIDER` and `BACKEND_API_*` settings
+   and the RAG settings. For containers the same keys go in `deploy/ai/.env` (template `deploy/ai/env.example`).
+2. The root `.env` keeps only `DATABASE_URL`, the backend settings (`JWT_SECRET_KEY`, `ACCESS_TOKEN_EXPIRE_MINUTES`,
+   `AI_SERVICE_URL`, `AI_CONTEXT_*`, `AI_DATA_*`, …) and, optionally, `TEST_DATABASE_URL`.
+3. Check: run the snippet again (the second line must be empty). Then start the AI in development
+   (`python -m ai.service` with `AI_AUTH_*` configured): no `env_file_ignored` warning for the root `.env`.
+
+The backend stays independent: no backend module reads `LLM_*` / `EMBEDDING_*` (verified with a search of
+`backend/` and `database/`), and its settings ignore unknown keys. After step 1 the backend tests no longer load
+an LLM key into their process.
 
 ## Local LLM (the local-first default)
 
@@ -56,9 +66,59 @@ LLM_API_KEY=local-placeholder               # required: production refuses an em
   `OPENAI_API_KEY` from the environment (a hidden second source). Production already refuses an empty key.
 - **In containers**, `127.0.0.1` is the AI container itself. Point `LLM_BASE_URL` at a host or service name the
   `ai` container can reach. `ai_internal` is not an `internal: true` network, so egress works.
-- **This machine (checked 2026-11-27):** no local LLM server is listening on the Ollama port, and the GPU is an
-  NVIDIA RTX A3000 Laptop GPU (CPU-only torch is installed). Installing and choosing a local model is an
-  owner decision: model size versus 15 GB RAM.
+
+## Recommendation for this machine (checked 2026-11-27)
+
+| Resource | Measured |
+|---|---|
+| GPU | NVIDIA RTX A3000 Laptop GPU, **6 GB VRAM** (driver 580.92) |
+| RAM | 15.2 GB total (about 2.6 GB free during the check, with the IDE and test runs open) |
+| CPU | Intel i7-11850H, 8 cores / 16 threads |
+| Disk | C: 81 GB free, D: 224 GB free |
+| Local LLM runtime | **none installed**; nothing listening on 11434 / 8080 / 1234 |
+
+**Model: `Qwen/Qwen3-4B-Instruct-2507`, 4-bit GGUF (Q4_K_M, about 2.5 GB)** — Apache-2.0, 4.0 B parameters
+(verified on the Hugging Face Hub). Why:
+
+- It fits entirely in 6 GB VRAM with room for an 8–16k context, so answers stay fast and RAM stays free for the
+  backend, the embedder and the database.
+- It is the **non-thinking** variant. The thinking Qwen3 models emit `<think>…</think>` text. Our JSON tool-plan
+  parser (`ai/services/llm/common.py`, `extract_json_object`) takes the first `{` it sees, and the reasoning text
+  would also reach users. Avoid thinking variants unless thinking is switched off on the server.
+- Qwen3 is a multilingual family. **Its Arabic answer quality has not been measured here**: test it with the
+  pilot questions before relying on it.
+
+Larger option, if answer quality is not enough: `Qwen/Qwen3-8B-GGUF` Q4_K_M (about 5 GB). It is tight in 6 GB VRAM
+(part of the context spills to RAM), and it is a thinking model, so thinking must be disabled on the server.
+
+**Server: Ollama** (Windows-native installer with CUDA support, OpenAI-compatible `/v1` endpoint). llama.cpp's
+`llama-server` is the alternative if you want a single portable binary.
+
+### Steps (yours: they install software and download about 2.5 GB)
+
+```powershell
+# 1. install Ollama from https://ollama.com/download (Windows), then:
+ollama pull hf.co/unsloth/Qwen3-4B-Instruct-2507-GGUF:Q4_K_M
+ollama run hf.co/unsloth/Qwen3-4B-Instruct-2507-GGUF:Q4_K_M "Reply with the word ready"   # loads it once
+```
+
+```ini
+# 2. ai/.env
+LLM_PROVIDER=openai
+LLM_BASE_URL=http://127.0.0.1:11434/v1
+LLM_MODEL=hf.co/unsloth/Qwen3-4B-Instruct-2507-GGUF:Q4_K_M
+LLM_API_KEY=local-placeholder
+```
+
+```powershell
+# 3. connection check through IMedora's own client (no paid API; local only)
+$env:AI_ENVIRONMENT="test"; $env:LLM_PROVIDER="openai"; $env:LLM_BASE_URL="http://127.0.0.1:11434/v1"
+$env:LLM_MODEL="hf.co/unsloth/Qwen3-4B-Instruct-2507-GGUF:Q4_K_M"; $env:LLM_API_KEY="local-placeholder"
+.venv\Scripts\python.exe -c "from ai.services.llm.factory import build_llm_service as b; print(b().generate('Answer in one word: what device delivers an electric shock to restore heart rhythm?'))"
+```
+
+**Status: not tested.** No local runtime is installed, and installing one (system software plus about 2.5 GB of
+weights) is your decision.
 
 ## Embeddings (local)
 
