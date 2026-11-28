@@ -9,6 +9,10 @@ model ONE chance to correct it before raising LLMOutputError.
 AI-12: a schema with `accepts_json_array = True` (a ClassVar) also takes a bare JSON array as the reply - small
 local models often answer a "list of tool calls" schema with just the list. The schema's own validator says
 what the array means; it is never turned into an empty result.
+
+AI-12 Phase 2: a reply the provider reports as cut off at the output limit (LLMTruncatedError) is never parsed; it
+uses the one existing retry, with a request for a shorter complete object. `completion_status` maps each provider's
+own finish-reason vocabulary to complete / truncated / blocked.
 """
 import json
 import logging
@@ -18,7 +22,7 @@ from typing import Any, Dict, Type, TypeVar
 from pydantic import BaseModel
 
 from ai.services.llm.base import LLMService
-from ai.services.llm.errors import LLMOutputError
+from ai.services.llm.errors import LLMOutputError, LLMTruncatedError
 
 logger = logging.getLogger("imedora.ai.llm")
 T = TypeVar("T", bound=BaseModel)
@@ -77,27 +81,68 @@ def describe_api_error(exc: Exception, api_key: str = None) -> str:
     return f"{type(exc).__name__} (HTTP {status}): {text[:300]}"
 
 
+# AI-12 Phase 2 - how a provider says why an answer ended. Each provider passes its OWN vocabulary; a value nobody
+# listed is treated as complete (providers and local servers differ, and most send nothing) and logged.
+COMPLETE, TRUNCATED, BLOCKED = "complete", "truncated", "blocked"
+KNOWN_COMPLETE_REASONS = frozenset({"stop", "end_turn", "stop_sequence", "eos", "tool_calls", "function_call",
+                                    "tool_use"})
+_SAFE_REASON = re.compile(r"[a-z_]{1,40}")
+
+
+def safe_reason(reason: Any) -> str:
+    text = str(reason).strip().lower() if reason is not None else "none"
+    return text if _SAFE_REASON.fullmatch(text) else "unrecognised"
+
+
+def completion_status(reason: Any, truncated: frozenset, blocked: frozenset = frozenset()) -> str:
+    """COMPLETE / TRUNCATED / BLOCKED for a provider's finish reason. Missing metadata (None) counts as complete."""
+    if reason is None:
+        return COMPLETE
+    value = safe_reason(reason)
+    if value in truncated:
+        return TRUNCATED
+    if value in blocked:
+        return BLOCKED
+    if value not in KNOWN_COMPLETE_REASONS:
+        logger.info("llm unrecognised finish reason=%s treated as complete", value)
+    return COMPLETE
+
+
+def structured_instruction(prompt: str, schema: Type[BaseModel]) -> str:
+    """The exact first-attempt prompt generate_structured sends."""
+    return (f"{prompt}\n\nRespond with ONE JSON object that matches this JSON Schema. "
+            "Output only the JSON: no explanation and no code fences.\n\nJSON Schema:\n"
+            + json.dumps(schema.model_json_schema(), indent=2))
+
+
 class BaseLLMService(LLMService):
     provider_name = "base"
 
     def generate_structured(
         self, prompt: str, schema: Type[T], system: str = None, max_attempts: int = 2, **kwargs: Any
     ) -> T:
-        instruction = (
-            f"{prompt}\n\nRespond with ONE JSON object that matches this JSON Schema. "
-            "Output only the JSON: no explanation and no code fences.\n\nJSON Schema:\n"
-            + json.dumps(schema.model_json_schema(), indent=2)
-        )
-        last_error, last_text = "", ""
+        instruction = structured_instruction(prompt, schema)
+        last_error, last_text, cut_off = "", "", False
         # A schema may accept a bare JSON array as its whole reply (ToolPlan: a list of tool calls); the schema's
         # own validation then decides what the array means. Every other schema still requires an object.
         allow_array = getattr(schema, "accepts_json_array", False) is True
         for attempt in range(max(1, max_attempts)):
-            current = instruction if attempt == 0 else (
-                f"{instruction}\n\nYour previous answer was not valid ({last_error}).\n"
-                f"Previous answer:\n{last_text}\n\nReturn only the corrected JSON object."
-            )
-            last_text = self.generate(current, system, **kwargs)
+            if attempt == 0:
+                current = instruction
+            elif cut_off:  # AI-12 Phase 2: never parse a cut-off reply; ask once for a shorter complete one
+                current = (f"{instruction}\n\nYour previous answer was cut off by the length limit before it was "
+                           "complete. Return a shorter, complete JSON object.")
+            else:
+                current = (f"{instruction}\n\nYour previous answer was not valid ({last_error}).\n"
+                           f"Previous answer:\n{last_text}\n\nReturn only the corrected JSON object.")
+            try:
+                last_text = self.generate(current, system, **kwargs)
+            except LLMTruncatedError:
+                # An incomplete JSON reply is never parsed: a cut-off array/object could otherwise still decode
+                # (e.g. its first complete element) and pass as a smaller plan.
+                last_error, last_text, cut_off = "the reply was cut off by the output length limit", "", True
+                continue
+            cut_off = False
             try:
                 return schema.model_validate(extract_json_value(last_text, allow_array=allow_array))
             except ValueError as exc:  # JSON errors and pydantic ValidationError are both ValueErrors
@@ -105,6 +150,12 @@ class BaseLLMService(LLMService):
         raise LLMOutputError(
             f"The model did not return valid {schema.__name__} JSON after {max(1, max_attempts)} attempt(s): {last_error}"
         )
+
+    @staticmethod
+    def _log_incomplete(provider: str, model: str, reason: str, usage: Any = None) -> None:
+        """Metadata only: an answer stopped before it was complete."""
+        logger.warning("llm answer incomplete provider=%s model=%s finish_reason=%s output_tokens=%s", provider, model,
+                       reason, getattr(usage, "output_tokens", getattr(usage, "completion_tokens", None)))
 
     @staticmethod
     def _log(provider: str, model: str, duration_s: float, usage: Any = None) -> None:

@@ -1,9 +1,16 @@
-"""Claude via the official `anthropic` SDK (pip install anthropic). Model name always comes from LLM_MODEL."""
+"""Claude via the official `anthropic` SDK (pip install anthropic). Model name always comes from LLM_MODEL.
+
+AI-12 Phase 2: stop_reason "max_tokens" raises LLMTruncatedError (never a normal answer), "refusal" is an LLMError, a
+missing stop_reason counts as complete.
+"""
 import time
 from typing import Any, Iterator, Optional
 
-from ai.services.llm.common import BaseLLMService, describe_api_error
-from ai.services.llm.errors import LLMError, LLMNotConfiguredError
+from ai.services.llm.common import BLOCKED, TRUNCATED, BaseLLMService, completion_status, describe_api_error, safe_reason
+from ai.services.llm.errors import LLMError, LLMNotConfiguredError, LLMTruncatedError
+
+TRUNCATED_REASONS = frozenset({"max_tokens", "model_context_window_exceeded"})
+BLOCKED_REASONS = frozenset({"refusal"})
 
 
 class AnthropicLLMService(BaseLLMService):
@@ -40,7 +47,15 @@ class AnthropicLLMService(BaseLLMService):
         except Exception as exc:  # noqa: BLE001
             raise LLMError(f"Anthropic request failed: {describe_api_error(exc, self._api_key)}") from None
         text = "".join(b.text for b in response.content if getattr(b, "type", None) == "text")
-        self._log(self.provider_name, self.model, time.perf_counter() - started, getattr(response, "usage", None))
+        usage = getattr(response, "usage", None)
+        self._log(self.provider_name, self.model, time.perf_counter() - started, usage)
+        reason = getattr(response, "stop_reason", None)
+        status = completion_status(reason, TRUNCATED_REASONS, BLOCKED_REASONS)
+        if status == TRUNCATED:
+            self._log_incomplete(self.provider_name, self.model, safe_reason(reason), usage)
+            raise LLMTruncatedError("The model's answer was cut off at the output token limit.", partial_text=text)
+        if status == BLOCKED:
+            raise LLMError(f"Anthropic stopped the answer early (stop_reason={safe_reason(reason)}).")
         if not text.strip():
             raise LLMError("Anthropic returned an empty answer.")
         return text

@@ -8,13 +8,21 @@ Local servers (Ollama, llama.cpp `llama-server`, LM Studio):
 - Reasoning ("thinking") models put `<think>...</think>` before the answer. It is removed: it is not the answer, it
   would reach users, and the JSON parser takes the first `{` it sees. A reply that is only an unfinished
   `<think>` block (cut off by the token limit) is an error, not an answer.
+
+AI-12 Phase 2:
+- finish_reason "length" (the answer stopped at max_tokens) raises LLMTruncatedError with the partial text - an
+  incomplete answer or JSON plan is never returned as a normal answer. "content_filter" is an LLMError. A missing
+  finish_reason (some servers send none) counts as complete.
 """
 import re
 import time
 from typing import Any, Iterator, Optional
 
-from ai.services.llm.common import BaseLLMService, describe_api_error
-from ai.services.llm.errors import LLMError, LLMNotConfiguredError
+from ai.services.llm.common import BLOCKED, TRUNCATED, BaseLLMService, completion_status, describe_api_error, safe_reason
+from ai.services.llm.errors import LLMError, LLMNotConfiguredError, LLMTruncatedError
+
+TRUNCATED_REASONS = frozenset({"length"})
+BLOCKED_REASONS = frozenset({"content_filter"})
 
 _REASONING = re.compile(r"\A\s*<think>.*?</think>\s*", re.DOTALL | re.IGNORECASE)
 
@@ -65,10 +73,19 @@ class OpenAILLMService(BaseLLMService):
         started = time.perf_counter()
         try:
             response = self._client.chat.completions.create(**self._params(prompt, system, kwargs))
-            text = strip_reasoning(response.choices[0].message.content or "")
+            choice = response.choices[0]
+            text = strip_reasoning(choice.message.content or "")
+            reason = getattr(choice, "finish_reason", None)
         except Exception as exc:  # noqa: BLE001
             raise LLMError(f"OpenAI request failed: {describe_api_error(exc, self._api_key)}") from None
-        self._log(self.provider_name, self.model, time.perf_counter() - started, getattr(response, "usage", None))
+        usage = getattr(response, "usage", None)
+        self._log(self.provider_name, self.model, time.perf_counter() - started, usage)
+        status = completion_status(reason, TRUNCATED_REASONS, BLOCKED_REASONS)
+        if status == TRUNCATED:
+            self._log_incomplete(self.provider_name, self.model, safe_reason(reason), usage)
+            raise LLMTruncatedError("The model's answer was cut off at the output token limit.", partial_text=text)
+        if status == BLOCKED:
+            raise LLMError(f"OpenAI stopped the answer early (finish_reason={safe_reason(reason)}).")
         if not text.strip():
             raise LLMError("OpenAI returned an empty answer.")
         return text
