@@ -123,6 +123,16 @@ logs only the status code, the error type and which reply fields were invalid - 
 question, the history, the answer or the signed context. `follow_ups` stays `[]`: the AI does not suggest
 follow-up questions yet.
 
+### 4.1 AI side only: the Arabic Proofreading Agent (not used by the backend)
+
+The AI service also accepts `"agent": "arabic_proofreader"` in the body (the `agent` field is part of the AI-side
+payload, §2 lists what the backend sends today). It needs the organization permission `instructions:proofread` in the
+signed context, which the backend does **not** grant, so a backend request for it is `DENIED` (403). Its `200` reply
+is the same `OrchestrationResult` with `response: null` and an extra `proofreading` object (a `ProofreadingReport`,
+`ai/models/proofreading.py`). Chatbot replies never contain `proofreading`, so the shape above is unchanged.
+Integrating it later needs a backend change (grant mapping, `agent` field, passing the report through) and a contract
+test; see `docs/ai/arabic-proofreading-agent.md`.
+
 ## 5. Decision 7: the AI reads hospital data back through this API
 
 The AI service never connects to PostgreSQL. It reads hospital data only by calling this API back **as the

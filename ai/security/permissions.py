@@ -34,11 +34,13 @@ ANALYTICS_READ = "analytics:read"
 KNOWLEDGE_READ = "knowledge:read"      # curated general device knowledge (not tenant data)
 DOCUMENTS_READ = "documents:read"      # indexed manuals / SOPs (not tenant-scoped yet - see limitations)
 CROSS_HOSPITAL_READ = "cross_hospital:read"  # explicit capability to run one query across several hospitals
+INSTRUCTIONS_PROOFREAD = "instructions:proofread"  # Arabic Proofreading Agent (ARCH-1): reads only the P18 reviewer
+                                                   # instructions; no tenant data. Not granted by the backend yet.
 
 HOSPITAL_PERMISSIONS = frozenset({
     DEVICE_READ, MAINTENANCE_READ, TICKET_READ, RISK_READ, QA_READ, INVENTORY_READ, ANALYTICS_READ,
 })
-ORGANIZATION_PERMISSIONS = frozenset({KNOWLEDGE_READ, DOCUMENTS_READ, CROSS_HOSPITAL_READ})
+ORGANIZATION_PERMISSIONS = frozenset({KNOWLEDGE_READ, DOCUMENTS_READ, CROSS_HOSPITAL_READ, INSTRUCTIONS_PROOFREAD})
 PLATFORM_PERMISSIONS: frozenset = frozenset()
 
 # platform_role values: only the role the approved architecture defines.

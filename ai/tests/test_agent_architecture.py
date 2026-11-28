@@ -70,8 +70,10 @@ def registry_with(*specs, default=None):
 # ---------------------------------------------------------------------
 def test_registration_metadata_and_default():
     reg = build_agent_registry()
-    assert reg.names() == ["chatbot"] and reg.default == "chatbot" and reg.get("chatbot") is CHATBOT
-    assert reg.describe()[0]["name"] == "chatbot" and "question_answering" in reg.describe()[0]["capabilities"]
+    assert reg.names() == ["arabic_proofreader", "chatbot"] and reg.default == "chatbot" and reg.get("chatbot") is CHATBOT
+    described = {d["name"]: d for d in reg.describe()}
+    assert "question_answering" in described["chatbot"]["capabilities"]
+    assert reg.get("arabic_proofreader").permitted_tools == frozenset()  # it may never call a data tool
     assert CHATBOT.permitted_tools and len(CHATBOT.permitted_tools) == 47
 
 

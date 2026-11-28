@@ -10,7 +10,8 @@ Orchestrator (Phase AI-9): runs one user task end to end.
       5. agent.run with a timeout -> SERVICE_UNAVAILABLE on timeout; any crash -> TOOL_ERROR (never raised)
       6. OrchestrationResult      -> status, response (ChatResponse with sources/issues), structured error
 
-Routing between several agents by intent is AI-12; today the default agent is the chatbot.
+Routing between several agents by intent is AI-12; today the default agent is the chatbot, and the Arabic
+Proofreading Agent is reached only by naming it (`agent: "arabic_proofreader"`).
 Note: Python threads cannot be killed - a timed-out agent finishes in the background and its result is discarded.
 """
 import logging
@@ -24,6 +25,7 @@ from ai.agents.base import AgentDependencies, AgentRequest
 from ai.agents.registry import AgentRegistry
 from ai.models.agent import AgentResult, ExecutionStatus, ToolResult
 from ai.models.chat import ChatResponse
+from ai.models.proofreading import ProofreadingReport
 from ai.security.audit import log_security_event
 from ai.security.context import TrustedAuthContext
 from ai.security.errors import PUBLIC_MESSAGES, AuthErrorCode
@@ -39,13 +41,16 @@ class OrchestrationResult(BaseModel):
     agent_name: Optional[str] = None
     message: Optional[str] = None
     response: Optional[ChatResponse] = None
+    proofreading: Optional[ProofreadingReport] = Field(
+        default=None, description="Arabic Proofreading Agent only: proposals for the human proofreader.")
     error_code: Optional[str] = None
     error_message: Optional[str] = None
     tool_results: List[ToolResult] = Field(default_factory=list, description="Internal: for backend audit, not for users.")
 
     def public_dict(self) -> Dict[str, Any]:
         """What the backend may forward to the client: no tool payloads."""
-        return self.model_dump(mode="json", exclude={"tool_results"})
+        excluded = {"tool_results"} | ({"proofreading"} if self.proofreading is None else set())
+        return self.model_dump(mode="json", exclude=excluded)  # chatbot replies keep their exact AI-9 shape
 
 
 class Orchestrator:
@@ -126,5 +131,6 @@ class Orchestrator:
         return OrchestrationResult(
             correlation_id=cid, status=status, agent_name=agent, message=result.output,
             response=result.response if isinstance(result.response, ChatResponse) else None,
+            proofreading=result.response if isinstance(result.response, ProofreadingReport) else None,
             error_code=code, error_message=error_message, tool_results=result.tool_results,
         )

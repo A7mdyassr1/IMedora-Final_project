@@ -85,6 +85,12 @@ class AISettings(BaseSettings):
     rag_top_k: int = 5
     mock_embedding_dimensions: int = 512
 
+    # Arabic Proofreading Agent (ARCH-1). Its model review sends the reviewer-instructions text to the configured
+    # LLM; until the data-handling decision (ARCH-1c) is taken only local / private-network OpenAI-compatible
+    # servers receive it. True also allows remote providers. The budget is checked before each model call.
+    proofreading_allow_remote_llm: bool = False
+    proofreading_time_budget_seconds: float = 50.0
+
     def llm_api_key_value(self) -> Optional[str]:
         """The raw key, for the provider SDK only. Never log or return it."""
         return self.llm_api_key.get_secret_value() if self.llm_api_key is not None else None
