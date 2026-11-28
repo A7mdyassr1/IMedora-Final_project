@@ -33,9 +33,9 @@ import logging
 import re
 from dataclasses import dataclass
 from datetime import date
-from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
+from typing import Any, ClassVar, Dict, Iterable, List, Optional, Sequence, Tuple
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 from ai.agents.chatbot.consistency import cross_check_calls, find_issues
 from ai.agents.prompts import load_prompt
@@ -83,9 +83,24 @@ class ToolCall(BaseModel):
 
 
 class ToolPlan(BaseModel):
+    # AI-12: generate_structured also accepts a bare JSON array for this schema: `[{"tool": ...}, ...]` is read as
+    # {"tool_calls": [...]}. Every entry is still validated as a ToolCall (a malformed entry rejects the plan, which
+    # gets the normal retry); unknown tools and bad arguments are refused per call by the ToolSession.
+    accepts_json_array: ClassVar[bool] = True
+
     tool_calls: List[ToolCall] = Field(
         default_factory=list, description="Tools to call now. Empty when no (more) data is needed."
     )
+
+    @model_validator(mode="before")
+    @classmethod
+    def _plan_shape(cls, value: Any) -> Any:
+        if isinstance(value, list):
+            return {"tool_calls": value}
+        if isinstance(value, dict) and value and "tool_calls" not in value:
+            # e.g. a single bare {"tool": ..., "arguments": ...}: never read it as "no tools needed"
+            raise ValueError('expected {"tool_calls": [...]} or a JSON array of tool calls')
+        return value
 
 
 @dataclass

@@ -5,6 +5,10 @@ A provider only has to implement `generate` and `stream`; structured (JSON)
 output is built on top of `generate` here, so it behaves the same everywhere:
 ask for JSON matching the schema, validate it, and if it is wrong give the
 model ONE chance to correct it before raising LLMOutputError.
+
+AI-12: a schema with `accepts_json_array = True` (a ClassVar) also takes a bare JSON array as the reply - small
+local models often answer a "list of tool calls" schema with just the list. The schema's own validator says
+what the array means; it is never turned into an empty result.
 """
 import json
 import logging
@@ -22,19 +26,39 @@ T = TypeVar("T", bound=BaseModel)
 _FENCE = re.compile(r"^```(?:json)?\s*|\s*```$", re.IGNORECASE)
 
 
-def extract_json_object(text: str) -> Dict[str, Any]:
-    """Pull one JSON object out of a model reply (tolerates code fences and text around it)."""
+def extract_json_value(text: str, allow_array: bool = False) -> Any:
+    """Pull one JSON object - or, with `allow_array`, one JSON array - out of a model reply (tolerates code fences
+    and text around it). Without `allow_array` the behaviour is exactly extract_json_object's."""
+    allowed = (dict, list) if allow_array else (dict,)
     cleaned = _FENCE.sub("", text.strip()).strip()
     try:
         value = json.loads(cleaned)
     except json.JSONDecodeError:
-        start = cleaned.find("{")
-        if start == -1:
+        # Text around the JSON: decode from the first '{' (and, for arrays, the first '['), earliest first.
+        starts = sorted(p for p in (cleaned.find("{"), cleaned.find("[") if allow_array else -1) if p != -1)
+        if not starts:
             raise ValueError("no JSON object found in the reply") from None
-        value, _ = json.JSONDecoder().raw_decode(cleaned[start:])
-    if not isinstance(value, dict):
-        raise ValueError("expected a JSON object, got " + type(value).__name__)
+        value, error = None, None
+        for start in starts:
+            try:
+                value, _ = json.JSONDecoder().raw_decode(cleaned[start:])
+            except json.JSONDecodeError as exc:
+                error = exc
+                continue
+            if isinstance(value, allowed):
+                break
+        else:
+            if error is not None and not isinstance(value, allowed):
+                raise error
+    if not isinstance(value, allowed):
+        raise ValueError(("expected a JSON object or array, got " if allow_array else "expected a JSON object, got ")
+                         + type(value).__name__)
     return value
+
+
+def extract_json_object(text: str) -> Dict[str, Any]:
+    """Pull one JSON object out of a model reply (tolerates code fences and text around it)."""
+    return extract_json_value(text)
 
 
 def describe_api_error(exc: Exception, api_key: str = None) -> str:
@@ -65,6 +89,9 @@ class BaseLLMService(LLMService):
             + json.dumps(schema.model_json_schema(), indent=2)
         )
         last_error, last_text = "", ""
+        # A schema may accept a bare JSON array as its whole reply (ToolPlan: a list of tool calls); the schema's
+        # own validation then decides what the array means. Every other schema still requires an object.
+        allow_array = getattr(schema, "accepts_json_array", False) is True
         for attempt in range(max(1, max_attempts)):
             current = instruction if attempt == 0 else (
                 f"{instruction}\n\nYour previous answer was not valid ({last_error}).\n"
@@ -72,7 +99,7 @@ class BaseLLMService(LLMService):
             )
             last_text = self.generate(current, system, **kwargs)
             try:
-                return schema.model_validate(extract_json_object(last_text))
+                return schema.model_validate(extract_json_value(last_text, allow_array=allow_array))
             except ValueError as exc:  # JSON errors and pydantic ValidationError are both ValueErrors
                 last_error = str(exc).replace("\n", " ")[:300]
         raise LLMOutputError(
