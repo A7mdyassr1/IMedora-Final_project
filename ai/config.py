@@ -26,7 +26,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Literal, Optional
 
-from pydantic import SecretStr, ValidationError
+from pydantic import SecretStr, ValidationError, ValidationInfo, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from ai.runtime.environment import EnvFileResolution, resolve_env_file
@@ -52,6 +52,10 @@ class AISettings(BaseSettings):
     llm_api_key: Optional[SecretStr] = None  # AI-11.1: masked everywhere; read with llm_api_key_value()
     llm_base_url: Optional[str] = None  # only for OpenAI-compatible services (Gemini, local models...)
     llm_max_tokens: int = 1024
+    # AI-12 Phase 2: the model's context window in tokens (prompt + answer). Every prompt is budgeted to fit it
+    # with LLM_MAX_TOKENS reserved for the answer (ai/services/llm/budget.py). 8192 = this deployment's Ollama
+    # context; set it to the server's real context length (a larger value only helps if the server has it).
+    llm_context_tokens: int = 8192
     llm_timeout_seconds: float = 60.0
 
     # Embedding provider configuration (Phase AI-6/7).
@@ -90,6 +94,15 @@ class AISettings(BaseSettings):
     # servers receive it. True also allows remote providers. The budget is checked before each model call.
     proofreading_allow_remote_llm: bool = False
     proofreading_time_budget_seconds: float = 50.0
+
+    @field_validator("llm_context_tokens")
+    @classmethod
+    def _context_holds_a_prompt(cls, value: int, info: ValidationInfo) -> int:
+        from ai.services.llm.budget import ContextBudget
+        max_tokens = info.data.get("llm_max_tokens")
+        if isinstance(max_tokens, int):
+            ContextBudget.for_context(value, max_tokens)  # ValueError if too little room is left for the prompt
+        return value
 
     def llm_api_key_value(self) -> Optional[str]:
         """The raw key, for the provider SDK only. Never log or return it."""

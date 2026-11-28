@@ -147,6 +147,28 @@ LM Studio). The provider interface and the mock-based tests are unchanged.
   hosted without `--allow-remote`, or not configured). It prints provider, model, `scheme://host:port` (never
   credentials in the URL, never the key) and the latency.
 
+### Context window and request deadlines (AI-12 Phase 2)
+
+- **`LLM_CONTEXT_TOKENS`** (default `8192`) is the model's context window in tokens: prompt plus answer. It must equal
+  the context the server really loads: Ollama's context length, shown as `context_length` by `GET /api/ps`
+  (8192 on this machine on 2026-11-28). Every prompt is budgeted to fit
+  `LLM_CONTEXT_TOKENS - LLM_MAX_TOKENS - margin` (3%, at least 256); with the defaults, 6,912 tokens.
+  - A value **larger** than the server's context lets prompts through that the server refuses; Ollama 0.40 answers
+    HTTP 400 "exceeds the available context size", which the assistant reports as unavailable.
+  - A **smaller** value only trims more than needed.
+  - Startup refuses a context that leaves fewer than 1,024 tokens for the prompt.
+- **Token counts are estimated, not measured.** No tokenizer is installed. The estimate in
+  `ai/services/llm/budget.py` was calibrated on Qwen3-4B-Instruct-2507 and is above the real count for every class
+  measured: English, Arabic with and without diacritics, digits, JSON, code, symbols, base64 and UUIDs. It
+  over-counts English prose by up to about 2×. With another model, check the budget again.
+- **Never trimmed:** system rules, the tool list, the access scope, the question and the data checks. A question
+  that cannot fit is refused as invalid input. Tool results are reduced structurally first (valid JSON, citations
+  kept, omissions marked), then the oldest conversation turns.
+- **Request deadline:** a request has one deadline (`AI_HTTP_AGENT_TIMEOUT_SECONDS`). No model or tool call starts
+  after it. Each model call's HTTP timeout is limited to the time left. A call that is already running cannot be
+  interrupted; it ends at that timeout. On 2026-11-28, Ollama 0.40.19 was observed cancelling its generation task when
+  the client closed the connection. That is the server's behaviour and is not guaranteed by the assistant.
+
 ## Embeddings (local)
 
 See `deploy/ai/env.example` and `docs/deployment/README.md` step 4. The embedder now supports a pinned revision,

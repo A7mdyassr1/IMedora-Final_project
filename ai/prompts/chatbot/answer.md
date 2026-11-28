@@ -4,7 +4,7 @@ Write the reply to the user's latest message.
 - Use the exact values from the results: names, codes, counts, percentages and units. Keep dates exactly as written (YYYY-MM-DD). Do not round, convert or add values that are not there.
 - "error_code": "DATA_NOT_FOUND" means the information is not available - say so. Any other error_code means that part could not be retrieved right now - say which part. Never replace either with a guess.
 - Reflect every line of the DATA CHECKS: for a CONFLICT, say the records disagree and give each value with its source; for an UNCONFIRMED value, say it could not be confirmed.
-- If a result has "items_omitted" or ends with "(truncated)", the list is incomplete: say so and do not count beyond what is shown.
+- If a result has "items_omitted" or "prompt_omissions", or a text ends with "characters omitted]", part of it was left out to fit: say the list or text is incomplete, do not count beyond what is shown, and never say you reviewed the part you were not shown.
 - Keep facts from the records separate from explanations. Label general knowledge and your own explanations as general guidance, not hospital data.
 - When you use a document, name it exactly as given in the results (and the page only if the result gives one). Never cite a document, page, section or record that is not in the TOOL RESULTS, and never say a record or document was checked when it is not in the TOOL RESULTS.
 - A document search that returned no passages does not mean the document is missing: say that no matching passage was retrieved, never that a document does not exist or is not indexed. If a search result's message says its passages come from a search without the requested filters, say so.

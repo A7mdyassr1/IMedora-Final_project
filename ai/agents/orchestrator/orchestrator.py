@@ -14,7 +14,7 @@ Routing between several agents by intent is AI-12; today the default agent is th
 Proofreading Agent is reached only by naming it (`agent: "arabic_proofreader"`).
 Note: Python threads cannot be killed - a timed-out agent finishes in the background and its result is discarded.
 AI-12 Phase 2: each request gets a RequestDeadline (ai/services/llm/limits.py). The agent's LLM is wrapped per request
-(RequestBoundLLM: deadline check, call timeout = time left) and its ToolSession carries the same
+(RequestBoundLLM: deadline check, call timeout = time left, context budget) and its ToolSession carries the same
 deadline; on timeout the deadline is cancelled, so the abandoned agent starts no further model or tool call. A model
 call already in flight runs until its (deadline-bounded) HTTP timeout - it cannot be interrupted from here.
 """
@@ -60,11 +60,15 @@ class OrchestrationResult(BaseModel):
 
 class Orchestrator:
     def __init__(self, agents: AgentRegistry, tools: ToolRegistry, llm: LLMService,
-                 timeout_seconds: float = 120.0, max_workers: int = 4):
+                 timeout_seconds: float = 120.0, max_workers: int = 4, budget: Any = None):
         agents.validate_tools(tools)
         if agents.default is None:
             raise ValueError("The agent registry has no default agent")
         self._agents, self._tools, self._llm = agents, tools, llm
+        if budget is None:
+            from ai.services.llm.budget import ContextBudget
+            budget = ContextBudget.from_settings()
+        self._budget = budget  # AI-12 Phase 2: every model call of every request must fit the context window
         self._engine = tools.engine
         self._timeout = timeout_seconds
         self._pool = ThreadPoolExecutor(max_workers=max_workers, thread_name_prefix="imedora-agent")
@@ -95,7 +99,7 @@ class Orchestrator:
             session = self._tools.session(trusted, self._tools.usable_tools(trusted, spec.permitted_tools),
                                           data_credential=getattr(request, "data_credential", None),
                                           deadline=deadline)
-            llm = RequestBoundLLM(self._llm, deadline)
+            llm = RequestBoundLLM(self._llm, deadline, self._budget)
             agent = spec.factory(AgentDependencies(llm, self._tools), session)
             future = self._pool.submit(agent.run, request.question, request.device_id, tuple(request.history))
             timed_out, result = False, None

@@ -217,10 +217,14 @@ def test_history_is_limited_to_the_most_recent_messages(registry):
 
 
 def test_large_tool_results_are_truncated(registry):
+    # AI-12 Phase 2: reduced structurally (valid JSON, identifiers kept, omissions marked) - no longer cut mid-JSON.
     agent, llm = agent_with(registry, plan(("get_device_profile", {"device_id": "dev-001"})), NO_MORE_TOOLS, "a",
                             result_char_limit=50)
     agent.chat("dev-001?")
-    assert "...(truncated)" in llm.calls[-1]["prompt"]
+    prompt = llm.calls[-1]["prompt"]
+    assert '"prompt_omissions"' in prompt and "...(truncated)" not in prompt
+    body = prompt.split("result: ", 1)[1].split("\n", 1)[0]
+    assert json.loads(body)["prompt_omissions"]["content_left_out"] is True
 
 
 # ---------------------------------------------------------------------

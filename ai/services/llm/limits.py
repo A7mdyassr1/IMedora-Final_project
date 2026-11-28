@@ -1,6 +1,6 @@
 """
-Per-request limits (AI-12 Phase 2): a deadline / cancellation signal, enforced around every model call and every
-tool call of ONE request.
+Per-request limits (AI-12 Phase 2): a deadline / cancellation signal and the context budget, enforced around every
+model call of ONE request.
 
 Why: the orchestrator waits `timeout_seconds` for an agent and then answers "took too long"; Python threads cannot be
 killed, so before this the abandoned agent kept planning, calling tools and asking the model (E2E-1: four more model
@@ -15,6 +15,7 @@ calls and a tool call after the 503). Now:
   wait for a server's Retry-After (openai: up to 120 s; anthropic: any value), which no deadline can bound. A failed
   attempt is therefore reported (the request answers "unavailable") instead of retried. Outside a request deadline
   (scripts, the connection check) the SDK defaults are unchanged.
+- RequestBoundLLM also refuses (PromptBudgetExceeded) any prompt the ContextBudget says would not fit.
 
 Limitations, stated plainly:
 - A model call that is ALREADY running cannot be interrupted from another thread. It ends when its HTTP timeout
@@ -114,11 +115,11 @@ def bounded_attempts(limit: float, per_attempt: float, max_retries: int) -> "tup
 
 
 class RequestBoundLLM(BaseLLMService):
-    """The LLM one request's agent sees: deadline-checked and timeout-bounded; otherwise the shared
+    """The LLM one request's agent sees: deadline-checked, timeout-bounded and budget-checked; otherwise the shared
     service unchanged (same provider, model and locality - the proofreading agent's local-only rule still works)."""
 
-    def __init__(self, llm: LLMService, deadline: Optional[RequestDeadline] = None):
-        self._llm, self.deadline = llm, deadline
+    def __init__(self, llm: LLMService, deadline: Optional[RequestDeadline] = None, budget: Any = None):
+        self._llm, self.deadline, self.budget = llm, deadline, budget
         self.provider_name = getattr(llm, "provider_name", type(llm).__name__)
         self.model = getattr(llm, "model", None)
         self.base_url = getattr(llm, "base_url", None)
@@ -131,6 +132,8 @@ class RequestBoundLLM(BaseLLMService):
     def _before_call(self, prompt: str, system: Optional[str]) -> Optional[float]:
         if self.deadline is not None:
             self.deadline.check("a model call", MIN_SECONDS_FOR_MODEL_CALL)
+        if self.budget is not None:
+            self.budget.ensure(prompt, system, "the model prompt")
         return self.deadline.remaining() if self.deadline is not None else None
 
     def generate(self, prompt: str, system: Optional[str] = None, **kwargs: Any) -> str:

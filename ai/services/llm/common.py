@@ -22,6 +22,7 @@ from typing import Any, Dict, Type, TypeVar
 from pydantic import BaseModel
 
 from ai.services.llm.base import LLMService
+from ai.services.llm.budget import PromptBudgetExceeded
 from ai.services.llm.errors import LLMOutputError, LLMTruncatedError
 
 logger = logging.getLogger("imedora.ai.llm")
@@ -87,6 +88,7 @@ COMPLETE, TRUNCATED, BLOCKED = "complete", "truncated", "blocked"
 KNOWN_COMPLETE_REASONS = frozenset({"stop", "end_turn", "stop_sequence", "eos", "tool_calls", "function_call",
                                     "tool_use"})
 _SAFE_REASON = re.compile(r"[a-z_]{1,40}")
+RETRY_ECHO_CHARS = 1200   # how much of an invalid structured answer is shown back to the model in the retry
 
 
 def safe_reason(reason: Any) -> str:
@@ -109,7 +111,7 @@ def completion_status(reason: Any, truncated: frozenset, blocked: frozenset = fr
 
 
 def structured_instruction(prompt: str, schema: Type[BaseModel]) -> str:
-    """The exact first-attempt prompt generate_structured sends."""
+    """The exact first-attempt prompt generate_structured sends (callers measure it against the context budget)."""
     return (f"{prompt}\n\nRespond with ONE JSON object that matches this JSON Schema. "
             "Output only the JSON: no explanation and no code fences.\n\nJSON Schema:\n"
             + json.dumps(schema.model_json_schema(), indent=2))
@@ -134,9 +136,16 @@ class BaseLLMService(LLMService):
                            "complete. Return a shorter, complete JSON object.")
             else:
                 current = (f"{instruction}\n\nYour previous answer was not valid ({last_error}).\n"
-                           f"Previous answer:\n{last_text}\n\nReturn only the corrected JSON object.")
+                           f"Previous answer:\n{last_text[:RETRY_ECHO_CHARS]}\n\nReturn only the corrected JSON object.")
             try:
                 last_text = self.generate(current, system, **kwargs)
+            except PromptBudgetExceeded:
+                if attempt == 0:
+                    raise
+                # A retry that would not fit the context window is not sent (the guard refused it): this ends like
+                # any other invalid structured answer, so the caller stops gracefully instead of failing.
+                last_error = "the retry did not fit the model's context window"
+                break
             except LLMTruncatedError:
                 # An incomplete JSON reply is never parsed: a cut-off array/object could otherwise still decode
                 # (e.g. its first complete element) and pass as a smaller plan.
