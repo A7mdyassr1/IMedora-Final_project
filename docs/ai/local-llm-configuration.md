@@ -67,14 +67,14 @@ LLM_API_KEY=local-placeholder               # required: production refuses an em
 - **In containers**, `127.0.0.1` is the AI container itself. Point `LLM_BASE_URL` at a host or service name the
   `ai` container can reach. `ai_internal` is not an `internal: true` network, so egress works.
 
-## Recommendation for this machine (checked 2026-11-27)
+## Recommendation for this machine (checked 2026-11-27, re-checked 2026-11-28)
 
 | Resource | Measured |
 |---|---|
 | GPU | NVIDIA RTX A3000 Laptop GPU, **6 GB VRAM** (driver 580.92) |
-| RAM | 15.2 GB total (about 2.6 GB free during the check, with the IDE and test runs open) |
+| RAM | 15.2 GB total (2.6 GB free on 2026-11-27, 3.7 GB on 2026-11-28, with the IDE and test runs open) |
 | CPU | Intel i7-11850H, 8 cores / 16 threads |
-| Disk | C: 81 GB free, D: 224 GB free |
+| Disk | C: 84 GB free, D: 224 GB free (2026-11-28) |
 | Local LLM runtime | **none installed**; nothing listening on 11434 / 8080 / 1234 |
 
 **Model: `Qwen/Qwen3-4B-Instruct-2507`, 4-bit GGUF (Q4_K_M, about 2.5 GB)** — Apache-2.0, 4.0 B parameters
@@ -87,6 +87,17 @@ LLM_API_KEY=local-placeholder               # required: production refuses an em
   would also reach users. Avoid thinking variants unless thinking is switched off on the server.
 - Qwen3 is a multilingual family. **Its Arabic answer quality has not been measured here**: test it with the
   pilot questions before relying on it.
+
+**Options compared** (license, size and languages from the Hugging Face Hub on 2026-11-28; Q4_K_M sizes are
+approximate; speed and answer quality were **not measured** on this machine):
+
+| Model | Params | License | Arabic | Q4_K_M | Fits 6 GB VRAM | Notes |
+|---|---|---|---|---|---|---|
+| **Qwen3-4B-Instruct-2507** | 4.0 B | Apache-2.0 | multilingual family | ~2.5 GB | yes, with context | non-thinking; recommended |
+| Phi-4-mini-instruct | 3.8 B | MIT | listed (`ar`) | ~2.5 GB | yes | alternative if Qwen's Arabic disappoints |
+| Gemma-3-4b-it | 4.3 B | Gemma terms (gated) | multilingual | ~2.6 GB | yes | custom license with use restrictions; multimodal |
+| Llama-3.2-3B-Instruct | 3.2 B | Llama 3.2 license (gated) | **not** among its 8 listed languages | ~2.0 GB | yes | not suitable for Arabic users |
+| Qwen2.5-7B-Instruct | 7.6 B | Apache-2.0 | multilingual family | ~4.7 GB | barely; context spills to RAM | slower; only if 4 B quality is not enough |
 
 Larger option, if answer quality is not enough: `Qwen/Qwen3-8B-GGUF` Q4_K_M (about 5 GB). It is tight in 6 GB VRAM
 (part of the context spills to RAM), and it is a thinking model, so thinking must be disabled on the server.
@@ -111,14 +122,30 @@ LLM_API_KEY=local-placeholder
 ```
 
 ```powershell
-# 3. connection check through IMedora's own client (no paid API; local only)
-$env:AI_ENVIRONMENT="test"; $env:LLM_PROVIDER="openai"; $env:LLM_BASE_URL="http://127.0.0.1:11434/v1"
-$env:LLM_MODEL="hf.co/unsloth/Qwen3-4B-Instruct-2507-GGUF:Q4_K_M"; $env:LLM_API_KEY="local-placeholder"
-.venv\Scripts\python.exe -c "from ai.services.llm.factory import build_llm_service as b; print(b().generate('Answer in one word: what device delivers an electric shock to restore heart rhythm?'))"
+# 3. connection check (one short request; refuses mock and hosted providers, prints no key or settings)
+.venv\Scripts\python.exe -m ai.services.llm.check
 ```
 
-**Status: not tested.** No local runtime is installed, and installing one (system software plus about 2.5 GB of
-weights) is your decision.
+**Status: not tested against a real server.** No local runtime is installed, and installing one (system software
+plus about 2.5 GB of weights) is your decision. The inference path itself is covered by tests with a fake
+OpenAI-compatible client (`ai/tests/test_local_llm.py`).
+
+### The local inference path (implemented 2026-11-28)
+
+`LLM_PROVIDER=openai` with `LLM_BASE_URL` set is the local OpenAI-compatible path (Ollama, llama.cpp `llama-server`,
+LM Studio). The provider interface and the mock-based tests are unchanged.
+
+- **Bounded answers:** with `LLM_BASE_URL` set, every request carries `max_tokens = LLM_MAX_TOKENS` (default 1024);
+  the official OpenAI API path still sends none (its newer models refuse it). A caller's own limit wins.
+- **Reasoning text removed:** leading `<think>…</think>` blocks are stripped before the answer is used, so a thinking
+  model's reasoning neither reaches users nor confuses the JSON parser. A reply that is only an unfinished `<think>`
+  block is an error ("empty answer"). Streaming (`stream()`) does not strip it; no agent streams today.
+- **Locality** (`ai/services/llm/locality.py`): `localhost`, loopback, private and link-local addresses and single-label
+  host names (compose services such as `ollama`) count as local. It decides whether the Arabic Proofreading Agent may
+  send text to the model (ARCH-1c) and whether the connection check may call it.
+- **Connection check** (`python -m ai.services.llm.check`): exit 0 answered, 1 call failed, 2 refused (mock,
+  hosted without `--allow-remote`, or not configured). It prints provider, model, `scheme://host:port` (never
+  credentials in the URL, never the key) and the latency.
 
 ## Embeddings (local)
 

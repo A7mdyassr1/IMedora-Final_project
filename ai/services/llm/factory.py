@@ -19,8 +19,9 @@ def build_llm_service(settings: Optional[AISettings] = None) -> LLMService:
     if s.llm_provider == "openai":
         from ai.services.llm.openai_llm import OpenAILLMService
         # AI-11.2: an empty LLM_BASE_URL (e.g. `LLM_BASE_URL=` left blank in deploy/ai/.env) means "not set".
-        return OpenAILLMService(s.llm_model, s.llm_api_key_value(), s.llm_timeout_seconds,
-                                base_url=(s.llm_base_url or "").strip() or None)
+        base_url = (s.llm_base_url or "").strip() or None
+        return OpenAILLMService(s.llm_model, s.llm_api_key_value(), s.llm_timeout_seconds, base_url=base_url,
+                                max_tokens=s.llm_max_tokens if base_url else None)
     raise ValueError(f"Unknown llm_provider: {s.llm_provider!r}")
 
 
