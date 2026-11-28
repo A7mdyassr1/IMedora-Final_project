@@ -44,13 +44,16 @@ class IngestReport:
     removed: List[str] = field(default_factory=list)
     stale: List[str] = field(default_factory=list)  # indexed, but the file is gone (use --prune)
     failed: List[Tuple[str, str]] = field(default_factory=list)
+    duplicates: List[Tuple[str, str]] = field(default_factory=list)  # (file, the earlier file with identical bytes)
     chunks_added: int = 0
 
     def summary(self) -> str:
         lines = [
             f"added={len(self.added)} updated={len(self.updated)} skipped={len(self.skipped)} "
             f"removed={len(self.removed)} failed={len(self.failed)} chunks_added={self.chunks_added}"
+            + (f" duplicates={len(self.duplicates)}" if self.duplicates else "")
         ]
+        lines += [f"  DUPLICATE {p}: same content as {first} (not indexed)" for p, first in self.duplicates]
         lines += [f"  FAILED {p}: {e}" for p, e in self.failed]
         lines += [f"  STALE (file missing, use --prune): {p}" for p in self.stale]
         return "\n".join(lines)
@@ -214,10 +217,21 @@ class IngestionPipeline:
 
         on_disk = discover(self.data_dir)
         wanted_ids = set()
+        seen_content: Dict[str, str] = {}  # sha256 of the file bytes -> first file (sorted order) with them
         for rel in on_disk:
             doc = build_document(rel, manifest)
             wanted_ids.add(doc.document_id)
             try:
+                content = hashlib.sha256((self.data_dir / rel).read_bytes()).hexdigest()
+                if content in seen_content:
+                    # The same file under a second name would return every passage twice: not indexed, and an
+                    # earlier copy of it in the index is removed.
+                    report.duplicates.append((rel, seen_content[content]))
+                    if doc.document_id in docs:
+                        self.store.delete(doc.document_id)
+                        del docs[doc.document_id]
+                    continue
+                seen_content[content] = rel
                 fingerprint = self._fingerprint(self.data_dir / rel, doc)
                 previous = docs.get(doc.document_id)
                 if previous and previous["fingerprint"] == fingerprint:
@@ -256,9 +270,23 @@ def main(argv: Optional[List[str]] = None) -> int:
     parser.add_argument("--scaffold-manifest", action="store_true", help="add empty manifest entries for unlisted files and exit")
     parser.add_argument("--prune", action="store_true", help="remove indexed documents whose file was deleted")
     parser.add_argument("--rebuild", action="store_true", help="re-process every file")
+    parser.add_argument("--verify", action="store_true",
+                        help="check the persisted index (counts, unique ids, manifest hashes) without loading a model")
     args = parser.parse_args(argv)
 
     settings = get_settings()
+    if args.verify:
+        from ai.services.rag.vector_store import IndexIntegrityError, LocalVectorStore
+        try:
+            summary = LocalVectorStore.verify_dir(settings.processed_path)
+        except IndexIntegrityError as exc:
+            print(f"INDEX INVALID: {exc}")
+            return 1
+        manifest = "verified" if summary["manifest"] else "absent (index older than manifests; structure checked)"
+        print(f"OK index chunks={summary['chunks']} documents={summary['documents']} "
+              f"dimensions={summary['dimensions']} manifest={manifest} "
+              f"embedder={_read_state(settings.processed_path).get('embedder')}")
+        return 0
     if args.scaffold_manifest:
         added = scaffold_manifest(settings.ai_data_dir, settings.manifest_path)
         print(f"Added {len(added)} entries to {settings.manifest_path.name}" + "".join(f"\n  + {a}" for a in added))
