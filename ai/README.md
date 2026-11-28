@@ -66,6 +66,10 @@ python -m pytest ai/tests/ -v
 | Build the backend entry point (guarded) | `from ai.runtime.startup import build_guarded_request_handler; build_guarded_request_handler()` |
 | Run the HTTP service (one worker, 127.0.0.1:8100) | `python -m ai.service` |
 | Build the AI container (from the repo root) | `docker build -f ai/Dockerfile -t imedora-ai .` |
+| Proofread the Arabic reviewer instructions | `from ai.agents.proofreading.agent import ArabicProofreadingAgent` (see `docs/ai/arabic-proofreading-agent.md`) |
+| Check the RAG index (no model loaded) | `python -m ai.services.rag.ingest --verify` |
+| Retrieval smoke check, EN + AR (not an evaluation) | `python -m ai.evaluation.retrieval_smoke` |
+| Check the local LLM connection (refuses hosted providers) | `python -m ai.services.llm.check` |
 
 ## Progress
 
@@ -502,13 +506,27 @@ python -m pytest ai/tests/ -v
     orchestrator pool sizing, real providers and embeddings.
   - Tests: `test_trust.py` (72), `test_http_service.py` (80),
     `test_deployment_config.py` (14), `test_security_audit_log.py` (37).
+- **AI independent completion sprint (2026-11-28):**
+  - Arabic Proofreading Agent `arabic_proofreader` (ARCH-1) in the existing agent
+    system: no tools, new permission `instructions:proofread`, deterministic
+    checks plus an optional local-model review validated in code, proposals only
+    (`docs/ai/arabic-proofreading-agent.md`).
+  - RAG index integrity manifest and `--verify`; duplicate files indexed once;
+    reproducible EN/AR retrieval smoke check (`docs/ai/embedding-evaluation-status.md` §6-7).
+  - Local OpenAI-compatible path: `max_tokens` for local servers, `<think>` removal,
+    locality check, `python -m ai.services.llm.check`.
+  - httpx log lines no longer carry query strings, whatever the entry point.
+  - Tests: `test_arabic_proofreading.py` (57), `test_rag_integrity.py` (11),
+    `test_local_llm.py` (14), `test_ai_log_redaction.py` (7), `test_retrieval_smoke.py` (2).
 - **Phase AI-11 – AI-12 (next):** Knowledge, Analytics and Report agents;
-  orchestrator routing.
+  orchestrator routing by intent.
 - **Phase AI-13:** evaluation framework.
 - **Phase AI-14:** CLI.
 - **Phase AI-15:** final integration test.
 
-**1206 tests: 1201 passing and 5 skipped** (the opt-in real-provider tests)
-against the mock implementation, no external services required. Passing
+**`pytest ai` on 2026-11-28: 2417 passed, 12 skipped** (5 opt-in real-provider
+tests that call a paid API; 5 opt-in real-model xling tests and 1 scipy test that
+pass in the evaluation venv; 1 symlink test this Windows account cannot run), no
+external services required. (The earlier count of 1206 predates AI-11.2 and xling.) Passing
 tests show what the code guarantees with a scripted mock model; they do
 not show how a real model behaves.

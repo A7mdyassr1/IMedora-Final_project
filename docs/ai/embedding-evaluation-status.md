@@ -65,3 +65,52 @@ verified `e5-small` artifact. Its gates are still `pending_decision` until thres
 Compared with the frozen corpus `ai/data/processed/chunks.json`: **4,372 = 4,372 chunks, identical chunk ids and
 text (0 differences)**. Gold pages and chunk ids of the pilot dataset therefore refer to exactly the chunks in this
 index, once the dataset is reviewed.
+
+## 6. Retrieval smoke check, English and Arabic (2026-11-28) — NOT an evaluation
+
+`python -m ai.evaluation.retrieval_smoke` runs 8 fixed topics, each asked once in English and once in Arabic, against
+the configured index. The queries and the expected **document** for each were written by the AI assistant and have
+not been reviewed by anyone; they are deliberately not taken from the frozen xling datasets (a test checks that).
+So this answers only "does the index load, embed both languages and return plausible documents?". It is not
+Recall@K or MRR and is not evidence of retrieval quality.
+
+| Index | Top-1 document as expected | Expected document in top 5 | EN and AR agree on top document |
+|---|---|---|---|
+| committed `ai/data/processed` (`mock:512`, word overlap) | EN 8/8, AR 1/8 | EN 8/8, AR 3/8 | 1/8 |
+| e5-small candidate (offline, pinned revision, `query: ` / `passage: ` prefixes) | EN 6/8, AR 7/8 | EN 8/8, AR 8/8 | 7/8 |
+
+Failed top-1 retrievals with e5-small (examples for the human evaluation, not conclusions):
+- `mri-safety`, English and Arabic: the maintenance-programme SOP ranks above the MAGNETOM manual (it is 2nd for
+  Arabic, outside the top 3 for English).
+- `cmms-purpose`, English: the maintenance-programme SOP ranks above the CMMS SOP (2nd); the Arabic query finds the
+  CMMS SOP first.
+
+The mock index finds Arabic queries only when they share a Latin token with the manual (e.g. "LIFEPAK 20e"), which is
+why the committed index cannot serve Arabic users. Outputs: `D:\imedora\reports\ai-sprint-2026-11-28\smoke-*.txt|json`.
+
+Run it on the candidate (PowerShell; nothing is downloaded):
+
+```powershell
+$env:HF_HOME="D:\imedora-model-cache"; $env:HF_HUB_OFFLINE="1"; $env:TRANSFORMERS_OFFLINE="1"; $env:AI_ENVIRONMENT="test"
+$env:AI_DATA_DIR="D:\imedora\runtime\ai-data-e5-candidate"; $env:EMBEDDING_PROVIDER="local"
+$env:EMBEDDING_MODEL="intfloat/multilingual-e5-small"; $env:EMBEDDING_MODEL_REVISION="614241f622f53c4eeff9890bdc4f31cfecc418b3"
+$env:EMBEDDING_LOCAL_FILES_ONLY="true"; $env:EMBEDDING_QUERY_PREFIX="query: "; $env:EMBEDDING_DOCUMENT_PREFIX="passage: "
+D:\imedora\venvs\ai-embed\Scripts\python.exe -m ai.evaluation.retrieval_smoke
+```
+
+It refuses to run when the index was built with a different embedder than the one configured.
+
+## 7. Index integrity and duplicates (2026-11-28)
+
+- Every save now writes `processed/index_manifest.json` last (chunk count, dimensions, SHA-256 of `chunks.json` and
+  `vectors.npy`). Every load, and `python -m ai.services.rag.ingest --verify` (no model loaded), checks rows = chunks,
+  unique chunk ids, finite vectors and, when present, the manifest. Before this, a save interrupted between its two
+  file replacements could load vectors next to the wrong chunks and attribute answers to the wrong source; it now
+  fails closed (`IndexIntegrityError`: rebuild).
+- `--verify` on 2026-11-28: committed index `chunks=4372 documents=8 dimensions=512`, e5 candidate
+  `chunks=4372 documents=8 dimensions=384`; both `manifest=absent` (built before manifests; structure checked). The
+  next rebuild writes one. Neither index was modified.
+- Files with identical bytes under two names are indexed once (`duplicates=` in the ingest report); the frozen corpus
+  has none.
+- Chunking (800 / 120) and text extraction were **not** changed: chunk ids and text must stay identical to the frozen
+  corpus that the dataset's gold pages refer to, and no reviewed ground truth exists to show a change would help.
