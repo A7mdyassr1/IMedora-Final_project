@@ -12,14 +12,14 @@ import json
 import pytest
 from pydantic import BaseModel
 
-from ai.agents.chatbot import ChatbotAgent, ToolPlan
+from ai.agents.chatbot import ChatbotAgent, ToolPlan, classify_sources
 from ai.agents.chatbot.agent import (
     EXCERPT_SCOPE_NOTE, EXCERPT_SCOPE_NOTE_AR, NO_DOCUMENT_EVIDENCE_NOTE, NO_DOCUMENT_EVIDENCE_NOTE_AR,
 )
 from ai.agents.chatbot.routing import (
     ROUTE_KEYWORD, ROUTE_TITLE, claims_document_silence, document_intent, search_query,
 )
-from ai.models.agent import ExecutionStatus, ToolErrorCode
+from ai.models.agent import ExecutionStatus, ToolErrorCode, ToolResult
 from ai.models.chat import SourceType
 from ai.security.permissions import (
     CROSS_HOSPITAL_READ, HOSPITAL_PERMISSIONS, KNOWLEDGE_READ, TICKET_READ,
@@ -708,3 +708,23 @@ def test_the_prompts_forbid_inferring_absence_from_a_search():
     assert "never that a document does not exist or is not indexed" in answer
     assert "never that the document itself does not contain" in answer           # passages are only excerpts
     assert 'never use placeholder values such as "all"' in load_prompt("chatbot", "plan")
+
+
+# ======================================================================= Step 4: unique sources
+def _rag_result(*doc_ids):
+    return ToolResult(tool_name="search_documents", success=True,
+                      data={"count": len(doc_ids), "items": [{"document_id": d, "text": "t"} for d in doc_ids]})
+
+
+def test_sources_are_unique_and_keep_first_appearance_order(registry):
+    first = _rag_result("doc-b", "doc-a", "doc-b", "doc-b", "doc-c")
+    second = _rag_result("doc-a", "doc-d")
+    _, sources, available = classify_sources(registry, [first, second])
+    assert sources == ["search_documents", "doc-b", "doc-a", "doc-c", "doc-d"] and available
+
+
+def test_sources_from_a_routed_search_are_unique(registry, mini_rag):
+    agent, _ = agent_with(registry, NO_MORE_TOOLS, "Answer.")
+    sources = agent.respond("What do the documents say about calibration, alarms and IPM?").response.sources
+    assert len(sources) == len(set(sources)) and sources[0] == "search_documents"
+    assert set(sources[1:]) <= set(mini_rag.documents)                     # every id is a real indexed document

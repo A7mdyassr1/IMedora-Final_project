@@ -172,7 +172,9 @@ def classify_sources(registry: ToolRegistry, results: Sequence[ToolResult]) -> T
         names = [r.tool_name]
         if r.tool_name == "search_documents":  # cite the documents that were actually retrieved
             names += [i["document_id"] for i in r.data.get("items", []) if i.get("document_id")]
-        sources += [n for n in names if n not in sources]
+        for n in names:  # first appearance wins: several passages of one document are one source
+            if n not in sources:
+                sources.append(n)
     return source_type, sources, True
 
 
