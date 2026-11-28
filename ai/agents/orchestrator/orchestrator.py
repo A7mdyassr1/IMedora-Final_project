@@ -13,6 +13,10 @@ Orchestrator (Phase AI-9): runs one user task end to end.
 Routing between several agents by intent is AI-12; today the default agent is the chatbot, and the Arabic
 Proofreading Agent is reached only by naming it (`agent: "arabic_proofreader"`).
 Note: Python threads cannot be killed - a timed-out agent finishes in the background and its result is discarded.
+AI-12 Phase 2: each request gets a RequestDeadline (ai/services/llm/limits.py). The agent's LLM is wrapped per request
+(RequestBoundLLM: deadline check, call timeout = time left) and its ToolSession carries the same
+deadline; on timeout the deadline is cancelled, so the abandoned agent starts no further model or tool call. A model
+call already in flight runs until its (deadline-bounded) HTTP timeout - it cannot be interrupted from here.
 """
 import logging
 from concurrent.futures import ThreadPoolExecutor
@@ -33,6 +37,7 @@ from ai.services.llm.base import LLMService
 from ai.tools.registry import ToolRegistry
 
 logger = logging.getLogger("imedora.ai.orchestrator")
+TIMEOUT_MESSAGE = "The assistant took too long to answer. Please try again."
 
 
 class OrchestrationResult(BaseModel):
@@ -85,17 +90,28 @@ class Orchestrator:
             if not decision.allowed:
                 return self._refuse(cid, user, agent_name, ExecutionStatus.DENIED, decision.code, decision.detail, logged=True)
 
+            from ai.services.llm.limits import RequestBoundLLM, RequestDeadline
+            deadline = RequestDeadline(self._timeout)  # this request's only: another request is never affected
             session = self._tools.session(trusted, self._tools.usable_tools(trusted, spec.permitted_tools),
-                                          data_credential=getattr(request, "data_credential", None))
-            agent = spec.factory(AgentDependencies(self._llm, self._tools), session)
+                                          data_credential=getattr(request, "data_credential", None),
+                                          deadline=deadline)
+            llm = RequestBoundLLM(self._llm, deadline)
+            agent = spec.factory(AgentDependencies(llm, self._tools), session)
             future = self._pool.submit(agent.run, request.question, request.device_id, tuple(request.history))
+            timed_out, result = False, None
             try:
                 result = future.result(timeout=self._timeout)
+                # An agent that FAILED after its time was up failed because of the deadline (its last model call
+                # was cut at the time left): say so, the same as when it was still running.
+                timed_out = not getattr(result, "success", False) and deadline.remaining() <= 0
             except FutureTimeout:
+                deadline.cancel()  # the abandoned agent starts no further model or tool call
                 future.cancel()
+                timed_out = True
+            if timed_out:
                 return self._refuse(cid, user, agent_name, ExecutionStatus.SERVICE_UNAVAILABLE,
                                     AuthErrorCode.AGENT_EXECUTION_FAILED, "timeout",
-                                    message="The assistant took too long to answer. Please try again.", outcome="error")
+                                    message=TIMEOUT_MESSAGE, outcome="error")
         except Exception as exc:  # noqa: BLE001 - nothing escapes the orchestrator
             logger.exception("orchestration failed")
             return self._refuse(cid, user, agent_name, ExecutionStatus.TOOL_ERROR, AuthErrorCode.ORCHESTRATION_FAILED,

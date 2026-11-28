@@ -1,16 +1,19 @@
 """Claude via the official `anthropic` SDK (pip install anthropic). Model name always comes from LLM_MODEL.
 
 AI-12 Phase 2: stop_reason "max_tokens" raises LLMTruncatedError (never a normal answer), "refusal" is an LLMError, a
-missing stop_reason counts as complete.
+missing stop_reason counts as complete. Inside a request with a deadline each call is ONE attempt whose timeout is the
+time left - SDK retries off, their Retry-After waits cannot be bounded (ai/services/llm/limits.py).
 """
 import time
-from typing import Any, Iterator, Optional
+from typing import Any, Iterator, Optional, Tuple
 
 from ai.services.llm.common import BLOCKED, TRUNCATED, BaseLLMService, completion_status, describe_api_error, safe_reason
 from ai.services.llm.errors import LLMError, LLMNotConfiguredError, LLMTruncatedError
+from ai.services.llm.limits import bounded_attempts, current_call_timeout
 
 TRUNCATED_REASONS = frozenset({"max_tokens", "model_context_window_exceeded"})
 BLOCKED_REASONS = frozenset({"refusal"})
+SDK_MAX_RETRIES = 2   # the anthropic SDK default
 
 
 class AnthropicLLMService(BaseLLMService):
@@ -21,7 +24,7 @@ class AnthropicLLMService(BaseLLMService):
     ):
         if not model or model == "mock-model":
             raise LLMNotConfiguredError("Set LLM_MODEL in .env to the Anthropic model name you want to use.")
-        self.model, self.max_tokens, self._api_key = model, max_tokens, api_key
+        self.model, self.max_tokens, self._api_key, self.timeout = model, max_tokens, api_key, timeout
         if client is None:
             try:
                 import anthropic
@@ -40,10 +43,21 @@ class AnthropicLLMService(BaseLLMService):
         params.update(kwargs)  # e.g. temperature=0, max_tokens=300
         return params
 
+    def _call_client(self) -> Tuple[Any, dict]:
+        limit = current_call_timeout()
+        if limit is None:
+            return self._client, {}
+        timeout, retries = bounded_attempts(limit, self.timeout, SDK_MAX_RETRIES)
+        with_options = getattr(self._client, "with_options", None)
+        if callable(with_options):
+            return with_options(timeout=timeout, max_retries=retries), {}
+        return self._client, {"timeout": timeout}
+
     def generate(self, prompt: str, system: Optional[str] = None, **kwargs: Any) -> str:
         started = time.perf_counter()
         try:
-            response = self._client.messages.create(**self._params(prompt, system, kwargs))
+            client, options = self._call_client()
+            response = client.messages.create(**self._params(prompt, system, {**options, **kwargs}))
         except Exception as exc:  # noqa: BLE001
             raise LLMError(f"Anthropic request failed: {describe_api_error(exc, self._api_key)}") from None
         text = "".join(b.text for b in response.content if getattr(b, "type", None) == "text")

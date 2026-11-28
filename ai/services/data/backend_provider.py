@@ -210,7 +210,12 @@ class BackendDataProvider(DataProvider):
         path = API_PREFIX + (route.replace("{id}", path_id) if path_id is not None else route)
         query = [(k, str(v).lower() if isinstance(v, bool) else str(v)) for k, v in params if v is not None]
         attempts = 1 + self._shared["retries"]
+        from ai.services.llm.limits import current_deadline
+        deadline = current_deadline()  # AI-12 Phase 2: the request's deadline while its tool runs, or None
         for attempt in range(attempts):
+            if deadline is not None and (deadline.cancelled or deadline.remaining() <= 0):
+                # no new backend request once the request was cancelled or its time is up (pages, retries...)
+                raise BackendDataUnavailable("The request's time limit was reached.")
             with self._lock:
                 if self._calls >= self._shared["max_calls"]:
                     logger.warning("backend data budget used cid=%s calls=%s", self._credential.correlation_id,
@@ -218,7 +223,7 @@ class BackendDataProvider(DataProvider):
                     raise BackendDataUnavailable("The data request limit for this question was reached.")
                 self._calls += 1
             try:
-                return self._send(route, path, query)
+                return self._send(route, path, query, deadline.remaining() if deadline is not None else None)
             except httpx.ConnectError:  # the request never reached the backend: bounded retry
                 self._log_failure(route, "connect_error")
                 if attempt + 1 < attempts:
@@ -237,10 +242,14 @@ class BackendDataProvider(DataProvider):
         logger.warning("backend data call failed cid=%s route=%s outcome=%s", self._credential.correlation_id,
                        route, outcome)
 
-    def _send(self, route: str, path: str, query: List[Tuple[str, str]]) -> Any:
+    def _send(self, route: str, path: str, query: List[Tuple[str, str]], time_left: Optional[float] = None) -> Any:
         client: httpx.Client = self._shared["client"]
         started = time.perf_counter()
-        with client.stream("GET", path, params=query, headers=self._credential.headers()) as response:
+        options: dict = {}
+        if time_left is not None:  # never wait past the request's deadline (per-phase httpx timeout, like the client's)
+            configured = client.timeout.read if client.timeout.read is not None else time_left
+            options["timeout"] = httpx.Timeout(max(0.1, min(configured, time_left)))
+        with client.stream("GET", path, params=query, headers=self._credential.headers(), **options) as response:
             status = response.status_code
             body = bytearray()
             if status == 200:

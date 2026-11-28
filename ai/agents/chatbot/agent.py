@@ -31,7 +31,8 @@ created and the same object is used for every tool call. The model sees only the
 the user's identity, permissions or the signed token.
 
 AI-12 Phase 2 - a reply the model reports as cut off is retried once with a request for a shorter reply, and
-otherwise returned with a note saying it is incomplete.
+otherwise returned with a note saying it is incomplete. A request whose deadline passed or that was cancelled starts
+no further model call, tool call or fact check.
 
 Grounding is deterministic and conservative: it checks what can be checked in code and does not understand free
 prose (see "AI-10 limitations" in ai/README.md).
@@ -222,6 +223,7 @@ class ChatbotAgent:
         route_documents: bool = True, document_names: Optional[Callable[[], Iterable[str]]] = None,
     ):
         self.llm, self.registry = llm, registry
+        self._deadline = getattr(session, "deadline", None)  # AI-12 Phase 2: the request's deadline, if any
         # AI-12: document questions get a search_documents call made in code (routing.py) before planning.
         self.route_documents = route_documents
         self._document_names = document_names or indexed_document_names
@@ -286,6 +288,8 @@ class ChatbotAgent:
             message, incomplete = self._answer(prompt, system)
             if not message:
                 raise LLMError("The model returned an empty answer.")
+            if self._deadline is not None:  # AI-12 Phase 2: a cancelled request does not go on to the fact check
+                self._deadline.check("the fact check")
             grounding = self._ground(message, executed, question, history, issues, device_id)  # the model's own words
             if incomplete:  # never a clean result for a cut-off reply: only the part shown was checked
                 grounding.warnings.append(INCOMPLETE_GROUNDING_WARNING)

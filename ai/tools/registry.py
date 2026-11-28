@@ -116,14 +116,16 @@ class ToolRegistry:
                          if (allowed is None or n in allowed) and self.engine.tool_usable(trusted, s.policy))
 
     def session(self, trusted: Any, permitted_tools: Optional[Iterable[str]] = None,
-                data_credential: Any = None) -> "ToolSession":
+                data_credential: Any = None, deadline: Any = None) -> "ToolSession":
         """`data_credential`: this request's Decision 7 data token. A provider that reads per request
-        (BackendDataProvider.for_request) is bound to it once, for the whole session; others ignore it."""
+        (BackendDataProvider.for_request) is bound to it once, for the whole session; others ignore it.
+        `deadline`: AI-12 Phase 2 - the request's RequestDeadline (ai/services/llm/limits.py), or None."""
         provider = self.provider
         bind = getattr(provider, "for_request", None)
         if callable(bind):
             provider = bind(data_credential)
-        return ToolSession(self, trusted, None if permitted_tools is None else frozenset(permitted_tools), provider)
+        return ToolSession(self, trusted, None if permitted_tools is None else frozenset(permitted_tools), provider,
+                           deadline)
 
     def call(self, name: str, /, **kwargs: Any) -> ToolResult:  # positional-only: an argument called "name" can't collide
         """UNSCOPED execution for tests/offline tooling. Refused unless built with allow_unscoped_calls=True."""
@@ -150,14 +152,15 @@ class ToolRegistry:
 class ToolSession:
     """Executes tools for ONE request under ONE verified context. Create with ToolRegistry.session()."""
 
-    __slots__ = ("registry", "trusted", "permitted_tools", "_provider")
+    __slots__ = ("registry", "trusted", "permitted_tools", "_provider", "deadline")
 
     def __init__(self, registry: ToolRegistry, trusted: Any, permitted_tools: Optional[FrozenSet[str]],
-                 provider: Any = None):
+                 provider: Any = None, deadline: Any = None):
         object.__setattr__(self, "registry", registry)
         object.__setattr__(self, "trusted", trusted)
         object.__setattr__(self, "permitted_tools", permitted_tools)
         object.__setattr__(self, "_provider", registry.provider if provider is None else provider)
+        object.__setattr__(self, "deadline", deadline)  # AI-12 Phase 2: checked before every tool call
 
     def __setattr__(self, name: str, value: Any) -> None:  # context and tool set are fixed for the request
         raise AttributeError("ToolSession is immutable")
@@ -165,6 +168,8 @@ class ToolSession:
     def execute(self, name: str, arguments: Optional[Mapping[str, Any]] = None) -> ToolResult:
         registry, engine = self.registry, self.registry.engine
         tool = str(name)[:100]
+        if self.deadline is not None:  # AI-12 Phase 2: a cancelled / timed-out request starts no tool (raises)
+            self.deadline.check(f"the {tool} lookup")
         spec = registry._specs.get(name)
         if spec is None:
             return _failure(tool, ToolErrorCode.INVALID_INPUT, f"Unknown tool: {tool}", AuthErrorCode.INVALID_TOOL_ARGUMENTS.value)
@@ -207,7 +212,12 @@ class ToolSession:
         else:
             provider = ReferenceOnlyProvider()
         started = time.perf_counter()
-        result = spec.tool_fn(provider, **clean)
+        if self.deadline is not None:  # AI-12 Phase 2: visible to a provider that makes several calls per tool call
+            from ai.services.llm.limits import active_deadline
+            with active_deadline(self.deadline):
+                result = spec.tool_fn(provider, **clean)
+        else:
+            result = spec.tool_fn(provider, **clean)
 
         update: Dict[str, Any] = {"scope": {"level": decision.scope.value, "hospital_ids": list(decision.hospital_ids),
                                             "organization_id": context.organization_id}}
