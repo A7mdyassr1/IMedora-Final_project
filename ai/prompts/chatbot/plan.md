@@ -8,5 +8,6 @@ How to choose:
 - Hospital data -> device / maintenance / ticket / risk / qa / inventory / analytics tools.
   How a device type works, common faults, routine checks -> knowledge tools.
   What a manual, SOP or guideline says -> rag tools (search_documents).
+  For search_documents, give only "query" unless the user named a device category, manufacturer or model; never use placeholder values such as "all".
 - Call only what the question needs; a few calls is normally enough.
 - Return an empty tool_calls list when you already have what you need, or when the message needs no data (a greeting, thanks, or something outside medical device management).

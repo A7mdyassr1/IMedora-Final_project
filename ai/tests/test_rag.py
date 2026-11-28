@@ -346,11 +346,20 @@ def test_search_documents_tool_returns_labeled_hits(rag_registry):
     assert res.data["source_type"] == "rag_document" and res.data["indexed_documents"] == 3
     assert res.data["items"][0]["document_id"] == "manuals-ct-scanner-ct_manual"
     assert res.data["filters_applied"] == {"device_category": "ct-scanner"}
+    assert res.data["retrieval"] == {"attempt": "original", "fallback_used": False}
 
 
-def test_search_documents_with_no_match_says_so(rag_registry):
+def test_search_documents_with_an_unmatched_filter_says_so_and_falls_back_once(rag_registry):
+    # AI-12: before, a filter that matched nothing returned 0 hits (and the model then said "not indexed"). Now the
+    # search is repeated ONCE without the optional filters and the result says so. The no-match case without
+    # any hit is covered in test_ai12_planner_and_rag.py.
     res = rag_registry.call("search_documents", query="ventilator", manufacturer="Nobody")
-    assert res.success is True and res.data["count"] == 0 and "No indexed document matched" in res.data["message"]
+    assert res.success is True and res.data["count"] >= 1
+    assert res.data["items"][0]["document_id"] == "manuals-ventilator-vent_manual"
+    assert res.data["filters_applied"] == {}
+    assert res.data["retrieval"] == {"attempt": "fallback_without_filters", "fallback_used": True,
+                                     "filters_requested": {"manufacturer": "Nobody"}}
+    assert "No indexed passage matched the filters" in res.data["message"]
 
 
 def test_list_documents_tool(rag_registry):
