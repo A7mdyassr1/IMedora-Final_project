@@ -3,7 +3,7 @@ pydantic-settings>=2.1,<3.0
 python-dotenv>=1.0,<2.0
 pytest>=8.0,<9.0
 numpy>=1.26
-pypdf>=4.0
+pypdf==6.21.4          # pinned: text extraction (and so chunk boundaries) changed in 7.x; 6.21.4 built the frozen corpus
 cryptography>=42.0
 # HTTP service (Phase AI-11.2), pinned
 fastapi==0.163.2
