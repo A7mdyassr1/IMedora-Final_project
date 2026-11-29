@@ -1,6 +1,7 @@
-# IMedora AI service (Phase AI-11.2).
+# IMedora AI service (Phase AI-11.2; Deployment Preparation 2026-11-28).
 # Build from the REPOSITORY ROOT - the code is the `ai` package:
 #     docker build -f ai/Dockerfile -t imedora-ai .
+#     docker build -f ai/Dockerfile --build-arg AI_WITH_EMBEDDINGS=false -t imedora-ai:no-embeddings .
 #
 # - Production by default (AI_ENVIRONMENT=production): the guarded startup refuses mocks, missing keys,
 #   an unusable document index... and the container exits instead of serving (fail closed).
@@ -11,6 +12,12 @@
 #   smoke-tested with). The model itself is NOT in the image: mount it read-only at /models (HF_HOME) and set
 #   EMBEDDING_MODEL / EMBEDDING_MODEL_REVISION / EMBEDDING_LOCAL_FILES_ONLY=true (deploy/ai/env.example).
 #   HF_HUB_OFFLINE / TRANSFORMERS_OFFLINE stop any runtime download.
+# - Dependencies: ai/requirements*.txt (ranges) installed with the ai/constraints.txt lock (exact versions). The lock
+#   has no hashes yet (generated offline from the tested venvs) - see the header of ai/constraints.txt.
+# - No document index in the image (/.dockerignore): build it into the `ai_index` volume with the `ai-index` job.
+#   Without one the service refuses to start in production (RAG_INDEX_MISSING) - fail closed.
+# - The base image is referenced by tag; pin it by digest once it has been pulled and verified in an approved
+#   environment.
 # STATUS: this version has not been built or run (no Docker engine on the authoring machine) - see
 # docs/deployment/README.md, "Runtime verification".
 FROM python:3.13-slim
@@ -22,25 +29,25 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     AI_ENVIRONMENT=production \
     AI_HTTP_HOST=0.0.0.0 \
     AI_HTTP_PORT=8100 \
+    AI_LOG_FORMAT=json \
     HF_HOME=/models \
     HF_HUB_OFFLINE=1 \
     TRANSFORMERS_OFFLINE=1
 
-# Provider SDKs, pinned (the same versions the project venv was tested with).
-ARG AI_PROVIDER_PACKAGES="anthropic==2.3.0 openai==3.42.1"
-# Local embeddings on CPU (production refuses mock embeddings). Set to "" to build an image without them.
-ARG AI_EMBEDDING_PACKAGES="torch==2.15.0 sentence-transformers==6.3.0"
+# Local embeddings on CPU (production refuses mock embeddings). false: an image without them.
+ARG AI_WITH_EMBEDDINGS=true
 ARG TORCH_INDEX_URL="https://download.pytorch.org/whl/cpu"
 
 WORKDIR /app
-COPY ai/requirements.txt /app/ai/requirements.txt
-# The test runner (pytest) stays out of the image.
-RUN grep -v -E '^[[:space:]]*pytest' /app/ai/requirements.txt > /tmp/runtime-requirements.txt \
-    && pip install -r /tmp/runtime-requirements.txt ${AI_PROVIDER_PACKAGES} \
-    && if [ -n "${AI_EMBEDDING_PACKAGES}" ]; then \
-         pip install --extra-index-url "${TORCH_INDEX_URL}" ${AI_EMBEDDING_PACKAGES}; \
+COPY ai/requirements.txt ai/requirements-providers.txt ai/requirements-embeddings.txt ai/constraints.txt /app/ai/
+# Runtime + provider SDKs, then (optionally) the embedding stack - every package held to the lock's version. The
+# test tools (ai/requirements-dev.txt) are never installed here.
+RUN pip install -r /app/ai/requirements.txt -r /app/ai/requirements-providers.txt -c /app/ai/constraints.txt \
+    && if [ "${AI_WITH_EMBEDDINGS}" = "true" ]; then \
+         pip install --extra-index-url "${TORCH_INDEX_URL}" -r /app/ai/requirements-embeddings.txt \
+             -c /app/ai/constraints.txt; \
        fi \
-    && rm /tmp/runtime-requirements.txt
+    && pip check
 
 COPY ai /app/ai
 
@@ -48,6 +55,7 @@ COPY ai /app/ai
 # the `ai-index` job (docker-compose.yml) can rebuild the index in the `ai_index` volume (which copies this
 # ownership when first created); the serving container mounts that volume read-only.
 RUN useradd --system --uid 10001 --no-create-home --shell /usr/sbin/nologin imedora \
+    && mkdir -p /app/ai/data/processed \
     && chmod -R a-w /app \
     && chown -R 10001:10001 /app/ai/data/processed \
     && chmod -R u+w /app/ai/data/processed

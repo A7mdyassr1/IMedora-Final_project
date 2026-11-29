@@ -11,6 +11,8 @@ ROOT = Path(__file__).resolve().parents[2]
 COMPOSE = (ROOT / "docker-compose.yml").read_text(encoding="utf-8")
 DOCKERFILE = (ROOT / "ai" / "Dockerfile").read_text(encoding="utf-8")
 DOCKERIGNORE = (ROOT / ".dockerignore").read_text(encoding="utf-8").splitlines()
+CONSTRAINTS = (ROOT / "ai" / "constraints.txt").read_text(encoding="utf-8")
+EMBEDDING_REQUIREMENTS = (ROOT / "ai" / "requirements-embeddings.txt").read_text(encoding="utf-8")
 
 
 def service(name: str) -> str:
@@ -129,9 +131,14 @@ def test_dockerfile_is_production_non_root_single_worker_and_keyless():
     assert re.search(r"^USER 10001$", DOCKERFILE, flags=re.M)
     assert 'CMD ["python", "-m", "ai.service"]' in DOCKERFILE
     copies = [line for line in DOCKERFILE.splitlines() if line.startswith("COPY")]
-    assert copies == ["COPY ai/requirements.txt /app/ai/requirements.txt", "COPY ai /app/ai"]
+    # Deployment Preparation: the requirement files and the lock, then the code (pins live in ai/constraints.txt)
+    assert copies == ["COPY ai/requirements.txt ai/requirements-providers.txt ai/requirements-embeddings.txt "
+                      "ai/constraints.txt /app/ai/", "COPY ai /app/ai"]
     assert ".env" not in "\n".join(copies) and ".pem" not in DOCKERFILE  # no key file is ever baked in
-    assert re.search(r"anthropic==[\d.]+ openai==[\d.]+", DOCKERFILE)  # provider SDKs pinned
+    instructions = "\n".join(line for line in DOCKERFILE.splitlines() if not line.lstrip().startswith("#"))
+    assert "-c /app/ai/constraints.txt" in instructions and "requirements-dev" not in instructions
+    assert re.search(r"^anthropic==[\d.]+$", CONSTRAINTS, flags=re.M)  # provider SDKs pinned
+    assert re.search(r"^openai==[\d.]+$", CONSTRAINTS, flags=re.M)
 
 
 def test_dockerignore_keeps_secrets_and_tests_out_of_the_image():
@@ -228,7 +235,11 @@ def test_the_ai_model_cache_is_mounted_read_only_and_never_downloaded():
     assert re.search(r"target: /app/ai/data/processed\n\s+read_only: true", ai)
     for env in ("HF_HOME=/models", "HF_HUB_OFFLINE=1", "TRANSFORMERS_OFFLINE=1"):
         assert env in DOCKERFILE, env
-    assert re.search(r"sentence-transformers==[\d.]+", DOCKERFILE) and re.search(r"torch==[\d.]+", DOCKERFILE)
+    # exact embedding-stack versions (the index was built with them), installed by the Dockerfile with the lock
+    for text in (EMBEDDING_REQUIREMENTS, CONSTRAINTS):
+        assert re.search(r"^sentence-transformers==[\d.]+$", text, flags=re.M)
+        assert re.search(r"^torch==[\d.]+$", text, flags=re.M)
+    assert "-r /app/ai/requirements-embeddings.txt" in DOCKERFILE
     assert _git_ignored("deploy/ai/models/hub/version.txt")
     index = service("ai-index")
     assert "network_mode: none" in index and 'profiles: ["tools"]' in index

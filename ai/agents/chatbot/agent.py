@@ -343,6 +343,7 @@ class ChatbotAgent:
             return AgentResult(agent_name=AGENT_NAME, success=False, status=ExecutionStatus.DENIED,
                                error_code=exc.code.value, error=exc.public_message)
         except LLMError as exc:
+            logger.warning("chatbot model failure cause=%s error=%s", exc.cause, type(exc).__name__)  # no message text
             return AgentResult(agent_name=AGENT_NAME, success=False, status=ExecutionStatus.SERVICE_UNAVAILABLE,
                                error_code=AuthErrorCode.AGENT_EXECUTION_FAILED.value, error=str(exc))
         except ValueError as exc:
@@ -385,7 +386,8 @@ class ChatbotAgent:
             try:
                 plan = self.llm.generate_structured(prompt, ToolPlan, system=system)
             except LLMOutputError as exc:  # answer with what we have; the answer step says what's missing
-                logger.warning("chatbot planning stopped: %s", exc)
+                # the message carries field paths and error types only - never the model's output (common.py)
+                logger.warning("chatbot planning stopped cause=%s: %s", exc.cause, exc)
                 break
             new_calls = []
             for call in plan.tool_calls:

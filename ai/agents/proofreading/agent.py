@@ -215,7 +215,8 @@ class ArabicProofreadingAgent:
                     status = "malformed"
                 except LLMError as exc:
                     status, failed = "failed", True
-                    logger.warning("proofreading model call failed section=%s error=%s", pair.section_id, type(exc).__name__)
+                    logger.warning("proofreading model call failed section=%s cause=%s error=%s", pair.section_id,
+                                   exc.cause, type(exc).__name__)
             for i, fields in enumerate(accepted, start=1):
                 line = fields["line"] or pair.arabic.line
                 findings.append(ProofreadingFinding(

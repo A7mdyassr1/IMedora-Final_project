@@ -14,6 +14,9 @@
                                       paused) and a close the peer never lets complete
     AI_HTTP_AGENT_TIMEOUT_SECONDS     orchestrator timeout per request (default 120)
     AI_HTTP_REQUEST_TIMEOUT_SECONDS   HTTP-level ceiling, must exceed the agent timeout (default 130)
+    AI_HTTP_SHUTDOWN_GRACE_SECONDS    on SIGTERM/SIGINT: how long uvicorn waits for requests in flight after it
+                                      stops accepting new ones (default 30). Keep it above the request timeout,
+                                      and the platform's stop timeout (compose stop_grace_period) above it.
 """
 from typing import List
 
@@ -35,6 +38,7 @@ class ServiceSettings(BaseSettings):
     header_timeout_seconds: float = Field(default=5.0, gt=0, le=60)
     agent_timeout_seconds: float = Field(default=120.0, gt=0, le=600)
     request_timeout_seconds: float = Field(default=130.0, gt=0, le=900)
+    shutdown_grace_seconds: int = Field(default=30, ge=1, le=900)
 
     @model_validator(mode="after")
     def _timeouts(self) -> "ServiceSettings":

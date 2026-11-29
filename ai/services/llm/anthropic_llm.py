@@ -1,16 +1,22 @@
 """Claude via the official `anthropic` SDK (pip install anthropic). Model name always comes from LLM_MODEL.
 
 AI-12 Phase 2: stop_reason "max_tokens" raises LLMTruncatedError (never a normal answer), "refusal" is an LLMError, a
-missing stop_reason counts as complete. Inside a request with a deadline each call is ONE attempt whose timeout is the
-time left - SDK retries off, their Retry-After waits cannot be bounded (ai/services/llm/limits.py).
+missing stop_reason counts as complete. Inside a request with a deadline each attempt's timeout is the time left and
+the SDK retries are off (their Retry-After waits cannot be bounded); a transient failure gets at most ONE retry that
+fits the time left (ai/services/llm/limits.py). max_tokens is always sent (the API requires it). Every failure is
+logged with a fixed cause, never the provider's message.
 """
+import logging
 import time
 from typing import Any, Iterator, Optional, Tuple
 
-from ai.services.llm.common import BLOCKED, TRUNCATED, BaseLLMService, completion_status, describe_api_error, safe_reason
-from ai.services.llm.errors import LLMError, LLMNotConfiguredError, LLMTruncatedError
-from ai.services.llm.limits import bounded_attempts, current_call_timeout
+from ai.services.llm.common import (
+    BLOCKED, TRUNCATED, BaseLLMService, classify_provider_exception, completion_status, describe_api_error, safe_reason,
+)
+from ai.services.llm.errors import CAUSE_EMPTY_ANSWER, CAUSE_REFUSED, LLMError, LLMNotConfiguredError, LLMTruncatedError
+from ai.services.llm.limits import bounded_attempts, call_within_deadline
 
+logger = logging.getLogger("imedora.ai.llm")
 TRUNCATED_REASONS = frozenset({"max_tokens", "model_context_window_exceeded"})
 BLOCKED_REASONS = frozenset({"refusal"})
 SDK_MAX_RETRIES = 2   # the anthropic SDK default
@@ -43,11 +49,10 @@ class AnthropicLLMService(BaseLLMService):
         params.update(kwargs)  # e.g. temperature=0, max_tokens=300
         return params
 
-    def _call_client(self) -> Tuple[Any, dict]:
-        limit = current_call_timeout()
-        if limit is None:
+    def _call_client(self, time_left: Optional[float]) -> Tuple[Any, dict]:
+        if time_left is None:
             return self._client, {}
-        timeout, retries = bounded_attempts(limit, self.timeout, SDK_MAX_RETRIES)
+        timeout, retries = bounded_attempts(time_left, self.timeout, SDK_MAX_RETRIES)
         with_options = getattr(self._client, "with_options", None)
         if callable(with_options):
             return with_options(timeout=timeout, max_retries=retries), {}
@@ -55,11 +60,18 @@ class AnthropicLLMService(BaseLLMService):
 
     def generate(self, prompt: str, system: Optional[str] = None, **kwargs: Any) -> str:
         started = time.perf_counter()
+        def attempt(time_left: Optional[float]) -> Any:
+            client, options = self._call_client(time_left)
+            return client.messages.create(**self._params(prompt, system, {**options, **kwargs}))
+
         try:
-            client, options = self._call_client()
-            response = client.messages.create(**self._params(prompt, system, {**options, **kwargs}))
+            response = call_within_deadline(attempt)
+        except LLMError:
+            raise
         except Exception as exc:  # noqa: BLE001
-            raise LLMError(f"Anthropic request failed: {describe_api_error(exc, self._api_key)}") from None
+            cause = classify_provider_exception(exc)
+            self._log_failure(self.provider_name, self.model, cause, exc)
+            raise LLMError(f"Anthropic request failed: {describe_api_error(exc, self._api_key)}", cause=cause) from None
         text = "".join(b.text for b in response.content if getattr(b, "type", None) == "text")
         usage = getattr(response, "usage", None)
         self._log(self.provider_name, self.model, time.perf_counter() - started, usage)
@@ -69,9 +81,12 @@ class AnthropicLLMService(BaseLLMService):
             self._log_incomplete(self.provider_name, self.model, safe_reason(reason), usage)
             raise LLMTruncatedError("The model's answer was cut off at the output token limit.", partial_text=text)
         if status == BLOCKED:
-            raise LLMError(f"Anthropic stopped the answer early (stop_reason={safe_reason(reason)}).")
+            logger.warning("llm answer refused provider=%s model=%s stop_reason=%s", self.provider_name, self.model,
+                           safe_reason(reason))
+            raise LLMError(f"Anthropic stopped the answer early (stop_reason={safe_reason(reason)}).", cause=CAUSE_REFUSED)
         if not text.strip():
-            raise LLMError("Anthropic returned an empty answer.")
+            logger.warning("llm empty answer provider=%s model=%s", self.provider_name, self.model)
+            raise LLMError("Anthropic returned an empty answer.", cause=CAUSE_EMPTY_ANSWER)
         return text
 
     def stream(self, prompt: str, system: Optional[str] = None, **kwargs: Any) -> Iterator[str]:

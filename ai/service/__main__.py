@@ -5,19 +5,24 @@ no proxy-header trust, bounded graceful shutdown, bounded connections (AI_HTTP_M
 deadline for request headers (AI_HTTP_HEADER_TIMEOUT_SECONDS, ai/service/protocol.py). Host/port from AI_HTTP_HOST / AI_HTTP_PORT.
 """
 import logging
+import sys
 
 import uvicorn
 
+from ai.runtime.errors import RuntimeConfigurationError
+from ai.runtime.log_context import build_handler, resolve_log_format
 from ai.service.protocol import protocol_with_header_timeout
 from ai.service.settings import load_service_settings
 
-LOG_FORMAT = "%(asctime)s %(levelname)s %(name)s %(message)s"
+logger = logging.getLogger("imedora.ai.http")
 
 
 def configure_logging() -> None:
-    """uvicorn configures only its own loggers; the IMedora loggers (imedora.ai.runtime / .http / .security /
-    .llm) carry metadata only (see their modules) and are emitted at INFO."""
-    logging.basicConfig(level=logging.WARNING, format=LOG_FORMAT)
+    """One handler on the root logger for everything, uvicorn's own loggers included (log_config=None below):
+    AI_LOG_FORMAT text|json, a request id on every line, exceptions without their messages
+    (ai/runtime/log_context.py). The IMedora loggers (imedora.ai.runtime / .http / .security / .llm) carry metadata
+    only (see their modules) and are emitted at INFO."""
+    logging.basicConfig(level=logging.WARNING, handlers=[build_handler(resolve_log_format())])
     logging.getLogger("imedora").setLevel(logging.INFO)
     # Decision 7: httpx would log each backend callback's full URL (query values included) at INFO.
     for name in ("httpx", "httpcore"):
@@ -25,11 +30,19 @@ def configure_logging() -> None:
 
 
 def main() -> None:
-    configure_logging()
-    settings = load_service_settings()
+    try:
+        configure_logging()
+        settings = load_service_settings()
+    except RuntimeConfigurationError as exc:  # its messages name settings, never values
+        print(f"imedora-ai: configuration refused code={exc.code}: {exc}", file=sys.stderr)
+        raise SystemExit(2) from None
+    if settings.shutdown_grace_seconds < settings.request_timeout_seconds:
+        logger.warning("http shutdown_grace_seconds=%s is shorter than request_timeout_seconds=%.0f: a request still "
+                       "running at shutdown can be cut off", settings.shutdown_grace_seconds,
+                       settings.request_timeout_seconds)
     uvicorn.run("ai.service.app:app", host=settings.host, port=settings.port, workers=1, proxy_headers=False,
-                server_header=False, date_header=False, timeout_graceful_shutdown=30, access_log=False,
-                log_level="info",
+                server_header=False, date_header=False, timeout_graceful_shutdown=settings.shutdown_grace_seconds,
+                access_log=False, log_level="info", log_config=None,
                 # Connection-level bounds (AI-11.2 remediation): uvicorn answers 503 beyond limit_concurrency;
                 # per connection it buffers at most its flow-control high-water mark before the app reads.
                 limit_concurrency=settings.max_connections, backlog=128, timeout_keep_alive=5,

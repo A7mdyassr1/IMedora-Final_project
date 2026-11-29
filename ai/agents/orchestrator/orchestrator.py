@@ -18,10 +18,12 @@ AI-12 Phase 2: each request gets a RequestDeadline (ai/services/llm/limits.py). 
 deadline; on timeout the deadline is cancelled, so the abandoned agent starts no further model or tool call. A model
 call already in flight runs until its (deadline-bounded) HTTP timeout - it cannot be interrupted from here.
 """
+import contextvars
 import logging
+import threading
 from concurrent.futures import ThreadPoolExecutor
 from concurrent.futures import TimeoutError as FutureTimeout
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Set
 
 from pydantic import BaseModel, Field
 
@@ -72,8 +74,16 @@ class Orchestrator:
         self._engine = tools.engine
         self._timeout = timeout_seconds
         self._pool = ThreadPoolExecutor(max_workers=max_workers, thread_name_prefix="imedora-agent")
+        self._active: Set[Any] = set()  # the RequestDeadline of every request being handled
+        self._active_lock = threading.Lock()
 
     def close(self) -> None:
+        """Process shutdown: every request still running has its deadline cancelled - it starts no further model or
+        tool call (a call already in flight ends at its own bounded timeout) - and no queued agent starts."""
+        with self._active_lock:
+            running = list(self._active)
+        for deadline in running:
+            deadline.cancel()
         self._pool.shutdown(wait=False, cancel_futures=True)
 
     def handle(self, request: AgentRequest) -> OrchestrationResult:
@@ -81,6 +91,7 @@ class Orchestrator:
         cid = trusted.correlation_id if isinstance(trusted, TrustedAuthContext) else None
         user = trusted.context.user_id if isinstance(trusted, TrustedAuthContext) else None
         agent_name: Optional[str] = None
+        deadline: Any = None
         try:
             checked = self._engine.check_context(trusted)
             if not checked.allowed:
@@ -96,12 +107,16 @@ class Orchestrator:
 
             from ai.services.llm.limits import RequestBoundLLM, RequestDeadline
             deadline = RequestDeadline(self._timeout)  # this request's only: another request is never affected
+            with self._active_lock:
+                self._active.add(deadline)
             session = self._tools.session(trusted, self._tools.usable_tools(trusted, spec.permitted_tools),
                                           data_credential=getattr(request, "data_credential", None),
                                           deadline=deadline)
             llm = RequestBoundLLM(self._llm, deadline, self._budget)
             agent = spec.factory(AgentDependencies(llm, self._tools), session)
-            future = self._pool.submit(agent.run, request.question, request.device_id, tuple(request.history))
+            # the agent thread runs in a copy of this request's context: its log lines keep the request id
+            future = self._pool.submit(contextvars.copy_context().run, agent.run, request.question,
+                                       request.device_id, tuple(request.history))
             timed_out, result = False, None
             try:
                 result = future.result(timeout=self._timeout)
@@ -120,6 +135,10 @@ class Orchestrator:
             logger.exception("orchestration failed")
             return self._refuse(cid, user, agent_name, ExecutionStatus.TOOL_ERROR, AuthErrorCode.ORCHESTRATION_FAILED,
                                 type(exc).__name__, outcome="error")
+        finally:
+            if deadline is not None:
+                with self._active_lock:
+                    self._active.discard(deadline)
         return self._from_agent(cid, user, agent_name, result)
 
     # ---- helpers ----

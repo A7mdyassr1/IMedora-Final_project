@@ -7,6 +7,8 @@
     GET  /health/live        {"status": "alive"} - the process answers
     GET  /health/ready       {"status": "ready"} / 503 {"status": "not_ready"} - startup guard passed,
                              verifier configured, replay storage has room, not shutting down
+    GET  /health/provider    always 200: the model provider's availability as OBSERVED from recent calls
+                             (ai/services/llm/health.py) - never a model call, never part of readiness
 
 Order of a chat request - nothing reaches agents, tools or data before step 4 succeeds:
   0. readiness; exactly one context header; admission: the token is fully verified from the header
@@ -22,6 +24,7 @@ missing keys... and the process does not start. Errors never include tracebacks,
 request content; /docs and /openapi.json are disabled.
 """
 import asyncio
+import contextvars
 import json
 import logging
 import threading
@@ -39,6 +42,7 @@ from starlette.requests import ClientDisconnect
 
 from ai.agents.orchestrator import OrchestrationResult
 from ai.models.agent import ExecutionStatus
+from ai.runtime.log_context import REQUEST_ID
 from ai.runtime.trust import ReplayCapacityExceeded
 from ai.security.audit import log_security_event
 from ai.security.errors import AuthorizationError
@@ -135,12 +139,12 @@ def create_app(verifier: Any = None, settings: Optional[ServiceSettings] = None)
         try:
             yield
         finally:
+            # uvicorn runs this after its graceful shutdown: it has stopped accepting connections and waited (up to
+            # AI_HTTP_SHUTDOWN_GRACE_SECONDS) for the requests in flight. Whatever still runs is cancelled now.
+            from ai.runtime.startup import close_runtime
             service.ready = False
             service.executor.shutdown(wait=False, cancel_futures=True)
-            handler = service.runtime.handler if service.runtime is not None else None
-            orchestrator = getattr(handler, "_orchestrator", None)
-            if orchestrator is not None and hasattr(orchestrator, "close"):
-                orchestrator.close()
+            close_runtime(service.runtime)
             logger.info("http service stopped")
 
     app = FastAPI(title="IMedora AI", docs_url=None, redoc_url=None, openapi_url=None, debug=False,
@@ -151,11 +155,14 @@ def create_app(verifier: Any = None, settings: Optional[ServiceSettings] = None)
         request_id = uuid.uuid4().hex  # server-generated; client-supplied ids are never echoed
         request.state.request_id = request_id
         started = time.perf_counter()
+        bound = REQUEST_ID.set(request_id)  # every log line of this request carries it (ai/runtime/log_context.py)
         try:
             response = await call_next(request)
         except Exception as exc:  # noqa: BLE001 - last line of defence: no traceback leaves the process
             logger.error("http unhandled request_id=%s error=%s", request_id, type(exc).__name__)
             response = _error(500, "INTERNAL_ERROR", ExecutionStatus.SERVICE_UNAVAILABLE)
+        finally:
+            REQUEST_ID.reset(bound)
         response.headers[REQUEST_ID_HEADER] = request_id
         logger.info("http request_id=%s method=%s route=%s status=%s duration_ms=%.0f correlation_id=%s",
                     request_id, request.method, _log_route(request), response.status_code,
@@ -182,6 +189,11 @@ def create_app(verifier: Any = None, settings: Optional[ServiceSettings] = None)
         ok = bool(service and service.ready and service.runtime is not None
                   and (service.runtime.replay_cache is None or service.runtime.replay_cache.has_capacity()))
         return JSONResponse({"status": "ready" if ok else "not_ready"}, status_code=200 if ok else 503)
+
+    @app.get("/health/provider")
+    async def provider_health():
+        from ai.services.llm.health import PROVIDER_HEALTH
+        return PROVIDER_HEALTH.snapshot()
 
     @app.post(CHAT_PATH)
     async def chat(request: Request):
@@ -272,7 +284,8 @@ def create_app(verifier: Any = None, settings: Optional[ServiceSettings] = None)
                 finally:
                     _release(service, verifier, admission)  # when the handler returns, not when the HTTP wait gives up
 
-            future = asyncio.get_running_loop().run_in_executor(service.executor, work)
+            # run_in_executor does not carry context variables: run the work in a copy of this request's context
+            future = asyncio.get_running_loop().run_in_executor(service.executor, contextvars.copy_context().run, work)
             owned = False  # handed off: from here the worker releases the slot
             try:
                 result: OrchestrationResult = await asyncio.wait_for(asyncio.shield(future),

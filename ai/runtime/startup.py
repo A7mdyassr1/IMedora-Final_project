@@ -94,6 +94,7 @@ class StartupResult:
     diagnostics: StartupDiagnostics
     replay_cache: Any = None  # ai.runtime.trust.TokenReplayCache guarding this handler's tokens
     verifier: Any = None      # the ReplayGuardVerifier the handler uses (its admit() is the HTTP pre-check)
+    resources: Tuple[Any, ...] = ()  # what close_runtime() releases: the LLM service, the data provider
 
 
 @dataclass
@@ -163,7 +164,27 @@ def start_ai_runtime(verifier: Any = None, *, timeout_seconds: float = 120.0, ag
                                     timeout_seconds=timeout_seconds, agent_workers=agent_workers)
     diagnostics = _diagnostics(settings, resolution, components, "passed" if production else "not_required")
     logger.info(diagnostics.log_line(), extra={"startup": diagnostics.log_fields()})
-    return StartupResult(handler, diagnostics, replay_cache, verifier)
+    return StartupResult(handler, diagnostics, replay_cache, verifier,
+                         tuple(r for r in (components.llm, components.data_provider) if r is not None))
+
+
+def close_runtime(result: Optional[StartupResult]) -> None:
+    """Process shutdown (the HTTP service's lifespan): cancel the requests still running (no further model or tool
+    call), close the provider clients, forget the cached services. Every step is attempted; a failure is logged as
+    its type only. Idempotent."""
+    if result is None:
+        return
+    orchestrator = getattr(result.handler, "_orchestrator", None)
+    targets = ([orchestrator] if orchestrator is not None else []) + list(result.resources)
+    for target in targets:
+        close = getattr(target, "close", None)
+        if not callable(close):
+            continue
+        try:
+            close()
+        except Exception as exc:  # noqa: BLE001 - shutdown goes on
+            logger.warning("shutdown close failed component=%s error=%s", type(target).__name__, type(exc).__name__)
+    clear_runtime_caches()  # a closed client is never served again (a restart in the same process rebuilds)
 
 
 def build_guarded_request_handler(verifier: Any = None, *, timeout_seconds: float = 120.0) -> Any:
@@ -274,5 +295,5 @@ def _diagnostics(settings: Any, resolution: EnvFileResolution, components: _Comp
     )
 
 
-__all__ = ["StartupDiagnostics", "StartupResult", "build_guarded_request_handler", "clear_runtime_caches",
+__all__ = ["StartupDiagnostics", "StartupResult", "build_guarded_request_handler", "clear_runtime_caches", "close_runtime",
            "safe_endpoint", "safe_identifier", "start_ai_runtime", "RuntimeConfigurationError"]

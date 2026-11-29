@@ -36,7 +36,7 @@ import re
 from dataclasses import dataclass
 from typing import Any, Optional
 
-from ai.services.llm.errors import LLMError
+from ai.services.llm.errors import CAUSE_PROMPT_BUDGET, LLMError
 
 MESSAGE_OVERHEAD_TOKENS = 16      # chat template around system + user messages (measured: 13)
 MIN_SAFETY_TOKENS = 256
@@ -63,6 +63,7 @@ _WORD = re.compile(r"\S+")
 
 class PromptBudgetExceeded(LLMError):
     """A prompt would not fit the model's context window with the reserved answer length. Never sent."""
+    cause = CAUSE_PROMPT_BUDGET
 
 
 def _irregular(word: str) -> bool:

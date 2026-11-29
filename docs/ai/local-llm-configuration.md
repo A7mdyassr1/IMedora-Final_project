@@ -168,6 +168,18 @@ LM Studio). The provider interface and the mock-based tests are unchanged.
   after it. Each model call's HTTP timeout is limited to the time left. A call that is already running cannot be
   interrupted; it ends at that timeout. On 2026-11-28, Ollama 0.40.19 was observed cancelling its generation task when
   the client closed the connection. That is the server's behaviour and is not guaranteed by the assistant.
+- **Retries inside a request:** the SDKs' own retries are off; their waits honour a server's Retry-After, which no
+  deadline can bound. A transient failure gets at most **one** retry: a connection error or HTTP 408/409/429/5xx,
+  never a timeout. The retry happens only if the server's Retry-After (or a 0.5 s backoff) plus a 1 s minimum call
+  still fit in the time left, and a cancel during the wait stops it.
+- **A tool call already running** is not interrupted either. The backend data provider checks the deadline before
+  each HTTP request it makes, such as further pages or a retry, and limits each request's timeout to the time left.
+- **Answer length:** `LLM_MAX_TOKENS` is sent as `max_tokens` to OpenAI-compatible servers and as
+  `max_completion_tokens` to the hosted OpenAI API, because that API's current models refuse `max_tokens`. This
+  matches the installed SDK; no hosted model was called to confirm it. Anthropic always receives `max_tokens`.
+- **Failure causes:** each failed model call is logged with a fixed cause and no provider text: `model_not_found`,
+  `unreachable`, `timeout`, `rate_limited`, `auth_or_config`, `refused`, `truncated`, `bad_request`, `server_error`,
+  `empty_answer`, `invalid_output`, `deadline` or `prompt_budget`. Clients always get a generic message.
 
 ## Embeddings (local)
 

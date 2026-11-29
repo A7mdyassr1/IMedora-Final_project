@@ -20,8 +20,11 @@ def build_llm_service(settings: Optional[AISettings] = None) -> LLMService:
         from ai.services.llm.openai_llm import OpenAILLMService
         # AI-11.2: an empty LLM_BASE_URL (e.g. `LLM_BASE_URL=` left blank in deploy/ai/.env) means "not set".
         base_url = (s.llm_base_url or "").strip() or None
+        # The answer length (the context budget's reservation) is enforced on both paths: `max_tokens` for
+        # OpenAI-compatible servers, `max_completion_tokens` for the hosted OpenAI API (it refuses `max_tokens`).
         return OpenAILLMService(s.llm_model, s.llm_api_key_value(), s.llm_timeout_seconds, base_url=base_url,
-                                max_tokens=s.llm_max_tokens if base_url else None)
+                                max_tokens=s.llm_max_tokens,
+                                token_limit_field="max_tokens" if base_url else "max_completion_tokens")
     raise ValueError(f"Unknown llm_provider: {s.llm_provider!r}")
 
 

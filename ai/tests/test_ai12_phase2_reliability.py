@@ -582,11 +582,13 @@ def test_model_call_time_is_bounded_by_the_remaining_deadline():
     assert client.options == []                                               # no request deadline: SDK defaults
     with call_timeout(25):
         svc.generate("Q")
-    assert client.options == [{"timeout": 25, "max_retries": 0}]
+    # the attempt's timeout is the time left when it starts (microseconds after the limit was set), SDK retries off
+    assert len(client.options) == 1 and client.options[0]["max_retries"] == 0
+    assert 24.9 < client.options[0]["timeout"] <= 25
     plain = FakeOpenAI("ok", "stop")
     with call_timeout(7):
         OpenAILLMService("qwen", client=plain, base_url=LOCAL, timeout=60).generate("Q")
-    assert plain.seen[-1]["timeout"] == 7
+    assert 6.9 < plain.seen[-1]["timeout"] <= 7                                 # the time left at the attempt
 
 
 def test_cancellation_before_the_first_model_call():

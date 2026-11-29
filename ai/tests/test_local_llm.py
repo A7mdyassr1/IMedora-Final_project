@@ -14,12 +14,17 @@ from ai.tests.test_llm import FakeOpenAI
 LOCAL = "http://127.0.0.1:11434/v1"
 
 
-def test_factory_bounds_answers_only_for_openai_compatible_servers():
+def test_factory_bounds_answers_for_local_servers_and_the_hosted_api():
+    # Security & Reliability Finalization: the hosted API is bounded too (it was not before), with the parameter its
+    # current models accept; OpenAI-compatible servers keep max_tokens.
     local = build_llm_service(AISettings(llm_provider="openai", llm_model="qwen", llm_api_key="local-placeholder",
                                          llm_base_url=LOCAL, llm_max_tokens=512))
     hosted = build_llm_service(AISettings(llm_provider="openai", llm_model="gpt", llm_api_key="k"))
-    assert (local.max_tokens, local.base_url, llm_locality(local)) == (512, LOCAL, "local")
-    assert (hosted.max_tokens, hosted.base_url, llm_locality(hosted)) == (None, None, "remote")
+    assert isinstance(local, OpenAILLMService) and isinstance(hosted, OpenAILLMService)
+    assert (local.max_tokens, local.token_limit_field, local.base_url, llm_locality(local)) == (
+        512, "max_tokens", LOCAL, "local")
+    assert (hosted.max_tokens, hosted.token_limit_field, hosted.base_url, llm_locality(hosted)) == (
+        1024, "max_completion_tokens", None, "remote")
 
 
 def test_max_tokens_is_sent_and_a_callers_own_limit_wins():

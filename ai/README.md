@@ -9,8 +9,12 @@ Works today with zero external services via `MockDataProvider`.
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
-pip install -r ai/requirements.txt
+# development + tests; held to the exact tested versions by the lock (ai/constraints.txt)
+pip install -r ai/requirements-dev.txt -r ai/requirements-providers.txt -c ai/constraints.txt
 ```
+
+Python 3.13 is the supported (and only tested) version. Runtime-only installs, local embeddings and the
+container image: [docs/deployment/ai-service.md](../docs/deployment/ai-service.md).
 
 ## 2. Configure (optional for now)
 

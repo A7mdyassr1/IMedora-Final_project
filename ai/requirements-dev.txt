@@ -1,0 +1,4 @@
+# IMedora AI service - development and tests (never installed in the image).
+#     pip install -r ai/requirements-dev.txt -r ai/requirements-providers.txt -c ai/constraints.txt
+-r requirements.txt
+pytest>=8.0,<9.0

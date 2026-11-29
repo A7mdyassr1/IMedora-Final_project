@@ -4,6 +4,9 @@
 written on has no Docker engine. The structure is pinned by `ai/tests/test_deployment_config.py` (text checks, not
 a build). Follow "Runtime verification" below on a Linux host with Docker before calling it deployable.
 
+The AI service on its own - runtime, configuration, secrets, dependency lock, image, provider connectivity,
+health, shutdown, logging and rollback - is in [ai-service.md](ai-service.md).
+
 ## Services
 
 | Service | Image | Network | Published | Notes |

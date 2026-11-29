@@ -19,11 +19,15 @@ import logging
 import re
 from typing import Any, Dict, Type, TypeVar
 
-from pydantic import BaseModel
+from pydantic import BaseModel, ValidationError
 
 from ai.services.llm.base import LLMService
 from ai.services.llm.budget import PromptBudgetExceeded
-from ai.services.llm.errors import LLMOutputError, LLMTruncatedError
+from ai.services.llm.health import PROVIDER_HEALTH
+from ai.services.llm.errors import (
+    CAUSE_AUTH_OR_CONFIG, CAUSE_BAD_REQUEST, CAUSE_MODEL_NOT_FOUND, CAUSE_RATE_LIMITED, CAUSE_SERVER_ERROR,
+    CAUSE_TIMEOUT, CAUSE_UNKNOWN, CAUSE_UNREACHABLE, LLMOutputError, LLMTruncatedError,
+)
 
 logger = logging.getLogger("imedora.ai.llm")
 T = TypeVar("T", bound=BaseModel)
@@ -64,6 +68,50 @@ def extract_json_value(text: str, allow_array: bool = False) -> Any:
 def extract_json_object(text: str) -> Dict[str, Any]:
     """Pull one JSON object out of a model reply (tolerates code fences and text around it)."""
     return extract_json_value(text)
+
+
+def classify_provider_exception(exc: BaseException) -> str:
+    """A fixed failure cause (ai/services/llm/errors.py) for an exception raised by a provider SDK call. Uses only the
+    exception type and HTTP status - never its message - so the result is always safe to log."""
+    name = type(exc).__name__
+    if "Timeout" in name:
+        return CAUSE_TIMEOUT
+    if "Connection" in name or isinstance(exc, ConnectionError):
+        return CAUSE_UNREACHABLE
+    status = getattr(exc, "status_code", None)
+    if not isinstance(status, int) or isinstance(status, bool):
+        return CAUSE_UNKNOWN
+    if status == 404:
+        return CAUSE_MODEL_NOT_FOUND
+    if status in (401, 403):
+        return CAUSE_AUTH_OR_CONFIG
+    if status == 429:
+        return CAUSE_RATE_LIMITED
+    if status == 408:
+        return CAUSE_TIMEOUT
+    if status in (400, 413, 422):
+        return CAUSE_BAD_REQUEST
+    if status >= 500:
+        return CAUSE_SERVER_ERROR
+    return CAUSE_UNKNOWN
+
+
+_SAFE_VALUE_ERRORS = ("no JSON object found", "expected a JSON object", "the reply was cut off",
+                      "the retry did not fit")
+
+
+def safe_output_error(exc: BaseException) -> str:
+    """Why a structured answer was rejected, WITHOUT the answer's content: pydantic's own message repeats the input
+    (`input_value=...`), which is model output and may repeat hospital data from the prompt. Field paths and error
+    types only."""
+    if isinstance(exc, ValidationError):
+        parts = [f"{'.'.join(str(p) for p in e.get('loc', ())) or '(root)'}: {e.get('type')}"
+                 for e in exc.errors(include_input=False, include_url=False)[:5]]
+        return f"{exc.error_count()} validation error(s): " + "; ".join(parts)
+    if isinstance(exc, json.JSONDecodeError):
+        return f"invalid JSON ({exc.msg} at position {exc.pos})"
+    text = str(exc)
+    return text[:120] if text.startswith(_SAFE_VALUE_ERRORS) else type(exc).__name__
 
 
 def describe_api_error(exc: Exception, api_key: str = None) -> str:
@@ -125,6 +173,7 @@ class BaseLLMService(LLMService):
     ) -> T:
         instruction = structured_instruction(prompt, schema)
         last_error, last_text, cut_off = "", "", False
+        safe_error = ""  # the same reason without any of the model's output: what the raised error may carry
         # A schema may accept a bare JSON array as its whole reply (ToolPlan: a list of tool calls); the schema's
         # own validation then decides what the array means. Every other schema still requires an object.
         allow_array = getattr(schema, "accepts_json_array", False) is True
@@ -144,21 +193,39 @@ class BaseLLMService(LLMService):
                     raise
                 # A retry that would not fit the context window is not sent (the guard refused it): this ends like
                 # any other invalid structured answer, so the caller stops gracefully instead of failing.
-                last_error = "the retry did not fit the model's context window"
+                last_error = safe_error = "the retry did not fit the model's context window"
                 break
             except LLMTruncatedError:
                 # An incomplete JSON reply is never parsed: a cut-off array/object could otherwise still decode
                 # (e.g. its first complete element) and pass as a smaller plan.
                 last_error, last_text, cut_off = "the reply was cut off by the output length limit", "", True
+                safe_error = last_error
                 continue
             cut_off = False
             try:
                 return schema.model_validate(extract_json_value(last_text, allow_array=allow_array))
             except ValueError as exc:  # JSON errors and pydantic ValidationError are both ValueErrors
-                last_error = str(exc).replace("\n", " ")[:300]
+                last_error = str(exc).replace("\n", " ")[:300]  # shown to the MODEL in the retry prompt only
+                safe_error = safe_output_error(exc)
         raise LLMOutputError(
-            f"The model did not return valid {schema.__name__} JSON after {max(1, max_attempts)} attempt(s): {last_error}"
+            f"The model did not return valid {schema.__name__} JSON after {max(1, max_attempts)} attempt(s): {safe_error}"
         )
+
+    def close(self) -> None:
+        """Release the SDK client's connections (process shutdown). Safe to call twice; a client without close()
+        (a test fake) is left alone."""
+        close = getattr(getattr(self, "_client", None), "close", None)
+        if callable(close):
+            close()
+
+    @staticmethod
+    def _log_failure(provider: str, model: str, cause: str, exc: BaseException) -> None:
+        """Metadata only: provider, model, the fixed cause, the HTTP status and the exception type - never the
+        provider's message (it can echo request content), the prompt, the answer or a key."""
+        PROVIDER_HEALTH.record_failure(provider, cause)
+        status = getattr(exc, "status_code", None)
+        logger.warning("llm call failed provider=%s model=%s cause=%s http_status=%s error=%s", provider, model, cause,
+                       status if isinstance(status, int) else "-", type(exc).__name__)
 
     @staticmethod
     def _log_incomplete(provider: str, model: str, reason: str, usage: Any = None) -> None:
@@ -168,7 +235,9 @@ class BaseLLMService(LLMService):
 
     @staticmethod
     def _log(provider: str, model: str, duration_s: float, usage: Any = None) -> None:
-        """Metadata only - never the prompt or the answer (they may contain hospital data)."""
+        """Metadata only - never the prompt or the answer (they may contain hospital data). Also records that the
+        provider answered (ai/services/llm/health.py: passive availability, GET /health/provider)."""
+        PROVIDER_HEALTH.record_success(provider)
         logger.info(
             "llm provider=%s model=%s duration_ms=%.0f input_tokens=%s output_tokens=%s",
             provider, model, duration_s * 1000,

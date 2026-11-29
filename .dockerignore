@@ -14,6 +14,7 @@ deploy/
 
 # Local tooling and caches
 .git/
+.claude/
 .venv/
 **/__pycache__/
 **/*.pyc
@@ -44,3 +45,10 @@ imedora-model-cache/
 **/*roster*.csv
 **/*roster*.json
 **/*roster*.xlsx
+
+# Deployment Preparation (2026-11-28): no local document index (built into the ai_index volume by the ai-index job;
+# a copy here would be whatever was last built on a developer machine), no benchmark data, no test tooling files.
+ai/data/processed/
+ai/benchmarks/
+ai/requirements-dev.txt
+**/*.npy
