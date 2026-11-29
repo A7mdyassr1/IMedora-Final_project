@@ -71,6 +71,8 @@ python -m scripts.create_user --email admin@cairomed.example --full-name "Admin"
 
 Docs: `/docs`, `/redoc`. Health: `/health`, `/health/db`. Versioned prefix: `/api/v1`.
 
+**Deployment with Docker Compose (B11):** see [`docs/deployment.md`](../docs/deployment.md) (`docker compose up -d --build` from the repository root).
+
 Access rules: any logged-in user can read (always limited to their own organization). Hospitals, departments, locations and the organization itself are changed by `admin`. Devices and the device catalog (categories, manufacturers, models) are changed by `admin` or `biomedical_engineer`. Devices are never hard-deleted: `DELETE /devices/{id}` archives (decommissions) them.
 
 ## Access scope (B3.1 CP3)
@@ -409,6 +411,18 @@ Read-only aggregates under `/api/v1/analytics` (contract: [`docs/api/analytics.m
   re-implementation of the rules (`tests/analytics_oracle.py`) over a fixed dataset
   (`tests/analytics_scene.py`), including time-zone day edges.
 
+## Deployment (B11)
+
+Guide: [`docs/deployment.md`](../docs/deployment.md).
+
+- **Image:** `backend/Dockerfile`, built from the repository root (it carries the migrations). Python 3.12 slim, exact pins (`requirements.txt`, `requirements-migrations.txt` for alembic), unprivileged user, `/health` healthcheck, uvicorn with proxy headers. `.dockerignore` keeps `.env`, attachments, `.git`, tests and the other services out.
+- **Compose:** `database` → `migrate` (alembic upgrade head, then the API's role) → `backend` (as that role, attachments volume, not published) → `proxy` (nginx, the only published port, default 8000). `ai` and `frontend` are placeholders behind profiles.
+- **Database role:** `python -m scripts.setup_db_roles` (as the owner) gives the API row access only; `audit_logs` is append-only (SELECT, INSERT); no schema changes. `--check` verifies.
+- **Proxy:** rate limits on sign-in, forgot-password and the AI chat (429 `rate_limited`), a 6 MB request cap (413 `file_too_large`), timeouts (503 `service_unavailable`, 504 `gateway_timeout`), all in the API's error format.
+- **Hardening in the API:** database errors are logged by type, SQLSTATE and constraint, never with statement parameters or PostgreSQL's text (B8 review R4); `CORS_ORIGINS` must hold exact origins and no `*` in production; configuration errors never echo values; the AI chat has an overall deadline.
+- **Check a deployment:** `python deploy/smoke_test.py --base-url http://localhost:8000 --email <admin> --device-code <code> --yes-write-test-data` (writes test data; see the guide).
+- Tests: `tests/test_deployment_files.py` (image, compose and proxy files), `tests/test_db_roles.py` (the role, against PostgreSQL; needs a test user that may create roles).
+
 ## Planned API Domains
 
 - Authentication
@@ -485,4 +499,10 @@ Read-only aggregates under `/api/v1/analytics` (contract: [`docs/api/analytics.m
   - **Checkpoint 2:** maintenance statistics with preventive compliance, ticket statistics with MTTR, problem devices.
   - **Checkpoint 3:** inventory statistics and trends (day / week / month).
   - **Checkpoint 4:** the dashboard overview; `docs/api/analytics.md`.
+  - No schema change and no migration.
+- **B11 (deployment)** on `feature/backend-b11-jana` (roadmap: Dockerfile, compose wiring, CORS for web + emulator, production database role and audit REVOKE; plus the items earlier phases assigned to it: B8-D1 rate limits, B8 review R4, B5 proxy size cap, B9 overall chat deadline):
+  - **Checkpoint 1:** the backend image; production configuration (hidden statement parameters, safe database-error logs, CORS checks).
+  - **Checkpoint 2:** the API's database role (`scripts/setup_db_roles.py`; audit log append-only).
+  - **Checkpoint 3:** `docker-compose.yml`, the nginx reverse proxy, `deploy/smoke_test.py`; the AI chat's overall deadline.
+  - **Checkpoint 4:** `docs/deployment.md`; contract and README updates.
   - No schema change and no migration.

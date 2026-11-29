@@ -1,0 +1,32 @@
+# Docker build context = repository root (backend/Dockerfile). Only what the image copies is needed;
+# everything else stays out, above all secrets and private files.
+
+# Secrets and local configuration: never in an image
+.env
+.env.*
+**/.env
+
+# Private uploaded files (STORAGE_DIR default, repository root only: backend/app/storage is code)
+/storage
+
+# Version control, caches, virtual environments
+.git
+.gitignore
+**/__pycache__/
+**/*.pyc
+**/.pytest_cache/
+**/.venv/
+**/venv/
+*.egg-info/
+
+# Other services and material the backend image does not use
+mobile/
+ai/
+frontend/
+docs/
+backend/tests/
+database/seeds/
+database/tests/
+*.zip
+*.patch
+*.bundle

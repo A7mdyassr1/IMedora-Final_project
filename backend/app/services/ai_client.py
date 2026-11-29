@@ -4,7 +4,9 @@ The contract is `docs/api/ai-service-contract.md` (a proposal the AI owner revie
 2026-11-26). One call: `POST {AI_SERVICE_URL}/v1/chat` with the header `X-API-Key`.
 
 Safety rules:
-- **Timeout:** AI_SERVICE_TIMEOUT_SECONDS for every phase (connect, write, read).
+- **Timeout:** AI_SERVICE_TIMEOUT_SECONDS for every phase (connect, write, read), and (B11) as an
+  overall deadline for the whole call: a reply that trickles in slowly is cut off once the deadline has
+  passed, so a chat never holds its worker thread much longer than the timeout.
 - **No redirects:** the request carries the user's read-only token.
 - **No proxy settings from the environment:** the AI service is on the internal network.
 - **Size cap:** the reply is read up to MAX_REPLY_BYTES and checked field by field.
@@ -16,6 +18,7 @@ Safety rules:
   or the token, and the logs record only the status code and error type.
 """
 import logging
+import time
 from typing import Annotated, List
 
 import httpx
@@ -61,9 +64,11 @@ class AiServiceClient:
         self._base_url = base_url.rstrip("/")
         self._api_key = api_key
         self._timeout = httpx.Timeout(timeout_seconds)
+        self._deadline_seconds = timeout_seconds
         self._transport = transport  # tests: httpx.MockTransport
 
     def chat(self, payload: dict) -> AiServiceReply:
+        deadline = time.monotonic() + self._deadline_seconds
         try:
             with httpx.Client(base_url=self._base_url, timeout=self._timeout, transport=self._transport,
                               follow_redirects=False, trust_env=False) as http:
@@ -75,6 +80,8 @@ class AiServiceClient:
                             body += chunk
                             if len(body) > MAX_REPLY_BYTES:
                                 break
+                            if time.monotonic() > deadline:  # B11: overall deadline, not per read
+                                raise httpx.ReadTimeout("overall deadline passed")
         except httpx.TimeoutException as exc:
             logger.warning("AI service timed out (%s)", type(exc).__name__)
             raise AiUnavailableError()

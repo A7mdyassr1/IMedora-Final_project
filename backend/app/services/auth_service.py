@@ -1,11 +1,11 @@
 import logging
-import traceback
 from typing import Optional, Tuple
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.database import get_session_factory
+from app.core.db_errors import log_stack, log_summary
 from app.core.exceptions import BadRequestError, UnauthorizedError
 from app.core.security import (
     TokenClaims, create_access_token, decode_token, dummy_hash, hash_password, stamp_matches, verify_password,
@@ -126,7 +126,4 @@ def process_password_reset_request(identifier: str) -> None:
         with get_session_factory()() as db:
             AuthService(db).request_password_reset(identifier)
     except Exception as exc:  # noqa: BLE001 - nobody is waiting for this result
-        sqlstate = getattr(getattr(exc, "orig", None), "pgcode", None)
-        logger.error("Password reset request could not be processed (%s%s)\n%s", type(exc).__name__,
-                     f", SQLSTATE {sqlstate}" if sqlstate else "",
-                     "".join(traceback.format_tb(exc.__traceback__)).rstrip())
+        logger.error("Password reset request could not be processed (%s)\n%s", log_summary(exc), log_stack(exc))

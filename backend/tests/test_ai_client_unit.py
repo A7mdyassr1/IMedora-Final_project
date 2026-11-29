@@ -152,3 +152,35 @@ def test_the_client_comes_from_the_settings(monkeypatch):
         **BASE, ai_service_url="http://ai:8100", ai_service_api_key="k-1", ai_service_timeout_seconds=12))
     c = ai_endpoint.get_ai_client()
     assert (c._base_url, c._api_key, c._timeout.read, c._timeout.connect) == ("http://ai:8100", "k-1", 12, 12)
+
+
+# ---- B11: an overall deadline, not only one per read ---------------------------------------------------
+class _Trickle(httpx.SyncByteStream):
+    """A reply that arrives a few bytes at a time: each read is quick, the whole is slow."""
+    def __init__(self, body: bytes, pause: float):
+        self.body, self.pause = body, pause
+
+    def __iter__(self):
+        import time
+        for i in range(0, len(self.body), 8):
+            time.sleep(self.pause)
+            yield self.body[i:i + 8]
+
+
+def test_a_reply_that_trickles_in_is_cut_off_at_the_overall_deadline(caplog):
+    import time
+    body = json.dumps(GOOD).encode()
+    client = AiServiceClient("http://ai.internal:8100", "the-api-key", 1,
+                             transport=httpx.MockTransport(lambda request: httpx.Response(200, stream=_Trickle(body, 0.1))))
+    started = time.monotonic()
+    with caplog.at_level(logging.WARNING), pytest.raises(AiUnavailableError):
+        client.chat({"question": "q"})
+    assert time.monotonic() - started < 1.5            # one more chunk at most after the deadline
+    assert "AI service timed out (ReadTimeout)" in caplog.text
+
+
+def test_a_slow_reply_within_the_deadline_is_accepted():
+    body = json.dumps(GOOD).encode()
+    client = AiServiceClient("http://ai.internal:8100", "the-api-key", 5,
+                             transport=httpx.MockTransport(lambda request: httpx.Response(200, stream=_Trickle(body, 0.005))))
+    assert client.chat({"question": "q"}).message == GOOD["message"]

@@ -61,3 +61,42 @@ def test_access_token_lifetime_is_configurable_within_bounds(monkeypatch):
 
 def test_log_level_is_case_insensitive():
     assert make(database_url=URL, log_level="debug").log_level == "DEBUG"
+
+
+# ---- B11: CORS origins are checked ----------------------------------------------------------------
+@pytest.mark.parametrize("origins", [
+    "http://localhost:3000", "https://imedora.hospital.local", "http://10.0.2.2:8000",
+    "http://localhost:3000,https://imedora.example.org:8443", "*", "http://[::1]:3000", "",
+])
+def test_valid_cors_origins_are_accepted(origins):
+    assert make(database_url=URL, cors_origins=origins).cors_origins == origins
+
+
+@pytest.mark.parametrize("bad", [
+    "http://localhost:3000/", "https://imedora.example.org/app", "localhost:3000", "ftp://x.example",
+    "http://a.example,https://b.example/", "http://exa mple.org",
+])
+def test_cors_entries_that_are_not_origins_are_refused(bad):
+    with pytest.raises(ValidationError, match="CORS_ORIGINS"):
+        make(database_url=URL, cors_origins=bad)
+
+
+def test_wildcard_cors_is_refused_in_production_only():
+    with pytest.raises(ValidationError, match="explicit origins"):
+        make(database_url=URL, app_env="production", cors_origins="https://a.example,*")
+    assert make(database_url=URL, app_env="development", cors_origins="*").cors_origins_list == ["*"]
+    assert make(database_url=URL, app_env="production", cors_origins="https://a.example").cors_origins_list == [
+        "https://a.example"]
+
+
+def test_configuration_errors_never_show_the_values():
+    """B11: startup errors (container logs) name the rule, not the inputs (DATABASE_URL holds a password)."""
+    password = "Pw-should-not-appear-91f2"
+    with pytest.raises(ValidationError) as exc:
+        make(database_url=f"postgresql+psycopg2://u:{password}@db:5432/imedora", app_env="production",
+             cors_origins="*", jwt_secret_key="j" * 40)
+    text = str(exc.value)
+    assert "explicit origins" in text and password not in text and "j" * 40 not in text
+    with pytest.raises(ValidationError) as exc:
+        make(database_url=f"mysql://u:{password}@db/imedora")
+    assert "PostgreSQL URL" in str(exc.value) and password not in str(exc.value)

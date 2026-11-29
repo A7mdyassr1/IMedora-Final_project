@@ -43,6 +43,15 @@ Every error has one shape:
 | 503 | `database_unavailable`, `ai_unavailable` | `NetworkFailure` |
 | no response | — | `NetworkFailure` |
 
+**Behind the reverse proxy (B11, `docs/deployment.md`)**, in the same error shape:
+
+| HTTP | `code` | App mapping |
+|---|---|---|
+| 413 | `file_too_large` (a request above 6 MB) | `Failure(message)` |
+| 429 | `rate_limited`: too many sign-ins, password-reset requests or AI questions from one address (`Retry-After` seconds) | `Failure(message)` |
+| 503 | `service_unavailable`: the API is restarting or unreachable | `NetworkFailure` |
+| 504 | `gateway_timeout` | `NetworkFailure` |
+
 The `message` text is written to be shown to the user.
 
 ## 3. Calls per repository
