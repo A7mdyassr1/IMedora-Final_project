@@ -340,7 +340,7 @@ Must be addressed before a real production deployment:
 2. **Hash-locked dependencies and a vulnerability audit** (§5); pin the base image by digest.
 3. **The document index has no organization tag:** every organization with document access sees the same
    documents. Acceptable for today's public reference documents only; required before any private document is
-   indexed.
+   indexed. Required contract: [`../ai/rag-retrieval.md` §4](../ai/rag-retrieval.md).
 4. **Replay protection is per process and in memory:** keep one worker per container and one container behind each
    backend until a shared replay store exists; after a restart, a context that was already used could be replayed
    until it expires, so the backend should keep context lifetimes short.

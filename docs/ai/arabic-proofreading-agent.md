@@ -51,8 +51,11 @@ It never reaches the language model. `device_id` is refused.
    - the LLM is not local and `PROOFREADING_ALLOW_REMOTE_LLM` is false (`skipped_remote_provider`);
    - an earlier call failed (`skipped_after_failure`): no retry storm, at most one failed call per run;
    - the time budget `PROOFREADING_TIME_BUDGET_SECONDS` (default 50, checked before each call) is used up
-     (`skipped_time_budget`). 50 s + one 60 s LLM call stays under the 120 s agent timeout; with a slow model, ask
-     for fewer sections.
+     (`skipped_time_budget`). 50 s + one 60 s LLM call stays under the 120 s default agent timeout. The request
+     deadline still applies on top: the container runs with `AI_HTTP_AGENT_TIMEOUT_SECONDS=28` (compose), so there
+     each model call is cut to the time left, and once a call fails for lack of time the remaining sections are
+     `skipped_after_failure`. Set `PROOFREADING_TIME_BUDGET_SECONDS` below the agent timeout of the deployment, and with
+     a slow model ask for fewer sections (a local 4B model on CPU took 7-11 s per section on 2026-11-29).
    A model answer that is not valid JSON after one repair attempt is `malformed`; the run still succeeds.
 
 3. **Every model proposal is validated in code.** Refused, and counted by reason in `discarded_proposals` (never with
@@ -115,9 +118,13 @@ reviewed by a person.
 
 ## Tests
 
-`ai/tests/test_arabic_proofreading.py` (57 tests): parsing and structure refusal, every check, selection, gating
+`ai/tests/test_arabic_proofreading.py` (79 tests): parsing and structure refusal, every check, selection (also in
+mixed Arabic / Latin text and with Arabic-Indic digits), gating
 (mock / remote / allowed), validation of each refusal reason, the 8-proposal limit, malformed output, stop after a
 failed call, time budget, prompt-injection fencing, the request text never reaching the model, read-only (bytes and
 mtime unchanged), approval impossible in the models, orchestrator authorization, the permission not opening the
 chatbot, chatbot replies unchanged, logs without document text or proposals. Three safeguards were mutation-checked
-(disabled one at a time): each made a test fail.
+(disabled one at a time): each made a test fail. Added 2026-11-29: an internal error (e.g. a pydantic validation
+error, whose text repeats document content) is a generic `TOOL_ERROR` - never `INVALID_INPUT` with its text, never
+in the logs; a punctuation finding quotes only the word before the mark (nothing over 600 characters); invisible
+direction marks in a model's explanation discard the proposal; the proofreader's session refuses all 47 tools.

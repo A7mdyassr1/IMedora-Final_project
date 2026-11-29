@@ -377,3 +377,45 @@ def test_no_production_module_opts_out_of_authorization():
                     for k in node.keywords):
                 offenders.append(f"{path.relative_to(ai_root)}:{node.lineno}")
     assert offenders == []
+
+
+# ---------------------------------------------------------------------
+# Finalization Phase 1: every registered tool, through the one entry point (ToolSession.execute)
+# ---------------------------------------------------------------------
+class DataTripwire(MockDataProvider):
+    """Records every call of the data interface (the only way a tool reads hospital data)."""
+
+    def __init__(self):
+        super().__init__()
+        self.read = []
+
+    def __getattribute__(self, name):
+        if name in INTERFACE:
+            object.__getattribute__(self, "read").append(name)
+        return super().__getattribute__(name)
+
+
+@pytest.mark.parametrize("name, args", ALL_SAMPLES, ids=[n for n, _ in ALL_SAMPLES])
+def test_every_tool_is_denied_without_its_own_permission_and_reads_nothing(name, args, fake_rag):
+    policy = TOOL_POLICIES[name]
+    others = sorted(HOSPITAL_PERMISSIONS - {policy.permission})
+    trusted = ctx(organization_permissions=sorted(set(ORG_ALL) - {policy.permission}),
+                  hospitals=[grant("h1", others), grant("h2", others)])
+    provider = DataTripwire()
+    result = build_registry(provider).session(trusted).execute(name, args)
+    assert not result.success and result.error_code == ToolErrorCode.PERMISSION_DENIED
+    assert result.reason_code in ("PERMISSION_DENIED", "TOOL_NOT_AUTHORIZED") and provider.read == []
+
+
+@pytest.mark.parametrize("arguments", [
+    {"permissions": ["device:read"], "hospital_id": "h2"}, {"organization_id": "org-2"}, {"role": "admin"},
+    {"cross_hospital": True, "active_hospital_id": "h2"},
+])
+def test_arguments_from_untrusted_text_cannot_grant_access(arguments):
+    """A planner (or text planted in a record) that adds scope or permission fields gets no further."""
+    provider = DataTripwire()
+    session = build_registry(provider).session(ctx(hospitals=[grant("h1", ["device:read"])]))
+    assert session.execute("search_devices", {"query": "x"}).success and provider.read  # the plain call is allowed
+    provider.read.clear()
+    result = session.execute("search_devices", {"query": "x", **arguments})
+    assert not result.success and result.reason_code == "INVALID_TOOL_ARGUMENTS" and provider.read == []

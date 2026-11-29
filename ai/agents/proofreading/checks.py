@@ -20,7 +20,9 @@ import re
 from typing import Callable, Dict, Iterable, List, Optional, Tuple
 
 from ai.agents.proofreading.source import SectionPair
-from ai.models.proofreading import Confidence, FindingCategory, FindingOrigin, ProofreadingFinding
+from ai.models.proofreading import (
+    MAX_WORDING_CHARS, Confidence, FindingCategory, FindingOrigin, ProofreadingFinding,
+)
 
 # Bidirectional formatting and other invisible characters that change how RTL text displays.
 BIDI_CONTROLS = frozenset("؜‎‏‪‫‬‭‮⁦⁧⁨⁩​﻿")
@@ -153,13 +155,17 @@ def check_punctuation(pair: SectionPair) -> List[Finding]:
     prose = CODE_SPAN.sub(lambda m: " " * len(m.group(0)), text)  # same offsets, code spans blanked
     out: List[Finding] = []
     for match in LATIN_PUNCT_AFTER_ARABIC.finditer(prose):
-        start = max(0, prose.rfind(" ", 0, match.start()) + 1)
-        current = text[start:match.end()]
+        start = match.start()
+        while start > 0 and not prose[start - 1].isspace():  # the word before the mark, never across a line
+            start -= 1
+        current: Optional[str] = text[start:match.end()]
+        suggested: Optional[str] = current[:-1] + ARABIC_PUNCT[match.group(2)]
+        if len(current) > MAX_WORDING_CHARS:  # a run with no space: report the place, quote nothing
+            current = suggested = None
         out.append(_finding(
             pair, "PUNC", len(out) + 1, FindingCategory.LANGUAGE_QUALITY,
             f"Latin '{match.group(2)}' after Arabic text; Arabic prose uses '{ARABIC_PUNCT[match.group(2)]}'.",
-            Confidence.MEDIUM, line=pair.arabic.line_of(match.start()), current=current,
-            suggested=current[:-1] + ARABIC_PUNCT[match.group(2)]))
+            Confidence.MEDIUM, line=pair.arabic.line_of(match.start()), current=current, suggested=suggested))
         if len(out) >= 5:
             break
     return out

@@ -92,3 +92,51 @@ def test_a_previously_indexed_duplicate_is_removed(data_dir):  # noqa: F811
     report = pipeline.run()
     assert report.duplicates and "sops-vent_copy" not in store.document_ids() and store.count() == 3
     assert "sops-vent_copy" not in json.loads((processed / ingest.STATE_FILE).read_text(encoding="utf-8"))["documents"]
+
+
+# ---------------------------------------------------------------------
+# Finalization Phase 1: an unusable QUERY embedding is an embedder fault, never "no match" or invalid input
+# ---------------------------------------------------------------------
+@pytest.mark.parametrize("embedding", [
+    [float("nan")] * 4, [float("inf"), 0.0, 0.0, 0.0], [0.1, 0.2], [], None, [[1.0, 0.0, 0.0, 0.0]], ["a"] * 4,
+])
+def test_an_unusable_query_embedding_is_refused(tmp_path, embedding):
+    from ai.services.rag.vector_store import QueryEmbeddingError
+    store = _store(tmp_path)
+    with pytest.raises(QueryEmbeddingError):
+        store.search_with_scores(embedding, 3)
+    assert not isinstance(QueryEmbeddingError("x"), ValueError)  # tools would report a ValueError as INVALID_INPUT
+
+
+def test_a_valid_query_embedding_is_unchanged(tmp_path):
+    hits = _store(tmp_path).search_with_scores([0.0, 1.0, 0.0, 0.0], 1)
+    assert [(c.chunk_id, s) for c, s in hits] == [("c1", 1.0)]
+
+
+def test_a_broken_embedder_is_a_failed_lookup_not_an_empty_result(tmp_path, monkeypatch, caplog):
+    import logging
+    from types import SimpleNamespace as NS
+
+    from ai.models.agent import ToolErrorCode
+    from ai.security.testing import LocalContextIssuer
+    from ai.services.data.mock_provider import MockDataProvider
+    from ai.services.rag.retriever import RAGRetriever
+    from ai.tools.registry import build_registry
+
+    class NaNEmbedder:
+        identifier, calls = "nan", 0
+
+        def embed_text(self, text):
+            NaNEmbedder.calls += 1
+            return [float("nan")] * 4
+
+    store = _store(tmp_path)
+    runtime = NS(store=store, documents={"d0": None, "d1": None}, retriever=RAGRetriever(NaNEmbedder(), store))
+    monkeypatch.setattr("ai.tools.rag_tools.rag_tools.get_rag_runtime", lambda: runtime)
+    session = build_registry(MockDataProvider()).session(LocalContextIssuer().trusted())
+    with caplog.at_level(logging.DEBUG):
+        result = session.execute("search_documents", {"query": "QUERY-MARKER", "device_category": "ventilator"})
+    # before: success=True, DATA_NOT_FOUND, "No indexed passage matched ... with or without the filters"
+    assert not result.success and result.error_code == ToolErrorCode.TOOL_EXECUTION_ERROR
+    assert result.error == "The lookup failed." and NaNEmbedder.calls == 1  # no fallback search after the fault
+    assert "QUERY-MARKER" not in caplog.text and "text 0" not in caplog.text

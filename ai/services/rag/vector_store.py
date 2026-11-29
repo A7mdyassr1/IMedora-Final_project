@@ -26,6 +26,12 @@ class IndexIntegrityError(ValueError):
     """The persisted index is inconsistent or was changed after it was written. Rebuild it."""
 
 
+class QueryEmbeddingError(RuntimeError):
+    """The query embedding is unusable (not a numeric vector, wrong size, NaN or infinite values): a fault of the
+    embedder, never the caller's input and never "no match". Deliberately NOT a ValueError, which tools report as
+    INVALID_INPUT; as a RuntimeError the search tool reports a failed lookup (TOOL_EXECUTION_ERROR)."""
+
+
 def _sha256(path: Path) -> str:
     digest = hashlib.sha256()
     with open(path, "rb") as handle:
@@ -76,9 +82,14 @@ class LocalVectorStore(VectorStore):
     ) -> List[Tuple[RAGChunk, float]]:
         if not self._chunks or top_k < 1:
             return []
-        q = np.asarray(query_embedding, dtype=np.float32)
-        if q.shape[0] != self._vectors.shape[1]:
-            raise ValueError("query embedding size does not match the store")
+        try:
+            q = np.asarray(query_embedding, dtype=np.float32)
+        except (TypeError, ValueError):
+            raise QueryEmbeddingError("the query embedding is not a numeric vector") from None
+        if q.ndim != 1 or q.shape[0] != self._vectors.shape[1]:
+            raise QueryEmbeddingError("query embedding size does not match the store")
+        if not np.isfinite(q).all():  # NaN scores would be dropped below and look like "no passage matched"
+            raise QueryEmbeddingError("the query embedding contains NaN or infinite values")
         norm = np.linalg.norm(q)
         scores = self._vectors @ (q / norm if norm else q)
         if filters:

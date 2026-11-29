@@ -17,14 +17,16 @@ The agent has no tools (permitted_tools is empty), so it can read no hospital or
 other than the instructions document.
 """
 import logging
+import os
 import re
 import time
+import traceback
 from typing import Callable, Dict, List, Optional, Sequence, Tuple
 
 from pydantic import BaseModel, Field
 
 from ai.agents.prompts import load_prompt
-from ai.agents.proofreading.checks import BIDI_CONTROLS, CODE_SPAN, NUMBER, normalise_arabic, run_checks
+from ai.agents.proofreading.checks import ARABIC_INDIC, BIDI_CONTROLS, CODE_SPAN, NUMBER, normalise_arabic, run_checks
 from ai.agents.proofreading.source import InstructionsDocument, SectionPair, SourceError, load_instructions
 from ai.agents.untrusted import fence, new_boundary
 from ai.models.agent import AgentResult, ExecutionStatus
@@ -46,7 +48,11 @@ MAX_REQUEST_CHARS = 500
 MAX_PROPOSALS_PER_SECTION = 8
 DEFAULT_TIME_BUDGET_SECONDS = 50.0  # checked before each call: 50 + one 60 s LLM call stays under the 120 s agent timeout
 
-_SECTION_REF = re.compile(r"\bA(10|[1-9])(?:\s*[-–]\s*A?(10|[1-9]))?\b")
+# Boundaries are Latin letters, digits and "_" only (not \b): an Arabic word written against the reference
+# ("راجعA3") still ends it. Arabic-Indic digits are read as digits (parse_selection translates them first).
+_NOT_LATIN_WORD_BEFORE, _NOT_LATIN_WORD_AFTER = r"(?<![A-Za-z0-9_])", r"(?![A-Za-z0-9_])"
+_SECTION_REF = re.compile(_NOT_LATIN_WORD_BEFORE + r"A(10|[1-9])(?:\s*[-–]\s*A?(10|[1-9]))?" + _NOT_LATIN_WORD_AFTER)
+_UNKNOWN_SECTION = re.compile(_NOT_LATIN_WORD_BEFORE + r"A(0|1[1-9]|[2-9][0-9]|[0-9]{3,})" + _NOT_LATIN_WORD_AFTER)
 
 
 # ---- the model's answer: lenient strings, every value is validated in code ----
@@ -68,7 +74,8 @@ def parse_selection(request: str) -> Tuple[int, ...]:
         raise ValueError("The request must be text.")
     if len(request) > MAX_REQUEST_CHARS:
         raise ValueError(f"The request is too long (max {MAX_REQUEST_CHARS} characters).")
-    if re.search(r"\bA(0|1[1-9]|[2-9]\d|\d{3,})\b", request):
+    request = request.translate(ARABIC_INDIC)  # "A٣" is A3, "A١١" is refused like A11
+    if _UNKNOWN_SECTION.search(request):
         raise ValueError("Only sections A1 to A10 exist.")
     chosen: List[int] = []
     for match in _SECTION_REF.finditer(request):
@@ -112,7 +119,7 @@ def _validate(pair: SectionPair, proposal: _Proposal) -> Tuple[Optional[dict], O
         return None, "quote_not_in_section"          # a quote the section does not contain is not a finding
     if _collapse(current) == _collapse(suggested):
         return None, "no_change"
-    if any(ch in BIDI_CONTROLS for ch in suggested):
+    if any(ch in BIDI_CONTROLS for ch in suggested + explanation):  # both are shown to the human proofreader
         return None, "invisible_characters"
     if any(token not in suggested for token in CODE_SPAN.findall(current)):
         return None, "drops_technical_token"         # technical tokens stay verbatim
@@ -141,20 +148,27 @@ class ArabicProofreadingAgent:
             denied = self._denied()
             if denied is not None:
                 return denied
-            if device_id is not None:
-                raise ValueError("The proofreading assistant does not take a device.")
-            sections = parse_selection(question)
+            try:
+                if device_id is not None:
+                    raise ValueError("The proofreading assistant does not take a device.")
+                sections = parse_selection(question)
+            except ValueError as exc:
+                # Only the request is the caller's input: its messages are written for the user. A ValueError from
+                # the review itself (e.g. a pydantic ValidationError, which repeats document text) is internal.
+                return AgentResult(agent_name=AGENT_NAME, success=False, status=ExecutionStatus.INVALID_INPUT,
+                                   error=str(exc))
             document = self._load()
             report = self._review(document, sections)
-        except ValueError as exc:
-            if isinstance(exc, SourceError):
-                logger.warning("proofreading source unusable: %s", exc)
-                return AgentResult(agent_name=AGENT_NAME, success=False, status=ExecutionStatus.TOOL_ERROR,
-                                   error_code=AuthErrorCode.AGENT_EXECUTION_FAILED.value,
-                                   error="The reviewer instructions could not be read.")
-            return AgentResult(agent_name=AGENT_NAME, success=False, status=ExecutionStatus.INVALID_INPUT, error=str(exc))
+        except SourceError as exc:
+            logger.warning("proofreading source unusable: %s", exc)  # fixed texts only (source.py)
+            return AgentResult(agent_name=AGENT_NAME, success=False, status=ExecutionStatus.TOOL_ERROR,
+                               error_code=AuthErrorCode.AGENT_EXECUTION_FAILED.value,
+                               error="The reviewer instructions could not be read.")
         except Exception as exc:  # noqa: BLE001 - one failing agent must not take the caller down
-            logger.exception("proofreading agent failed unexpectedly")
+            # Metadata only: the exception text can repeat document text or model output (pydantic input_value).
+            frame = traceback.extract_tb(exc.__traceback__)[-1:]
+            where = f"{os.path.basename(frame[0].filename)}:{frame[0].lineno}" if frame else "-"
+            logger.error("proofreading agent failed unexpectedly error=%s at=%s", type(exc).__name__, where)
             return AgentResult(agent_name=AGENT_NAME, success=False, status=ExecutionStatus.TOOL_ERROR,
                                error_code=AuthErrorCode.AGENT_EXECUTION_FAILED.value,
                                error=f"Internal error in the proofreading agent ({type(exc).__name__}).")

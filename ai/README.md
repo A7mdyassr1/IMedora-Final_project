@@ -1,8 +1,10 @@
 # IMedora AI Subsystem — Local Setup
 
-Independent from the backend (which doesn't exist yet) and from the
-database (no direct DB access - everything goes through `DataProvider`).
-Works today with zero external services via `MockDataProvider`.
+No direct database access: hospital data comes through a `DataProvider`
+(`MockDataProvider` offline, or `BackendDataProvider`, which reads the
+backend API as the requesting user - Decision 7). Works with zero external
+services via `MockDataProvider`. Handover guide (architecture, API,
+security, RAG, blockers): [docs/ai/README.md](../docs/ai/README.md).
 
 ## 1. Install dependencies
 
@@ -55,14 +57,17 @@ longer reads it, and the guarded startup reports AI settings found there
 ## 3. Run the tests
 
 ```bash
-python -m pytest ai/tests/ -v
+# the accepted full run (2026-11-29: 2785 passed, 12 skipped); the semantic benchmark is frozen and excluded
+python -m pytest ai --ignore=ai/tests/test_semantic_rag_benchmark.py
 ```
+
+More (one component, type check, opt-in local real-model tests): [docs/ai/README.md#testing](../docs/ai/README.md#testing).
 
 ## Everyday commands
 
 | Task | Command |
 |---|---|
-| Run all AI tests | `python -m pytest ai/tests/ -v` |
+| Run all AI tests (benchmark excluded) | `python -m pytest ai --ignore=ai/tests/test_semantic_rag_benchmark.py` |
 | Run just one phase's tests | `python -m pytest ai/tests/test_models.py -v` |
 | Get a working DataProvider in a script/REPL | `from ai.services.data.factory import get_data_provider` |
 | Call a tool by name | `build_registry(get_data_provider()).call("get_device", device_id="dev-001")` |
