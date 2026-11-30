@@ -119,11 +119,26 @@ def test_compose_has_the_services_and_starts_only_the_working_ones(compose):
     assert services["backend"]["depends_on"]["migrate"]["condition"] == "service_completed_successfully"
     assert services["migrate"]["depends_on"]["database"]["condition"] == "service_healthy"
     assert services["proxy"]["depends_on"]["backend"]["condition"] == "service_healthy"
+    assert "profiles" not in services["reminders"]
+    assert services["reminders"]["depends_on"]["migrate"]["condition"] == "service_completed_successfully"
+
+
+def test_the_reminders_service_runs_the_job_as_the_restricted_role(compose):
+    """B13: same image and database role as the API, never published, no API healthcheck."""
+    backend, reminders = compose["services"]["backend"], compose["services"]["reminders"]
+    assert reminders["environment"]["DATABASE_URL"] == backend["environment"]["DATABASE_URL"]
+    assert "env_file" not in reminders and "ports" not in reminders
+    assert reminders["image"] == backend["image"] and reminders["healthcheck"] == {"disable": True}
+    command = " ".join(reminders["command"])
+    assert "python -m scripts.run_reminders" in command and "${REMINDER_INTERVAL_MINUTES:-60}" in command
+    from app.core.config import Settings
+    assert reminders["environment"]["REMINDER_DAYS_AHEAD"] == \
+        f"${{REMINDER_DAYS_AHEAD:-{Settings.model_fields['reminder_days_ahead'].default}}}"
 
 
 def test_only_the_proxy_is_published_and_the_database_only_locally(compose):
     services = compose["services"]
-    for name in ("backend", "migrate", "ai"):
+    for name in ("backend", "migrate", "ai", "reminders"):
         assert "ports" not in services[name], f"{name} must not be published"
     assert all(str(p).startswith("127.0.0.1:") for p in services["database"]["ports"])
     assert [str(p) for p in services["proxy"]["ports"]] == ["${API_HOST_PORT:-8000}:80"]

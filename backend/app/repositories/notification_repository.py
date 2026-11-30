@@ -93,3 +93,11 @@ class NotificationRepository:
         return set(self.db.scalars(select(Notification.user_id).where(
             Notification.user_id.in_(ids), Notification.notification_type == kind, Notification.body == body,
             Notification.is_read.is_(False))))
+
+    def received(self, kind: str, body: str, user_ids: Iterable[uuid.UUID]) -> set:
+        """Which of `user_ids` ever received a notification of this type and text (read or not; B13)."""
+        ids = list(user_ids)
+        if not ids:
+            return set()
+        return set(self.db.scalars(select(Notification.user_id).where(
+            Notification.user_id.in_(ids), Notification.notification_type == kind, Notification.body == body)))

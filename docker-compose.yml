@@ -14,6 +14,8 @@
 #             attachments volume; not published, reached through the proxy
 #   proxy     nginx: the only published API port (API_HOST_PORT, default
 #             8000); rate limits, request size cap, timeouts
+#   reminders maintenance and QA due / overdue reminders every
+#             REMINDER_INTERVAL_MINUTES (B13; scripts/run_reminders.py)
 #   ai        placeholder until the AI service exists:  --profile ai
 #   frontend  placeholder until the web frontend exists: --profile frontend
 #
@@ -77,6 +79,7 @@ services:
       DB_POOL_SIZE: ${DB_POOL_SIZE:-5}
       DB_MAX_OVERFLOW: ${DB_MAX_OVERFLOW:-10}
       MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-5}
+      API_DOCS_ENABLED: ${API_DOCS_ENABLED:-true}
       IMPORT_MAX_MB: ${IMPORT_MAX_MB:-5}
       IMPORT_MAX_ROWS: ${IMPORT_MAX_ROWS:-5000}
       IMPORT_PREVIEW_TTL_MINUTES: ${IMPORT_PREVIEW_TTL_MINUTES:-30}
@@ -96,6 +99,26 @@ services:
       - attachments:/data/attachments
     expose:
       - "8000"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  reminders:
+    # B13: sends maintenance and QA due / overdue notifications. Idempotent (each reminder once per
+    # user), so the interval only decides how soon a newly due item is announced. Same image and
+    # restricted role as the API; no port; the image's API healthcheck does not apply.
+    <<: *backend-image
+    restart: unless-stopped
+    command: ["sh", "-c", "while true; do python -m scripts.run_reminders; sleep $$(( ${REMINDER_INTERVAL_MINUTES:-60} * 60 )); done"]
+    environment:
+      APP_ENV: ${APP_ENV:-production}
+      DATABASE_URL: postgresql+psycopg2://${APP_DB_USER:-imedora_app}:${APP_DB_PASSWORD}@database:5432/${POSTGRES_DB:-imedora}
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:?Set JWT_SECRET_KEY in .env (see .env.example)}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      LOG_JSON: ${LOG_JSON:-true}
+      REMINDER_DAYS_AHEAD: ${REMINDER_DAYS_AHEAD:-7}
+    healthcheck:
+      disable: true
     depends_on:
       migrate:
         condition: service_completed_successfully

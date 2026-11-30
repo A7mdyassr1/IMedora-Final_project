@@ -100,3 +100,18 @@ def test_configuration_errors_never_show_the_values():
     with pytest.raises(ValidationError) as exc:
         make(database_url=f"mysql://u:{password}@db/imedora")
     assert "PostgreSQL URL" in str(exc.value) and password not in str(exc.value)
+
+
+def test_api_docs_can_be_turned_off(monkeypatch):
+    """B13: API_DOCS_ENABLED=false removes /docs, /redoc and /openapi.json; the API itself is unchanged."""
+    from fastapi.testclient import TestClient
+
+    from app.core.config import get_settings
+    from app.main import create_app
+
+    for enabled, expected in ((True, 200), (False, 404)):
+        monkeypatch.setattr(get_settings(), "api_docs_enabled", enabled)
+        with TestClient(create_app()) as c:
+            for path in ("/docs", "/redoc", "/openapi.json"):
+                assert c.get(path).status_code == expected, (enabled, path)
+            assert c.get("/health").status_code == 200

@@ -441,6 +441,21 @@ devices, catalog (manufacturers, categories, models), structure (departments, lo
   `tests/test_imports_api.py` (every import type, errors, privacy, stale previews, simultaneous
   confirmations, rollback, 1 000-row import; PostgreSQL).
 
+## Staff, documents, reminders, audit review (B13)
+
+Contract: [`docs/api/staff-documents-reminders-audit.md`](../docs/api/staff-documents-reminders-audit.md).
+
+- `GET /staff`: assignable technicians and engineers with their open assignments (admins: organization;
+  engineers: own hospital) — `app/services/staff_service.py`.
+- Documents (PDF, JPEG, PNG) on devices and maintenance records, through the existing attachment storage,
+  download and delete — `app/services/attachment_service.py`, PDF checks in `app/utils/documents.py`.
+- Notifications `risk_level_changed` (in the risk assessment's transaction), `maintenance_due` and `qa_due`
+  (`python -m scripts.run_reminders`, compose service `reminders`; idempotent) —
+  `app/services/reminder_service.py`.
+- `GET /audit-logs`: read-only audit review for administrators — `app/services/audit_review_service.py`.
+- `API_DOCS_ENABLED=false` hides `/docs`, `/redoc`, `/openapi.json`.
+- Tests: `tests/test_b13_api.py` (PostgreSQL), `tests/test_documents_unit.py`.
+
 ## Planned API Domains
 
 - Authentication

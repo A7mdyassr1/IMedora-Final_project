@@ -12,6 +12,7 @@ runs the backend with Docker Compose from the repository root. Files: `docker-co
 | `database` | `postgres:16` | The database. Data in the `db_data` volume. Port 5432 is published on **127.0.0.1 only** (for local tools); the network never reaches it. |
 | `migrate` | the backend image | One-shot, before the backend: `alembic upgrade head`, then `scripts/setup_db_roles.py` (the API's database role). Runs as the database **owner**. |
 | `backend` | the backend image | The API (uvicorn), as the restricted role. Attachments in the `attachments` volume. Not published: reached through the proxy only. |
+| `reminders` | the backend image | Every `REMINDER_INTERVAL_MINUTES` (default 60): `python -m scripts.run_reminders` sends maintenance and QA due / overdue notifications (B13). Same restricted role as the API; no port. Each reminder reaches a user once, so restarts and repeats are harmless. |
 | `proxy` | `nginx:1.27-alpine` | The only published port (`API_HOST_PORT`, default **8000**). Rate limits, request size cap, timeouts. |
 | `ai`, `frontend` | — | Placeholders (`--profile ai`, `--profile frontend`) until those services can be built. `docker compose up` does not start them. |
 
@@ -39,6 +40,8 @@ because they go into connection URLs: `python -c "import secrets; print(secrets.
 | `CORS_ORIGINS` | in production | The web frontend's origin(s), e.g. `https://imedora.hospital.local`. Exact origins (`scheme://host[:port]`, no path); `*` is refused when `APP_ENV=production` (the default in compose). The mobile app is not a browser and needs no entry. |
 | `API_HOST_PORT` | no | Published port of the proxy (default 8000). |
 | `DB_HOST_PORT` | no | Local port of PostgreSQL (default 5432, 127.0.0.1 only). |
+| `API_DOCS_ENABLED` | no | `true` (default) serves `/docs`, `/redoc` and `/openapi.json`; set `false` where people who should not browse the API can reach it (B13). |
+| `REMINDER_DAYS_AHEAD`, `REMINDER_INTERVAL_MINUTES` | no | Reminders: work due within 7 days is announced (and again once overdue), checked every 60 minutes (B13). |
 | `MAX_UPLOAD_MB`, `IMPORT_MAX_MB`, `IMPORT_MAX_ROWS`, `IMPORT_PREVIEW_TTL_MINUTES`, `LOG_LEVEL`, `LOG_JSON`, `ACCESS_TOKEN_EXPIRE_MINUTES`, `WEB_CONCURRENCY`, `AI_SERVICE_*` | no | As in `backend/.env.example`. |
 
 Compose refuses to start with a clear message if a required value is missing. The backend container receives

@@ -16,13 +16,29 @@ Upload (POST /tickets/{id}/attachments):
   fails after the file was written, the file is deleted again. No row ever points at a missing file
   written by this code, and no file is left without a row.
 
+Documents on devices and maintenance records (B13; Master Prompt §23: manuals, service reports,
+calibration certificates):
+- Upload: POST /devices/{id}/attachments - administrators and the engineers of the device's hospital;
+  POST /maintenance-records/{id}/attachments - administrators, the hospital's engineers and the person
+  who did the work (performed_by). Anyone else who can see the parent gets 403; an invisible parent 404.
+- What: PDF (complete, unencrypted, without active content: app/utils/documents.py) or JPEG / PNG
+  (cleaned as ticket photos); MAX_UPLOAD_MB; at most MAX_PER_DOCUMENT_PARENT per device / per record,
+  counted with the parent row locked. Not on archived devices nor in inactive hospitals (400).
+- Reading: GET .../attachments on the parent, and the downloads below, with the parent's visibility
+  (device documents: everyone who sees the device, so department users find their manuals; record
+  documents: staff who see the record).
+- Delete (DELETE /attachments/{id}): administrators always; the hospital's engineers any document of
+  their hospital; the performer of a record the documents they added. Same order and file handling as
+  for photos.
+
 Download (GET /attachments/{id}): only through the API, after the same visibility check as the
 parent (ticket: ticket scope; device: device scope; maintenance record: staff record scope).
 Files the backend did not store (pre-B5 rows with an external URL, missing files) are 404 - the
 API never redirects to or fetches another address.
 
 Delete (DELETE /attachments/{id}; B5 follow-up, team decision 2026-11-24):
-- Only ticket photos (the only attachments the API creates); others are 400.
+- Ticket photos (below) and, since B13, device and record documents (above). Rows that have no parent
+  the API knows are 400.
 - Visibility first: an attachment whose ticket the caller cannot see is 404, as for downloads.
 - Who: engineers of the ticket's hospital and admins may delete any photo of the ticket; the
   reporter and active assignees only the photos they uploaded themselves (403 otherwise; a
@@ -63,13 +79,18 @@ from app.repositories.device_repository import DeviceRepository
 from app.repositories.maintenance_repository import MaintenanceRepository
 from app.repositories.ticket_repository import TicketRepository
 from app.services.audit_service import AuditService
+from app.models.device import Device
+from app.models.maintenance import MaintenanceRecord
 from app.storage import FileNotAvailable, Storage, get_storage
+from app.utils.documents import InvalidDocument, check_pdf, is_pdf
 from app.utils.images import InvalidImage, sanitize
 
 logger = logging.getLogger(__name__)
 
 MAX_PER_TICKET = 3
+MAX_PER_DOCUMENT_PARENT = 20  # per device and per maintenance record (B13)
 STAFF_ROLES = frozenset({Role.ADMIN, Role.BIOMEDICAL_ENGINEER, Role.TECHNICIAN})
+DOCUMENT_MANAGERS = frozenset({Role.ADMIN, Role.BIOMEDICAL_ENGINEER})
 
 
 class FileTooLargeError(AppError):
@@ -96,13 +117,13 @@ class StoredFile:
     file_name: str
 
 
-def clean_file_name(name: Optional[str], extension: str) -> str:
+def clean_file_name(name: Optional[str], extension: str, default: str = "photo") -> str:
     """The client's file name, for display only: no folders, no control characters, at most 255
     characters, and the extension of the STORED type (the content decides, not the name)."""
     base = re.split(r"[\\/]", name or "")[-1]
     base = "".join(ch for ch in unicodedata.normalize("NFC", base) if unicodedata.category(ch)[0] != "C").strip()
     stem = base.rsplit(".", 1)[0].strip(" .") if "." in base else base.strip(" .")
-    stem = stem[: 255 - len(extension)] or "photo"
+    stem = stem[: 255 - len(extension)] or default
     return f"{stem}{extension}"
 
 
@@ -156,23 +177,112 @@ class AttachmentService:
         if self.repo.count_for_ticket(ticket.id) >= MAX_PER_TICKET:
             raise AttachmentLimitError()
 
-        key = self.storage.save(image.content, image.extension)
+        attachment = self._store(scope, image.content, image.mime_type, clean_file_name(file_name, image.extension),
+                                 organization_id=ticket.organization_id, hospital_id=ticket.hospital_id,
+                                 ticket_id=ticket.id)
+        logger.info("Attachment stored id=%s ticket=%s bytes=%s type=%s", attachment.id, ticket.id,
+                    len(image.content), image.mime_type)
+        return self.repo.get(scope.organization_id, attachment.id)
+
+    def _store(self, scope: AccessScope, content: bytes, mime_type: str, file_name: str, **parent) -> Attachment:
+        """Write the file, then its row and audit row, and commit; on any failure remove the file again
+        (Decision 5: no file without its row). The caller holds the parent's row lock."""
+        key = self.storage.save(content, "." + file_name.rsplit(".", 1)[-1])
         try:
-            attachment = self.repo.add(Attachment(
-                organization_id=ticket.organization_id, hospital_id=ticket.hospital_id, ticket_id=ticket.id,
-                uploaded_by=scope.user_id, file_url=f"{self.storage.scheme}:{key}",
-                file_name=clean_file_name(file_name, image.extension), mime_type=image.mime_type,
-                file_size_bytes=len(image.content),
-            ))
+            attachment = self.repo.add(Attachment(uploaded_by=scope.user_id, file_url=f"{self.storage.scheme}:{key}",
+                                                  file_name=file_name, mime_type=mime_type,
+                                                  file_size_bytes=len(content), **parent))
             self.audit.inserted(scope.user_id, attachment)
             self.db.commit()
         except BaseException:
             self.db.rollback()
-            self.storage.delete(key)  # Decision 5: no file without its row
+            self.storage.delete(key)
             raise
-        logger.info("Attachment stored id=%s ticket=%s bytes=%s type=%s", attachment.id, ticket.id,
-                    len(image.content), image.mime_type)
-        return self.repo.get(scope.organization_id, attachment.id)
+        return attachment
+
+    # ---- device and maintenance-record documents (B13) ---------------------------------------------------
+    @staticmethod
+    def _document(data: bytes):
+        """(content, mime type, extension) of an accepted PDF or image."""
+        settings = get_settings()
+        if len(data) > settings.max_upload_bytes:
+            raise FileTooLargeError(f"The file is larger than {settings.max_upload_mb} MB.")
+        try:
+            if is_pdf(data):
+                doc = check_pdf(data)
+                return doc.content, doc.mime_type, doc.extension
+            image = sanitize(data)
+            return image.content, image.mime_type, image.extension
+        except InvalidDocument as exc:
+            raise UnsupportedFileError(str(exc)) from None
+        except InvalidImage:
+            raise UnsupportedFileError("Only PDF documents, JPEG and PNG images are accepted.") from None
+
+    def _device(self, scope: AccessScope, device_id: uuid.UUID, *, lock: bool = False) -> Device:
+        devices = DeviceRepository(self.db)
+        device = devices.get(scope, device_id) if scope.device_access is not DeviceAccess.NONE else None
+        if device is None:
+            raise NotFoundError("Device not found.")
+        if lock:
+            MaintenanceRepository(self.db).lock_device(device.id)
+            device = devices.get(scope, device_id)
+        return device
+
+    def _record(self, scope: AccessScope, record_id: uuid.UUID, *, lock: bool = False) -> MaintenanceRecord:
+        record = (MaintenanceRepository(self.db).get_record(scope, record_id, for_update=lock)
+                  if scope.role in STAFF_ROLES else None)
+        if record is None:
+            raise NotFoundError("Maintenance record not found.")
+        return record
+
+    def _writable(self, device: Device, what: str) -> None:
+        if device.is_archived:
+            raise BadRequestError(f"Archived devices cannot receive {what}.")
+        if not device.hospital.is_active:
+            raise BadRequestError(f"Hospital is inactive; {what} cannot be added to it.")
+
+    @staticmethod
+    def _may_add_to_record(scope: AccessScope, record: MaintenanceRecord) -> None:
+        if scope.role not in DOCUMENT_MANAGERS and record.performed_by != scope.user_id:
+            raise ForbiddenError("Only the person who did the work, the hospital's engineers and administrators "
+                                 "can add documents to this maintenance record.")
+
+    def upload_device_document(self, scope: AccessScope, device_id: uuid.UUID, file_name: Optional[str],
+                               data: bytes) -> Attachment:
+        if scope.role not in DOCUMENT_MANAGERS:  # role first, no lookup (as B6)
+            raise ForbiddenError("Only biomedical engineers and administrators can add device documents.")
+        self._writable(self._device(scope, device_id), "documents")
+        content, mime, ext = self._document(data)
+        device = self._device(scope, device_id, lock=True)  # authoritative, under the device row lock
+        self._writable(device, "documents")
+        if self.repo.count_for_device(device.id) >= MAX_PER_DOCUMENT_PARENT:
+            raise AttachmentLimitError(f"A device can have at most {MAX_PER_DOCUMENT_PARENT} documents.")
+        a = self._store(scope, content, mime, clean_file_name(file_name, ext, "document"),
+                        organization_id=device.organization_id, hospital_id=device.hospital_id, device_id=device.id)
+        logger.info("Device document stored id=%s device=%s bytes=%s type=%s", a.id, device.id, len(content), mime)
+        return self.repo.get(scope.organization_id, a.id)
+
+    def upload_record_document(self, scope: AccessScope, record_id: uuid.UUID, file_name: Optional[str],
+                               data: bytes) -> Attachment:
+        record = self._record(scope, record_id)
+        self._may_add_to_record(scope, record)
+        self._writable(record.device, "documents")
+        content, mime, ext = self._document(data)
+        record = self._record(scope, record_id, lock=True)
+        self._writable(record.device, "documents")
+        if self.repo.count_for_record(record.id) >= MAX_PER_DOCUMENT_PARENT:
+            raise AttachmentLimitError(f"A maintenance record can have at most {MAX_PER_DOCUMENT_PARENT} documents.")
+        a = self._store(scope, content, mime, clean_file_name(file_name, ext, "document"),
+                        organization_id=record.organization_id, hospital_id=record.hospital_id,
+                        maintenance_record_id=record.id)
+        logger.info("Record document stored id=%s record=%s bytes=%s type=%s", a.id, record.id, len(content), mime)
+        return self.repo.get(scope.organization_id, a.id)
+
+    def for_device(self, scope: AccessScope, device_id: uuid.UUID) -> List[Attachment]:
+        return self.repo.for_device(self._device(scope, device_id).id)
+
+    def for_record(self, scope: AccessScope, record_id: uuid.UUID) -> List[Attachment]:
+        return self.repo.for_record(self._record(scope, record_id).id)
 
     # ---- reads --------------------------------------------------------------------------------------
     def for_ticket(self, scope: AccessScope, ticket_id: uuid.UUID) -> List[Attachment]:
@@ -214,20 +324,40 @@ class AttachmentService:
         if not self.db.get(Hospital, ticket.hospital_id).is_active:
             raise BadRequestError("Hospital is inactive; its attachments cannot be changed.")
 
+    def _check_document_delete(self, scope: AccessScope, a: Attachment, device: Device,
+                               record: Optional[MaintenanceRecord]) -> None:
+        if scope.is_admin:
+            return  # as for photos: administrators may always remove a document
+        own_record_upload = (record is not None and record.performed_by == scope.user_id
+                             and a.uploaded_by == scope.user_id)
+        if scope.role is not Role.BIOMEDICAL_ENGINEER and not own_record_upload:
+            raise ForbiddenError("Only the hospital's engineers, administrators and the person who added a "
+                                 "maintenance-record document can delete it.")
+        if device.is_archived:
+            raise BadRequestError("Documents of archived devices can only be removed by an administrator.")
+        if not device.hospital.is_active:
+            raise BadRequestError("Hospital is inactive; its attachments cannot be changed.")
+
     def delete(self, scope: AccessScope, attachment_id: uuid.UUID) -> None:
         a = self.repo.get(scope.organization_id, attachment_id)
         if a is None or not self._visible(scope, a):
             raise NotFoundError("Attachment not found.")
-        if a.ticket_id is None:
-            raise BadRequestError("Only ticket photos can be deleted.")
-        # lock order as for uploads: ticket row first (keeps the per-ticket count exact), then the row
-        ticket = self.tickets.get_for_update(scope, a.ticket_id, include_deleted=scope.is_admin)
-        self._check_delete(scope, a, ticket)
+        # lock order as for uploads: the parent's row first (keeps its count exact), then the row
+        if a.ticket_id is not None:
+            ticket = self.tickets.get_for_update(scope, a.ticket_id, include_deleted=scope.is_admin)
+            self._check_delete(scope, a, ticket)
+        elif a.device_id is not None:
+            self._check_document_delete(scope, a, self._device(scope, a.device_id, lock=True), None)
+        elif a.maintenance_record_id is not None:
+            record = self._record(scope, a.maintenance_record_id, lock=True)
+            self._check_document_delete(scope, a, record.device, record)
+        else:
+            raise BadRequestError("This attachment has no parent the API manages.")
         a = self.repo.get_for_update(scope.organization_id, attachment_id)
         if a is None:  # deleted by someone else while we waited for the lock
             raise NotFoundError("Attachment not found.")
         scheme, _, key = (a.file_url or "").partition(":")
-        ticket_id = a.ticket_id
+        parent = a.ticket_id or a.device_id or a.maintenance_record_id
         try:
             self.audit.deleted(scope.user_id, a)
             self.repo.delete(a)
@@ -235,7 +365,7 @@ class AttachmentService:
         except BaseException:
             self.db.rollback()  # nothing changed: the row and its file both remain
             raise
-        logger.info("Attachment deleted id=%s ticket=%s by=%s", attachment_id, ticket_id, scope.user_id)
+        logger.info("Attachment deleted id=%s parent=%s by=%s", attachment_id, parent, scope.user_id)
         if scheme != self.storage.scheme:
             return  # IMedora never stored this file (pre-B5 external URL): nothing to remove
         try:

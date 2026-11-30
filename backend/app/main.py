@@ -47,6 +47,10 @@ def create_app() -> FastAPI:
         version=settings.app_version,
         description="REST API for IMedora - medical device management for hospitals.",
         lifespan=lifespan,
+        # B13: API_DOCS_ENABLED=false removes /docs, /redoc and /openapi.json (e.g. on a public network)
+        docs_url="/docs" if settings.api_docs_enabled else None,
+        redoc_url="/redoc" if settings.api_docs_enabled else None,
+        openapi_url="/openapi.json" if settings.api_docs_enabled else None,
     )
 
     # B5: refuse oversized photo uploads before their body is read (added first = inside CORS,

@@ -144,7 +144,7 @@ Extra fields the app can ignore: `reported_by`, `assignees`, `hospital_id`, `is_
 | Dart | JSON | Notes |
 |---|---|---|
 | `id` | `id` | |
-| `type` | `type` | `ticket_created`, `ticket_assigned`, `ticket_status_changed`, `ticket_resolved`, `device_alert`. Any other value or null maps to `NotificationType.other`. Admins may also receive `password_reset_requested`. |
+| `type` | `type` | `ticket_created`, `ticket_assigned`, `ticket_status_changed`, `ticket_resolved`, `device_alert`. Any other value or null maps to `NotificationType.other`. Admins may also receive `password_reset_requested`. B13 adds, for technicians and engineers: `risk_level_changed`, `maintenance_due`, `qa_due` (shown as `other` until the app knows them; title and body are complete sentences, `related_ticket_id` is null). |
 | `title` | `title` | |
 | `body` | `body` | nullable |
 | `relatedTicketId` | `related_ticket_id` | nullable. Also returned: `ticket_number`. |

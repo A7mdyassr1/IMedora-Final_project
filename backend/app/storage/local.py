@@ -15,8 +15,8 @@ from pathlib import Path
 
 from app.storage.base import FileNotAvailable
 
-_KEY = re.compile(r"^[0-9a-f]{2}/[0-9a-f]{32}\.(jpg|png)$")
-_EXTENSIONS = {".jpg", ".png"}
+_KEY = re.compile(r"^[0-9a-f]{2}/[0-9a-f]{32}\.(jpg|png|pdf)$")
+_EXTENSIONS = {".jpg", ".png", ".pdf"}  # .pdf: device and record documents (B13)
 
 
 class LocalDiskStorage:

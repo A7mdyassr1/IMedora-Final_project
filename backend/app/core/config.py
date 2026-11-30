@@ -73,6 +73,14 @@ class Settings(BaseSettings):
     import_max_rows: int = Field(default=5000, ge=1, le=50000)
     import_preview_ttl_minutes: int = Field(default=30, ge=1, le=1440)
 
+    # Reminders job (B13): maintenance and QA due within this many days are announced (and again once
+    # overdue). Read by scripts/run_reminders.py, not by the API.
+    reminder_days_ahead: int = Field(default=7, ge=0, le=90)
+
+    # B13: the interactive API documentation (/docs, /redoc, /openapi.json). On by default; turn it off
+    # where the API is reachable by people who should not browse its endpoints.
+    api_docs_enabled: bool = True
+
     # AI assistant proxy (B9, Decision 7). The AI service runs on the internal network; the backend
     # authenticates to it with AI_SERVICE_API_KEY. Unset AI_SERVICE_URL = the assistant is off (503).
     ai_service_url: Optional[str] = None                      # e.g. http://ai:8100
