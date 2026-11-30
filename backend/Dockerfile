@@ -30,16 +30,19 @@ COPY database/migrations ./database/migrations
 COPY backend/app ./backend/app
 COPY backend/scripts ./backend/scripts
 
-# An unprivileged user owns nothing but the attachments directory (a volume in compose).
+# An unprivileged user owns nothing but the attachments directory (a volume in compose) and the
+# folder of temporary import previews (B12; lost on restart, which only means "preview again").
 RUN useradd --system --uid 10001 --home-dir /nonexistent --shell /usr/sbin/nologin imedora \
-    && mkdir -p /data/attachments \
-    && chown imedora /data/attachments
+    && mkdir -p /data/attachments /data/imports \
+    && chown imedora /data/attachments \
+    && chown imedora /data/imports && chmod 700 /data/imports
 USER imedora
 
 # FORWARDED_ALLOW_IPS: uvicorn trusts X-Forwarded-For / -Proto only from these addresses (the reverse
 # proxy). Compose sets it for its internal network, where the backend has no published port.
 ENV APP_ENV=production \
     STORAGE_DIR=/data/attachments \
+    IMPORT_DIR=/data/imports \
     FORWARDED_ALLOW_IPS=127.0.0.1
 
 WORKDIR /app/backend

@@ -39,7 +39,7 @@ because they go into connection URLs: `python -c "import secrets; print(secrets.
 | `CORS_ORIGINS` | in production | The web frontend's origin(s), e.g. `https://imedora.hospital.local`. Exact origins (`scheme://host[:port]`, no path); `*` is refused when `APP_ENV=production` (the default in compose). The mobile app is not a browser and needs no entry. |
 | `API_HOST_PORT` | no | Published port of the proxy (default 8000). |
 | `DB_HOST_PORT` | no | Local port of PostgreSQL (default 5432, 127.0.0.1 only). |
-| `MAX_UPLOAD_MB`, `LOG_LEVEL`, `LOG_JSON`, `ACCESS_TOKEN_EXPIRE_MINUTES`, `WEB_CONCURRENCY`, `AI_SERVICE_*` | no | As in `backend/.env.example`. |
+| `MAX_UPLOAD_MB`, `IMPORT_MAX_MB`, `IMPORT_MAX_ROWS`, `IMPORT_PREVIEW_TTL_MINUTES`, `LOG_LEVEL`, `LOG_JSON`, `ACCESS_TOKEN_EXPIRE_MINUTES`, `WEB_CONCURRENCY`, `AI_SERVICE_*` | no | As in `backend/.env.example`. |
 
 Compose refuses to start with a clear message if a required value is missing. The backend container receives
 only the API's own settings (no `env_file`): the owner's password never reaches it.
@@ -148,7 +148,9 @@ and forward the original scheme: `proxy_set_header X-Forwarded-Proto $http_x_for
 
 ## 7. Back up, restore, upgrade
 
-**Back up both volumes together** (the attachments belong to database rows):
+**Back up both volumes together** (the attachments belong to database rows). Import previews (B12,
+`/data/imports` inside the backend container) are temporary and need no backup; a restart only means
+previewing the file again.
 
 ```bash
 docker compose exec -T database pg_dump -U imedora -d imedora -Fc > imedora-$(date +%F).dump

@@ -66,6 +66,13 @@ class Settings(BaseSettings):
     storage_dir: Path = REPO_ROOT / "storage" / "attachments"
     max_upload_mb: int = Field(default=5, ge=1, le=50)
 
+    # Data import (B12, Master Prompt §36). A preview is kept on the server until it is confirmed,
+    # discarded or expires. Every API worker must see the same folder (one container: any folder).
+    import_dir: Path = REPO_ROOT / "storage" / "imports"
+    import_max_mb: int = Field(default=5, ge=1, le=50)
+    import_max_rows: int = Field(default=5000, ge=1, le=50000)
+    import_preview_ttl_minutes: int = Field(default=30, ge=1, le=1440)
+
     # AI assistant proxy (B9, Decision 7). The AI service runs on the internal network; the backend
     # authenticates to it with AI_SERVICE_API_KEY. Unset AI_SERVICE_URL = the assistant is off (503).
     ai_service_url: Optional[str] = None                      # e.g. http://ai:8100
@@ -131,6 +138,10 @@ class Settings(BaseSettings):
     @property
     def max_upload_bytes(self) -> int:
         return self.max_upload_mb * 1024 * 1024
+
+    @property
+    def import_max_bytes(self) -> int:
+        return self.import_max_mb * 1024 * 1024
 
     @property
     def cors_origins_list(self) -> List[str]:

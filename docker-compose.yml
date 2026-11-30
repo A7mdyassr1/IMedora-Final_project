@@ -77,6 +77,9 @@ services:
       DB_POOL_SIZE: ${DB_POOL_SIZE:-5}
       DB_MAX_OVERFLOW: ${DB_MAX_OVERFLOW:-10}
       MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-5}
+      IMPORT_MAX_MB: ${IMPORT_MAX_MB:-5}
+      IMPORT_MAX_ROWS: ${IMPORT_MAX_ROWS:-5000}
+      IMPORT_PREVIEW_TTL_MINUTES: ${IMPORT_PREVIEW_TTL_MINUTES:-30}
       AI_SERVICE_URL: ${AI_SERVICE_URL:-}
       AI_SERVICE_API_KEY: ${AI_SERVICE_API_KEY:-}
       AI_SERVICE_TIMEOUT_SECONDS: ${AI_SERVICE_TIMEOUT_SECONDS:-30}
@@ -85,6 +88,8 @@ services:
       AI_HISTORY_MESSAGE_MAX_CHARS: ${AI_HISTORY_MESSAGE_MAX_CHARS:-4000}
       WEB_CONCURRENCY: ${WEB_CONCURRENCY:-1}
       STORAGE_DIR: /data/attachments
+      # Import previews (B12): temporary, shared by the workers of this one container; not backed up.
+      IMPORT_DIR: /data/imports
       # Only the proxy reaches the backend (no published port), so its X-Forwarded-* headers are trusted.
       FORWARDED_ALLOW_IPS: "*"
     volumes:

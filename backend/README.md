@@ -12,7 +12,7 @@ app/
 ├── schemas/       # Request/response data schemas (validation)
 ├── services/      # Business logic, orchestration between repositories
 ├── repositories/  # Data-access layer (queries, persistence)
-├── middleware/     # Cross-cutting concerns (B5: early refusal of oversized uploads)
+├── middleware/     # Cross-cutting concerns (early refusal of oversized uploads: photos B5, imports B12)
 ├── storage/       # File storage for attachments (interface + local disk, B5)
 ├── utils/         # Generic helper functions
 └── main.py        # Application entry point / factory
@@ -422,6 +422,24 @@ Guide: [`docs/deployment.md`](../docs/deployment.md).
 - **Hardening in the API:** database errors are logged by type, SQLSTATE and constraint, never with statement parameters or PostgreSQL's text (B8 review R4); `CORS_ORIGINS` must hold exact origins and no `*` in production; configuration errors never echo values; the AI chat has an overall deadline.
 - **Check a deployment:** `python deploy/smoke_test.py --base-url http://localhost:8000 --email <admin> --device-code <code> --yes-write-test-data` (writes test data; see the guide).
 - Tests: `tests/test_deployment_files.py` (image, compose and proxy files), `tests/test_db_roles.py` (the role, against PostgreSQL; needs a test user that may create roles).
+
+## Data import (B12)
+
+Excel (`.xlsx`) / CSV onboarding under `/api/v1/imports` (contract: [`docs/api/imports.md`](../docs/api/imports.md)):
+devices, catalog (manufacturers, categories, models), structure (departments, locations), maintenance history.
+
+- Upload → validate → preview (nothing written; kept privately on the server in `IMPORT_DIR` for
+  `IMPORT_PREVIEW_TTL_MINUTES`) → confirm → one transaction with an audit row per insert / update (old
+  and new values) and one for the import. Rows with errors block the import; if the data changed since the
+  preview, nothing is imported (409 `import_preview_outdated`).
+- Administrators and biomedical engineers (own hospital); the structure import is admin-only.
+- Code: `app/utils/tabular.py` (safe reading), `app/services/imports/` (workflow, preview store, one module
+  per import type), `app/api/endpoints/imports.py`. Device writes reuse `DeviceService.insert` /
+  `apply_changes`; field rules reuse `DeviceCreate` / `DeviceUpdate`.
+- Dependencies: `openpyxl`, `et-xmlfile`, `defusedxml` (pure Python, pinned).
+- Tests: `tests/test_imports_unit.py` (files, values, store, limits; no database) and
+  `tests/test_imports_api.py` (every import type, errors, privacy, stale previews, simultaneous
+  confirmations, rollback, 1 000-row import; PostgreSQL).
 
 ## Planned API Domains
 

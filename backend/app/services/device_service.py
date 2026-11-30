@@ -60,6 +60,16 @@ class DeviceService:
             raise BadRequestError("Hospital does not exist in your organization.")
         self._check_placement(org_id, data.hospital_id, data.department_id, data.location_id, require_active=True)
         self._check_model(data.device_model_id)
+        device = self.insert(scope.user_id, org_id, data)
+        # Duplicate code/QR and warranty-date rules are enforced (and explained) via PostgreSQL;
+        # if the commit fails, the audit row is rolled back with it.
+        self.db.commit()
+        logger.info("Device created id=%s", device.id)
+        return self.get(scope, device.id)
+
+    # -- writes shared with the data import (B12); they never commit --------------------------------
+    def insert(self, actor_id, org_id, data: DeviceCreate) -> Device:
+        """Add a validated device and its audit row (QR generated when none is given)."""
         device = self.devices.add(
             Device(
                 organization_id=org_id, hospital_id=data.hospital_id, department_id=data.department_id,
@@ -70,12 +80,19 @@ class DeviceService:
                 installation_date=data.installation_date, warranty_expiry=data.warranty_expiry,
             )
         )
-        self.audit.inserted(scope.user_id, device)
-        # Duplicate code/QR and warranty-date rules are enforced (and explained) via PostgreSQL;
-        # if the commit fails, the audit row is rolled back with it.
-        self.db.commit()
-        logger.info("Device created id=%s", device.id)
-        return self.get(scope, device.id)
+        self.audit.inserted(actor_id, device)
+        return device
+
+    def apply_changes(self, actor_id, d: Device, changes: dict) -> None:
+        """Apply validated field changes: one audit row with the old and new values of the fields that
+        really changed, and the department users' notice when the device goes out of / back into service."""
+        before = snapshot(d)
+        old_status = d.status
+        for field, value in changes.items():
+            setattr(d, field, value)
+        self.audit.updated(actor_id, d, before)
+        # B5: department users of the device hear when it goes out of / back into service
+        Notifier(self.db, self.audit).device_status_changed(actor_id, d, old_status, d.status)
 
     def get(self, scope: AccessScope, device_id) -> Device:
         """404 both for unknown devices and for devices outside the caller's scope (never 403:
@@ -113,13 +130,7 @@ class DeviceService:
             self._check_model(changes["device_model_id"])
         # Devices cannot move between hospitals here, so editing a device inside an inactive
         # hospital stays allowed (Decision 6 only blocks adding new records).
-        before = snapshot(d)
-        old_status = d.status
-        for field, value in changes.items():
-            setattr(d, field, value)
-        self.audit.updated(scope.user_id, d, before)
-        # B5: department users of the device hear when it goes out of / back into service
-        Notifier(self.db, self.audit).device_status_changed(scope.user_id, d, old_status, d.status)
+        self.apply_changes(scope.user_id, d, changes)
         self.db.commit()
         logger.info("Device updated id=%s fields=%s by=%s", d.id, sorted(changes), scope.user_id)
         return self.get(scope, d.id)

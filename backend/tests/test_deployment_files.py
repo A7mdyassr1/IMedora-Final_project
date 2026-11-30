@@ -192,6 +192,16 @@ def test_the_proxy_body_cap_fits_the_api_upload_limit():
     cap = int(re.search(r"client_max_body_size\s+(\d+)m;", _nginx()).group(1)) * 1024 * 1024
     default_mb = Settings.model_fields["max_upload_mb"].default
     assert cap >= default_mb * 1024 * 1024 + MULTIPART_OVERHEAD, "the API, not the proxy, must answer a 5 MB photo"
+    import_mb = Settings.model_fields["import_max_mb"].default
+    assert cap >= import_mb * 1024 * 1024 + MULTIPART_OVERHEAD, "a default-size import file must pass the proxy"
+
+
+def test_import_previews_have_a_private_writable_folder_in_the_image(compose):
+    """B12: previews are kept on the server; the unprivileged user must be able to write them."""
+    text = DOCKERFILE.read_text(encoding="utf-8")
+    assert "mkdir -p /data/attachments /data/imports" in text and "chown imedora /data/imports" in text
+    assert "IMPORT_DIR=/data/imports" in text
+    assert compose["services"]["backend"]["environment"]["IMPORT_DIR"] == "/data/imports"
 
 
 def test_the_proxy_overwrites_forwarded_for_and_answers_errors_as_json():
