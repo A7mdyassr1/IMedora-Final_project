@@ -2,8 +2,10 @@
 
 One row = a department, a location (building / floor / room), or both, in one hospital.
 
-- Administrators only, exactly like the structure API (departments and locations are created by
-  administrators); hospitals themselves are not imported.
+- Administrators (any hospital of the organization) and biomedical engineers (their own hospital only:
+  ImportContext.hospital() answers another hospital's code exactly like an unknown one, so such a row
+  is an error and blocks confirmation) - the approved B12 import permission. This grants nothing on the
+  structure API itself, which stays administrator-only. Hospitals themselves are not imported.
 - Nothing new is added to an inactive hospital (Decision 6).
 - A department name is unique per hospital; an existing one is reused (unchanged).
 - Locations have no unique key in the database, so the import matches them itself: same building,
@@ -52,10 +54,10 @@ def departments_by_name(ctx: ImportContext, hospital_ids) -> Dict[Tuple[uuid.UUI
 class StructureImporter(Importer):
     kind = "structure"
     title = "Departments and locations"
-    roles = frozenset({Role.ADMIN})
+    roles = frozenset({Role.ADMIN, Role.BIOMEDICAL_ENGINEER})
     columns = (
-        Column("hospital_code", "Hospital Code", "Code of the hospital. May be empty when the organization has "
-               "a single hospital.", "H1"),
+        Column("hospital_code", "Hospital Code", "Code of the hospital. Engineers may leave it empty (their own "
+               "hospital); administrators too when the organization has a single hospital.", "H1"),
         Column("department", "Department", "Department name (unique per hospital).", "ICU"),
         Column("building", "Building", "Location: building.", "Main"),
         Column("floor", "Floor", "Location: floor.", "2"),

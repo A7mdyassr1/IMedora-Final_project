@@ -444,11 +444,12 @@ def test_catalog_import_creates_once_reuses_existing_and_rejects_category_confli
 
 
 # ---- structure ----------------------------------------------------------------------------------------------
-def test_structure_import_is_admin_only_reuses_existing_and_creates_each_once(client, world, imp):
+STRUCTURE_HEADER = ["Hospital Code", "Department", "Building", "Floor", "Room"]
+
+
+def test_admin_structure_import_reuses_existing_and_creates_each_once(client, world, imp):
     admin = auth(client, world["admin"])
-    header = ["Hospital Code", "Department", "Building", "Floor", "Room"]
-    assert upload(client, auth(client, imp["eng"]), "structure",
-                  csv_bytes(header, [{"Hospital Code": "H1", "Department": "X"}])).status_code == 403
+    header = STRUCTURE_HEADER
     p = preview_ok(client, admin, "structure", csv_bytes(header, [
         {"Hospital Code": "H1", "Department": "icu"},                                   # existing (case)
         {"Hospital Code": "H1", "Department": "Cardiology", "Building": "Main", "Floor": "2", "Room": "204"},
@@ -473,6 +474,104 @@ def test_structure_import_is_admin_only_reuses_existing_and_creates_each_once(cl
     assert sql("SELECT count(*) FROM locations WHERE hospital_id = :h AND building = 'East'", h=world["h2"])[0][0] == 1
     assert sorted(a.table_name for a in audits(world["org"]) if a.action.value == "insert") == \
         ["departments", "departments", "imports", "locations"]
+
+
+def test_engineers_import_structure_into_their_own_hospital_only(client, world, imp):
+    """Approved B12 permission: admin_engineer for every import type, structure included; engineers stay
+    inside their own hospital (another hospital's code is the same row error as an unknown code)."""
+    eng = auth(client, imp["eng"])                                                      # engineer of H1
+    p = preview_ok(client, eng, "structure", csv_bytes(STRUCTURE_HEADER, [
+        {"Department": "Oncology", "Building": "Tower", "Floor": "5", "Room": "501"},     # empty code: own hospital
+        {"Hospital Code": "h1", "Department": "Dialysis"},
+        {"Hospital Code": "H1", "Department": "ICU"},                                   # existing: unchanged
+        {"Hospital Code": "H2", "Department": "Sneaky"},                                # another hospital
+        {"Hospital Code": "OH", "Building": "Elsewhere"},                               # another organization
+    ]))
+    by_row = {r["row"]: r for r in rows_of(client, eng, p["id"])}
+    assert by_row[2]["action"] == "create" and set(by_row[2]["changes"]) == {"department", "location"}
+    assert by_row[3]["action"] == "create" and by_row[4]["action"] == "unchanged"
+    for row in (5, 6):
+        assert by_row[row]["errors"] == [{"field": "hospital_code",
+                                          "message": "Hospital does not exist in your organization."}]
+    r = confirm(client, eng, p["id"])                                                   # errors block everything
+    assert r.status_code == 409 and r.json()["error"]["code"] == "import_has_errors"
+    assert sql("SELECT count(*) FROM departments WHERE name IN ('Oncology', 'Dialysis', 'Sneaky')")[0][0] == 0
+
+    p = preview_ok(client, eng, "structure", csv_bytes(STRUCTURE_HEADER, [
+        {"Department": "Oncology", "Building": "Tower", "Floor": "5", "Room": "501"},
+        {"Hospital Code": "h1", "Department": "Dialysis"}]))
+    assert confirm(client, eng, p["id"]).status_code == 200
+    created = sql("SELECT d.name, d.hospital_id::text FROM departments d WHERE d.name IN ('Oncology', 'Dialysis') "
+                  "ORDER BY d.name")
+    assert created == [("Dialysis", world["h1"]), ("Oncology", world["h1"])]
+    assert sql("SELECT count(*) FROM locations WHERE building = 'Tower' AND hospital_id = :h", h=world["h1"])[0][0] == 1
+    inserts = [a for a in audits(world["org"]) if a.action.value == "insert"]
+    assert sorted(a.table_name for a in inserts) == ["departments", "departments", "imports", "locations"]
+    assert {str(a.user_id) for a in inserts} == {imp["eng_id"]}
+
+    # an engineer of H2 adds to H2 only, and cannot touch H1 even with an existing name
+    eng2 = auth(client, imp["eng2"])
+    p = preview_ok(client, eng2, "structure", csv_bytes(STRUCTURE_HEADER, [{"Department": "Oncology"},
+                                                                            {"Hospital Code": "H1", "Department": "X"}]))
+    assert [(e["row"], e["field"]) for e in p["errors"]] == [(3, "hospital_code")]
+    p = preview_ok(client, eng2, "structure", csv_bytes(STRUCTURE_HEADER, [{"Department": "Oncology"}]))
+    assert confirm(client, eng2, p["id"]).status_code == 200
+    assert sql("SELECT hospital_id::text FROM departments WHERE name = 'Oncology' ORDER BY hospital_id::text = :h",
+               h=world["h2"]) == [(world["h1"],), (world["h2"],)]
+
+
+def test_nothing_is_added_to_an_inactive_hospital(client, world, imp):
+    """Decision 6. An engineer of an inactive hospital cannot use the API at all (401, also with a token
+    issued before); an administrator's rows for that hospital are rejected."""
+    eng, admin = auth(client, imp["eng2"]), auth(client, world["admin"])    # H2 engineer; admin of H1
+    sql("UPDATE hospitals SET is_active = false WHERE id = :h", h=world["h2"])
+    try:
+        assert upload(client, eng, "structure", csv_bytes(STRUCTURE_HEADER, [{"Department": "Closed ward"}])
+                      ).status_code == 401
+        p = preview_ok(client, admin, "structure", csv_bytes(STRUCTURE_HEADER, [
+            {"Hospital Code": "H2", "Department": "Closed ward"}]))
+        assert p["errors"][0]["field"] == "hospital_code" and "inactive" in p["errors"][0]["message"]
+    finally:
+        sql("UPDATE hospitals SET is_active = true WHERE id = :h", h=world["h2"])
+
+
+def test_other_roles_still_cannot_import_structure(client, world, imp):
+    admin_preview = preview_ok(client, auth(client, world["admin"]), "structure",
+                               csv_bytes(STRUCTURE_HEADER, [{"Hospital Code": "H1", "Department": "Admins only"}]))
+    for who in ("tech", "staff"):
+        headers = auth(client, world[who])
+        r = upload(client, headers, "structure", csv_bytes(STRUCTURE_HEADER, [{"Department": "X"}]))
+        assert r.status_code == 403 and r.json()["error"]["code"] == "forbidden", who
+        assert confirm(client, headers, admin_preview["id"]).status_code == 404     # previews stay private
+        assert client.get(f"{API}/imports/templates/structure", headers=headers).status_code == 403
+    assert sql("SELECT count(*) FROM departments WHERE name IN ('X', 'Admins only')")[0][0] == 0
+
+
+def test_structure_crud_api_stays_admin_only(client, world, imp):
+    """Opening the structure IMPORT to engineers grants nothing on the structure API."""
+    eng = auth(client, imp["eng"])
+    loc = imp["loc"]
+    checks = [
+        ("post", "/departments", {"hospital_id": world["h1"], "name": "Via API"}),
+        ("patch", f"/departments/{world['icu']}", {"name": "Renamed"}),
+        ("delete", f"/departments/{world['icu']}", None),
+        ("post", "/locations", {"hospital_id": world["h1"], "building": "Via API"}),
+        ("patch", f"/locations/{loc}", {"room": "999"}),
+        ("delete", f"/locations/{loc}", None),
+        ("post", "/hospitals", {"name": "New", "code": "NEW"}),
+        ("patch", f"/hospitals/{world['h1']}", {"name": "Renamed"}),
+    ]
+    for who in ("eng", "tech", "staff"):
+        headers = eng if who == "eng" else auth(client, world[who])
+        for method, path, body in checks:
+            kwargs = {"json": body} if body is not None else {}
+            r = getattr(client, method)(f"{API}{path}", headers=headers, **kwargs)
+            assert r.status_code == 403, (who, method, path, r.status_code)
+    assert sql("SELECT name FROM departments WHERE id = :d", d=world["icu"]) == [("ICU",)]
+    assert sql("SELECT count(*) FROM locations WHERE id = :l", l=loc)[0][0] == 1
+    admin = auth(client, world["admin"])                                                # unchanged for admins
+    assert client.post(f"{API}/departments", headers=admin, json={"hospital_id": world["h1"],
+                                                                   "name": "Via API"}).status_code == 201
 
 
 # ---- maintenance history -------------------------------------------------------------------------------------

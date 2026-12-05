@@ -205,6 +205,145 @@ def test_repeated_keys_reject_every_repeat():
 
 
 # ---- preview store -------------------------------------------------------------------------------------------
+_OWNER_RIGHTS, _LOCAL_SYSTEM, _ADMINISTRATORS = "S-1-3-4", "S-1-5-18", "S-1-5-32-544"
+
+
+def _windows_security(path):
+    """(owner SID, default owner SID of this process, DACL protected?, [(ACE type, ACE flags, SID)]) of
+    `path`, read with the Win32 security API through ctypes (standard library only). SIDs are strings
+    such as 'S-1-5-21-...', so nothing depends on account names or the Windows display language."""
+    import ctypes
+    from ctypes import wintypes
+
+    advapi32 = ctypes.WinDLL("advapi32", use_last_error=True)
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    PVOID = ctypes.c_void_p
+
+    get_info = advapi32.GetNamedSecurityInfoW
+    get_info.argtypes = [wintypes.LPCWSTR, ctypes.c_int, wintypes.DWORD, ctypes.POINTER(PVOID), ctypes.POINTER(PVOID),
+                         ctypes.POINTER(PVOID), ctypes.POINTER(PVOID), ctypes.POINTER(PVOID)]
+    get_info.restype = wintypes.DWORD
+    get_control = advapi32.GetSecurityDescriptorControl
+    get_control.argtypes = [PVOID, ctypes.POINTER(wintypes.WORD), ctypes.POINTER(wintypes.DWORD)]
+    get_control.restype = wintypes.BOOL
+    get_ace = advapi32.GetAce
+    get_ace.argtypes = [PVOID, wintypes.DWORD, ctypes.POINTER(PVOID)]
+    get_ace.restype = wintypes.BOOL
+    sid_to_text = advapi32.ConvertSidToStringSidW
+    sid_to_text.argtypes = [PVOID, ctypes.POINTER(wintypes.LPWSTR)]
+    sid_to_text.restype = wintypes.BOOL
+    open_token = advapi32.OpenProcessToken
+    open_token.argtypes = [wintypes.HANDLE, wintypes.DWORD, ctypes.POINTER(wintypes.HANDLE)]
+    open_token.restype = wintypes.BOOL
+    token_info = advapi32.GetTokenInformation
+    token_info.argtypes = [wintypes.HANDLE, ctypes.c_int, PVOID, wintypes.DWORD, ctypes.POINTER(wintypes.DWORD)]
+    token_info.restype = wintypes.BOOL
+    kernel32.GetCurrentProcess.argtypes = []
+    kernel32.GetCurrentProcess.restype = wintypes.HANDLE
+    kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
+    kernel32.CloseHandle.restype = wintypes.BOOL
+    kernel32.LocalFree.argtypes = [PVOID]
+    kernel32.LocalFree.restype = PVOID
+
+    class ACL(ctypes.Structure):
+        _fields_ = [("AclRevision", ctypes.c_ubyte), ("Sbz1", ctypes.c_ubyte), ("AclSize", wintypes.WORD),
+                    ("AceCount", wintypes.WORD), ("Sbz2", wintypes.WORD)]
+
+    class ACE_HEADER(ctypes.Structure):
+        _fields_ = [("AceType", ctypes.c_ubyte), ("AceFlags", ctypes.c_ubyte), ("AceSize", wintypes.WORD)]
+
+    def fail(what):
+        raise AssertionError(f"{what} failed for {path}: Windows error {ctypes.get_last_error()}")
+
+    def sid_text(psid):
+        text = wintypes.LPWSTR()
+        if not sid_to_text(psid, ctypes.byref(text)):
+            fail("ConvertSidToStringSidW")
+        try:
+            return text.value
+        finally:
+            kernel32.LocalFree(ctypes.cast(text, PVOID))   # allocated by ConvertSidToStringSidW
+
+    SE_FILE_OBJECT = 1
+    OWNER_SECURITY_INFORMATION, DACL_SECURITY_INFORMATION = 0x1, 0x4
+    SE_DACL_PRESENT, SE_DACL_PROTECTED = 0x0004, 0x1000
+    TOKEN_QUERY, TOKEN_OWNER_CLASS, ERROR_INSUFFICIENT_BUFFER = 0x0008, 4, 122
+    ACE_SID_OFFSET = 8   # ACCESS_ALLOWED_ACE / ACCESS_DENIED_ACE: header (4) + mask (4), then the SID
+
+    owner, dacl, sd = PVOID(), PVOID(), PVOID()
+    err = get_info(str(path), SE_FILE_OBJECT, OWNER_SECURITY_INFORMATION | DACL_SECURITY_INFORMATION,
+                   ctypes.byref(owner), None, ctypes.byref(dacl), None, ctypes.byref(sd))
+    if err != 0:
+        raise AssertionError(f"GetNamedSecurityInfoW failed for {path}: Windows error {err}")
+    try:   # owner and dacl point INTO sd: only sd is freed, once, below
+        control, revision = wintypes.WORD(), wintypes.DWORD()
+        if not get_control(sd, ctypes.byref(control), ctypes.byref(revision)):
+            fail("GetSecurityDescriptorControl")
+        assert control.value & SE_DACL_PRESENT and dacl.value, f"{path}: no DACL (everyone has full access)"
+        aces = []
+        for i in range(ctypes.cast(dacl, ctypes.POINTER(ACL)).contents.AceCount):
+            ace = PVOID()
+            if not get_ace(dacl, i, ctypes.byref(ace)):
+                fail("GetAce")
+            header = ctypes.cast(ace, ctypes.POINTER(ACE_HEADER)).contents
+            sid = sid_text(ace.value + ACE_SID_OFFSET) if header.AceType in (0, 1) else None
+            aces.append((header.AceType, header.AceFlags, sid))
+        object_owner = sid_text(owner)
+    finally:
+        kernel32.LocalFree(sd)   # allocated by GetNamedSecurityInfoW
+
+    token = wintypes.HANDLE()
+    if not open_token(kernel32.GetCurrentProcess(), TOKEN_QUERY, ctypes.byref(token)):
+        fail("OpenProcessToken")
+    try:
+        size = wintypes.DWORD()
+        if not token_info(token, TOKEN_OWNER_CLASS, None, 0, ctypes.byref(size)) \
+                and ctypes.get_last_error() != ERROR_INSUFFICIENT_BUFFER:
+            fail("GetTokenInformation (size)")
+        buffer = ctypes.create_string_buffer(size.value)
+        if not token_info(token, TOKEN_OWNER_CLASS, buffer, size, ctypes.byref(size)):
+            fail("GetTokenInformation")
+        default_owner = sid_text(ctypes.cast(buffer, ctypes.POINTER(PVOID))[0])  # TOKEN_OWNER.Owner, inside buffer
+    finally:
+        kernel32.CloseHandle(token)
+    return object_owner, default_owner, bool(control.value & SE_DACL_PROTECTED), aces
+
+
+def _assert_owner_only(folder, file) -> None:
+    """The preview folder and its files are private to the account that runs the API.
+
+    POSIX: the folder is 0700 and the file 0600.
+    Windows: st_mode only reflects the read-only flag, so the real security descriptor is checked.
+    os.mkdir(mode=0o700) (Python 3.12.4+, 3.13+; CVE-2024-4030) gives the folder a protected DACL whose
+    only entries allow SYSTEM, Administrators and OWNER RIGHTS (S-1-3-4: whoever owns the object), and
+    the file created inside inherits them. Required:
+    - folder and file are owned by this process's default owner SID (the token's TokenOwner);
+    - the folder's DACL exists and is protected (nothing inherited from the parent folder);
+    - every entry, on folder and file, is an ALLOW entry (type 0): deny, object or callback entries are
+      not what Python writes, so any of them fails the test rather than being reasoned about;
+    - every trustee is the owner SID, OWNER RIGHTS, SYSTEM or Administrators - nobody else;
+    - every entry of the file is inherited (INHERITED_ACE), so it can only repeat the folder's entries;
+    - folder and file each grant the owner something (owner SID or OWNER RIGHTS)."""
+    if os.name != "nt":
+        assert oct(folder.stat().st_mode & 0o777) == "0o700"
+        assert oct(file.stat().st_mode & 0o777) == "0o600"
+        return
+    INHERITED_ACE = 0x10
+    for target, is_folder in ((folder, True), (file, False)):
+        owner, default_owner, protected, aces = _windows_security(target)
+        assert owner == default_owner, f"{target}: owned by {owner}, expected {default_owner}"
+        allowed = {owner, _OWNER_RIGHTS, _LOCAL_SYSTEM, _ADMINISTRATORS}
+        assert aces, f"{target}: empty DACL"
+        for ace_type, flags, sid in aces:
+            assert ace_type == 0, f"{target}: unexpected ACE type {ace_type} ({sid}) in {aces}"
+            assert sid in allowed, f"{target}: access granted to {sid}; allowed only {sorted(allowed)}"
+            if not is_folder:
+                assert flags & INHERITED_ACE, f"{target}: explicit (non-inherited) entry for {sid}"
+        assert {owner, _OWNER_RIGHTS} & {sid for _, _, sid in aces}, f"{target}: no entry for the owner"
+        if is_folder:
+            assert protected, f"{target}: DACL inherits entries from the parent folder"
+
+
 def test_store_privacy_expiry_replacement_and_cleanup(tmp_path):
     store = PreviewStore(tmp_path / "imports", ttl_minutes=30)
     alice, bob = uuid.uuid4(), uuid.uuid4()
@@ -212,9 +351,8 @@ def test_store_privacy_expiry_replacement_and_cleanup(tmp_path):
     b = store.save({"owner_id": str(bob), "kind": "devices", "rows": []})
     assert store.get(uuid.UUID(a["id"]), alice)["id"] == a["id"]
     assert store.get(uuid.UUID(a["id"]), bob) is None                      # not the owner
-    assert oct((tmp_path / "imports").stat().st_mode & 0o777) == "0o700"
     path = tmp_path / "imports" / f"{uuid.UUID(a['id']).hex}.json"
-    assert oct(path.stat().st_mode & 0o777) == "0o600"
+    _assert_owner_only(tmp_path / "imports", path)    # POSIX 0700 / 0600; Windows: the real DACL
     a2 = store.save({"owner_id": str(alice), "kind": "devices", "rows": []})   # replaces alice's devices preview
     assert store.get(uuid.UUID(a["id"]), alice) is None and store.get(uuid.UUID(b["id"]), bob) is not None
     c = store.save({"owner_id": str(alice), "kind": "catalog", "rows": []})    # another kind: kept side by side

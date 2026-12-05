@@ -18,8 +18,8 @@ from app.services.imports.templates import XLSX_MEDIA_TYPE, template
 
 router = APIRouter(prefix="/imports", tags=["imports"])
 
-WHO = ("Administrators and biomedical engineers (engineers: their own hospital only); the structure import "
-       "(departments, locations) is for administrators only, like the structure API.")
+WHO = ("Administrators and biomedical engineers, for every import type (engineers: their own hospital only; "
+       "technicians and department users get 403).")
 
 
 @router.get(

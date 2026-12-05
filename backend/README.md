@@ -432,7 +432,8 @@ devices, catalog (manufacturers, categories, models), structure (departments, lo
   `IMPORT_PREVIEW_TTL_MINUTES`) → confirm → one transaction with an audit row per insert / update (old
   and new values) and one for the import. Rows with errors block the import; if the data changed since the
   preview, nothing is imported (409 `import_preview_outdated`).
-- Administrators and biomedical engineers (own hospital); the structure import is admin-only.
+- Administrators and biomedical engineers (own hospital), for every import type; the structure CRUD API
+  stays admin-only.
 - Code: `app/utils/tabular.py` (safe reading), `app/services/imports/` (workflow, preview store, one module
   per import type), `app/api/endpoints/imports.py`. Device writes reuse `DeviceService.insert` /
   `apply_changes`; field rules reuse `DeviceCreate` / `DeviceUpdate`.
