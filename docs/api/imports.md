@@ -18,10 +18,12 @@ No database schema change: everything is written to the existing tables through 
 `kind`: `devices`, `catalog` (manufacturers, categories, models), `structure` (departments, locations),
 `maintenance_records` (maintenance history, optional).
 
-**Who:** administrators (whole organization) and biomedical engineers (their own hospital only).
-The `structure` import is for administrators only, exactly like the structure API. Technicians and
-department users get 403. A preview is private to its uploader: anyone else, including administrators,
-gets 404, as for an expired preview.
+**Who:** administrators (whole organization) and biomedical engineers (their own hospital only), for
+every import type. Technicians and department users get 403. The import grants nothing beyond itself:
+the structure API (creating departments and locations one by one) stays administrator-only.
+
+A preview is private to its uploader: anyone else, including administrators, gets 404, as for an
+expired preview.
 
 ## Files
 
@@ -119,11 +121,11 @@ created once even if several rows mention them. A model that already exists unde
 that the file lists under two categories) is a conflict: the row is rejected; models are never moved.
 The catalog is shared, as in the catalog API.
 
-### `structure` (administrators)
+### `structure`
 
-`Hospital Code`, `Department`, `Building`, `Floor`, `Room`: a department, a location, or both. Existing
-ones are reused (locations match on building, floor and room ignoring case and spaces). Nothing is added
-to an inactive hospital.
+`Hospital Code` (engineers: may be empty, and only their own hospital), `Department`, `Building`, `Floor`,
+`Room`: a department, a location, or both. Existing ones are reused (locations match on building, floor
+and room ignoring case and spaces). Nothing is added to an inactive hospital.
 
 ### `maintenance_records` (optional)
 
