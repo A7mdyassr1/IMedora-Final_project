@@ -209,6 +209,8 @@ def test_the_proxy_body_cap_fits_the_api_upload_limit():
     assert cap >= default_mb * 1024 * 1024 + MULTIPART_OVERHEAD, "the API, not the proxy, must answer a 5 MB photo"
     import_mb = Settings.model_fields["import_max_mb"].default
     assert cap >= import_mb * 1024 * 1024 + MULTIPART_OVERHEAD, "a default-size import file must pass the proxy"
+    avatar_mb = Settings.model_fields["avatar_max_mb"].default
+    assert cap >= avatar_mb * 1024 * 1024 + MULTIPART_OVERHEAD, "a default-size profile picture must pass the proxy"
 
 
 def test_import_previews_have_a_private_writable_folder_in_the_image(compose):
@@ -259,3 +261,14 @@ def test_the_smoke_test_photo_is_a_png_the_api_accepts():
     data = _smoke_module().tiny_png()
     assert Image.open(io.BytesIO(data)).size == (2, 2)
     assert sanitize(data)
+
+
+def test_profile_pictures_have_a_private_persistent_volume(compose):
+    """B14: avatars survive restarts (a named volume), apart from the attachments, writable only by the API user."""
+    text = DOCKERFILE.read_text(encoding="utf-8")
+    assert "mkdir -p /data/avatars && chown imedora /data/avatars && chmod 700 /data/avatars" in text
+    assert "AVATAR_DIR=/data/avatars" in text
+    backend = compose["services"]["backend"]
+    assert backend["environment"]["AVATAR_DIR"] == "/data/avatars"
+    assert "avatars:/data/avatars" in backend["volumes"] and "avatars" in compose["volumes"]
+    assert backend["environment"]["STORAGE_DIR"] != backend["environment"]["AVATAR_DIR"]

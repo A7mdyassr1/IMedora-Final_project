@@ -457,6 +457,22 @@ Contract: [`docs/api/staff-documents-reminders-audit.md`](../docs/api/staff-docu
 - `API_DOCS_ENABLED=false` hides `/docs`, `/redoc`, `/openapi.json`.
 - Tests: `tests/test_b13_api.py` (PostgreSQL), `tests/test_documents_unit.py`.
 
+## Profile pictures (B14)
+
+Contract: [`docs/api/avatars.md`](../docs/api/avatars.md). No schema change.
+
+- `GET` / `POST` / `DELETE /auth/me/avatar`: your own picture only (no user id in the path); `avatar_url`
+  on `GET /auth/me` and the login response's `user` (`/api/v1/auth/me/avatar?v=<version>` or `null`; the
+  two stay the same object).
+- JPEG / PNG from the content, cleaned like ticket photos (`app/utils/images.sanitize`), at most
+  `AVATAR_MAX_MB` (default 2; early 413 in `app/middleware/upload_limit.py`).
+- One file per user, named by the user's id, in `AVATAR_DIR` (default `<repo>/storage/avatars`; Docker
+  `/data/avatars`, volume `avatars`). Back it up with the database and the attachments.
+- Audit rows (`table_name = "user_avatars"`) are the source of truth: under a user-row lock a change is
+  staged (`<id>.new` / `<id>.del`), committed, then settled against the latest committed audit row;
+  whatever a crash leaves is settled on the next access — `app/services/avatar_service.py`.
+- Tests: `tests/test_avatar_api.py` (PostgreSQL), `tests/test_avatar_unit.py`.
+
 ## Planned API Domains
 
 - Authentication

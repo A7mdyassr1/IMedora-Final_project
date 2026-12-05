@@ -19,7 +19,7 @@
 #   ai        placeholder until the AI service exists:  --profile ai
 #   frontend  placeholder until the web frontend exists: --profile frontend
 #
-# Back up BOTH volumes together: db_data and attachments.
+# Back up the volumes together: db_data, attachments and avatars (B14).
 # ------------------------------------------------------------------
 
 x-backend-image: &backend-image
@@ -83,6 +83,7 @@ services:
       IMPORT_MAX_MB: ${IMPORT_MAX_MB:-5}
       IMPORT_MAX_ROWS: ${IMPORT_MAX_ROWS:-5000}
       IMPORT_PREVIEW_TTL_MINUTES: ${IMPORT_PREVIEW_TTL_MINUTES:-30}
+      AVATAR_MAX_MB: ${AVATAR_MAX_MB:-2}
       AI_SERVICE_URL: ${AI_SERVICE_URL:-}
       AI_SERVICE_API_KEY: ${AI_SERVICE_API_KEY:-}
       AI_SERVICE_TIMEOUT_SECONDS: ${AI_SERVICE_TIMEOUT_SECONDS:-30}
@@ -93,10 +94,13 @@ services:
       STORAGE_DIR: /data/attachments
       # Import previews (B12): temporary, shared by the workers of this one container; not backed up.
       IMPORT_DIR: /data/imports
+      # Profile pictures (B14): persistent, their own volume, kept apart from business attachments.
+      AVATAR_DIR: /data/avatars
       # Only the proxy reaches the backend (no published port), so its X-Forwarded-* headers are trusted.
       FORWARDED_ALLOW_IPS: "*"
     volumes:
       - attachments:/data/attachments
+      - avatars:/data/avatars
     expose:
       - "8000"
     depends_on:
@@ -164,3 +168,4 @@ services:
 volumes:
   db_data:
   attachments:
+  avatars:

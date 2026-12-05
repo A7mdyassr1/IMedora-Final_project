@@ -58,8 +58,8 @@ The `message` text is written to be shown to the user.
 
 | Repository method | Call | Notes |
 |---|---|---|
-| `AuthRepository.login(identifier, password)` | `POST /auth/login` `{"identifier", "password"}` | `identifier` is the **email** (no usernames, Decision 3; case-insensitive). Response `{token, user, access_token, token_type, expires_in}`: use `token` and `user`. |
-| `AuthRepository.restoreSession(token)` | `GET /auth/me` | 200 returns the user; 401 means the token is no longer valid (return `null`) |
+| `AuthRepository.login(identifier, password)` | `POST /auth/login` `{"identifier", "password"}` | `identifier` is the **email** (no usernames, Decision 3; case-insensitive). Response `{token, user, access_token, token_type, expires_in}`: use `token` and `user`. B14: `user` also has `avatar_url` (string or `null`). |
+| `AuthRepository.restoreSession(token)` | `GET /auth/me` | 200 returns the user; 401 means the token is no longer valid (return `null`). B14: also `avatar_url` (string or `null`); see [`avatars.md`](avatars.md). |
 | `AuthRepository.logout()` | none | Delete the stored token. JWTs are not revoked on the server. |
 | Forgot password screen | `POST /auth/forgot-password` `{"email"}` | `202 {"message"}` for every well-formed request (an empty email is 422): show `message`. No email is sent; the organization's administrators are notified in-app and give the user a new password. (An organization's only administrator cannot be helped this way.) **Suggested text change:** "Enter your email and we will send reset instructions" → "…and we will ask your administrator to reset your password". |
 | `DeviceRepository.getByQrIdentifier(qr)` | `GET /devices/qr/{qr}` | Not `/devices/{qr}` (team decision). Any letter case. See §4.2 for the two response shapes. |

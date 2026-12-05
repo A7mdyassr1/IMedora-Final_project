@@ -13,6 +13,7 @@ size at the reverse proxy.
     POST /devices/{id}/attachments,          MAX_UPLOAD_MB
          /maintenance-records/{id}/attachments (documents, B13)
     POST /imports/{kind}/preview (B12)       IMPORT_MAX_MB
+    POST /auth/me/avatar (B14)               AVATAR_MAX_MB
 """
 import json
 import re
@@ -31,6 +32,7 @@ class UploadSizeLimitMiddleware:
             (re.compile(rf"^{prefix}/(tickets|devices|maintenance-records)/[^/]+/attachments/?$"),
              lambda s: (s.max_upload_bytes, s.max_upload_mb)),
             (re.compile(rf"^{prefix}/imports/[^/]+/preview/?$"), lambda s: (s.import_max_bytes, s.import_max_mb)),
+            (re.compile(rf"^{prefix}/auth/me/avatar/?$"), lambda s: (s.avatar_max_bytes, s.avatar_max_mb)),
         )
 
     def _limit(self, path: str):

@@ -73,6 +73,11 @@ class Settings(BaseSettings):
     import_max_rows: int = Field(default=5000, ge=1, le=50000)
     import_preview_ttl_minutes: int = Field(default=30, ge=1, le=1440)
 
+    # Profile pictures (B14): one file per user, named by the user's id, kept apart from business
+    # attachments (its own folder; its own volume in compose). Persistent: back it up with attachments.
+    avatar_dir: Path = REPO_ROOT / "storage" / "avatars"
+    avatar_max_mb: int = Field(default=2, ge=1, le=10)
+
     # Reminders job (B13): maintenance and QA due within this many days are announced (and again once
     # overdue). Read by scripts/run_reminders.py, not by the API.
     reminder_days_ahead: int = Field(default=7, ge=0, le=90)
@@ -146,6 +151,10 @@ class Settings(BaseSettings):
     @property
     def max_upload_bytes(self) -> int:
         return self.max_upload_mb * 1024 * 1024
+
+    @property
+    def avatar_max_bytes(self) -> int:
+        return self.avatar_max_mb * 1024 * 1024
 
     @property
     def import_max_bytes(self) -> int:

@@ -11,7 +11,7 @@ runs the backend with Docker Compose from the repository root. Files: `docker-co
 |---|---|---|
 | `database` | `postgres:16` | The database. Data in the `db_data` volume. Port 5432 is published on **127.0.0.1 only** (for local tools); the network never reaches it. |
 | `migrate` | the backend image | One-shot, before the backend: `alembic upgrade head`, then `scripts/setup_db_roles.py` (the API's database role). Runs as the database **owner**. |
-| `backend` | the backend image | The API (uvicorn), as the restricted role. Attachments in the `attachments` volume. Not published: reached through the proxy only. |
+| `backend` | the backend image | The API (uvicorn), as the restricted role. Attachments in the `attachments` volume, profile pictures (B14) in the `avatars` volume. Not published: reached through the proxy only. |
 | `reminders` | the backend image | Every `REMINDER_INTERVAL_MINUTES` (default 60): `python -m scripts.run_reminders` sends maintenance and QA due / overdue notifications (B13). Same restricted role as the API; no port. Each reminder reaches a user once, so restarts and repeats are harmless. |
 | `proxy` | `nginx:1.27-alpine` | The only published port (`API_HOST_PORT`, default **8000**). Rate limits, request size cap, timeouts. |
 | `ai`, `frontend` | — | Placeholders (`--profile ai`, `--profile frontend`) until those services can be built. `docker compose up` does not start them. |
@@ -151,7 +151,8 @@ and forward the original scheme: `proxy_set_header X-Forwarded-Proto $http_x_for
 
 ## 7. Back up, restore, upgrade
 
-**Back up both volumes together** (the attachments belong to database rows). Import previews (B12,
+**Back up the volumes together** (the attachments belong to database rows; the `avatars` volume, B14,
+holds the profile pictures, one file per user id). Import previews (B12,
 `/data/imports` inside the backend container) are temporary and need no backup; a restart only means
 previewing the file again.
 
@@ -159,6 +160,8 @@ previewing the file again.
 docker compose exec -T database pg_dump -U imedora -d imedora -Fc > imedora-$(date +%F).dump
 docker run --rm --entrypoint tar -v <project>_attachments:/data -v "$PWD":/backup postgres:16 \
     czf /backup/attachments-$(date +%F).tgz -C /data .
+docker run --rm --entrypoint tar -v <project>_avatars:/data -v "$PWD":/backup postgres:16 \
+    czf /backup/avatars-$(date +%F).tgz -C /data .
 ```
 
 (`<project>` is the compose project name, by default the directory's name; `docker volume ls` shows it.
@@ -171,6 +174,8 @@ docker compose up -d database
 docker compose exec -T database pg_restore -U imedora -d imedora --clean --if-exists --no-acl < imedora-<date>.dump
 docker run --rm --entrypoint sh -v <project>_attachments:/data -v "$PWD":/backup postgres:16 \
     -c "tar xzf /backup/attachments-<date>.tgz -C /data && chown -R 10001:10001 /data"
+docker run --rm --entrypoint sh -v <project>_avatars:/data -v "$PWD":/backup postgres:16 \
+    -c "tar xzf /backup/avatars-<date>.tgz -C /data && chown -R 10001:10001 /data && chmod 700 /data"
 docker compose up -d
 ```
 

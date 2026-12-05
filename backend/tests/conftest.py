@@ -15,6 +15,7 @@ your dev data.
 
 B5: uploaded attachments go to a temporary STORAGE_DIR created for this test session and
 removed at its end - never to the real storage folder. B12: the same for import previews (IMPORT_DIR).
+B14: and for profile pictures (AVATAR_DIR).
 """
 import atexit
 import os
@@ -60,6 +61,10 @@ atexit.register(shutil.rmtree, _STORAGE, ignore_errors=True)
 _IMPORTS = tempfile.mkdtemp(prefix="imedora-test-imports-")
 os.environ["IMPORT_DIR"] = _IMPORTS
 atexit.register(shutil.rmtree, _IMPORTS, ignore_errors=True)
+# B14: profile pictures too.
+_AVATARS = tempfile.mkdtemp(prefix="imedora-test-avatars-")
+os.environ["AVATAR_DIR"] = _AVATARS
+atexit.register(shutil.rmtree, _AVATARS, ignore_errors=True)
 
 from fastapi.testclient import TestClient  # noqa: E402
 
