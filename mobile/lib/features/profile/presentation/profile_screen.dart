@@ -126,11 +126,15 @@ class ProfileScreen extends StatelessWidget {
                             icon: Icons.local_hospital_outlined,
                             label: 'Hospital',
                             value: user.hospitalName),
-                        const Divider(height: 1),
-                        _InfoRow(
-                            icon: Icons.apartment_outlined,
-                            label: 'Department',
-                            value: user.departmentName),
+                        // Technical staff usually have no department.
+                        if (user.departmentName case final dept?
+                            when dept.isNotEmpty) ...[
+                          const Divider(height: 1),
+                          _InfoRow(
+                              icon: Icons.apartment_outlined,
+                              label: 'Department',
+                              value: dept),
+                        ],
                       ],
                     ),
                   ),

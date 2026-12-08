@@ -1,3 +1,4 @@
+import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../features/ai_assistant/presentation/ai_assistant_screen.dart';
@@ -14,7 +15,10 @@ import '../../features/tickets/presentation/device_tickets_screen.dart';
 import '../../features/tickets/presentation/report_problem_screen.dart';
 import '../../features/tickets/presentation/ticket_details_screen.dart';
 import '../../features/tickets/presentation/tickets_screen.dart';
+import '../auth/user_role.dart';
 import '../widgets/main_scaffold.dart';
+import '../widgets/phase_placeholder.dart';
+import 'role_navigation.dart';
 
 class AppRoutes {
   AppRoutes._();
@@ -22,6 +26,7 @@ class AppRoutes {
   static const forgotPassword = '/forgot-password';
   static const home = '/home';
   static const tickets = '/tickets';
+  static const devices = '/devices';
   static const ai = '/ai';
   static const profile = '/profile';
 
@@ -55,6 +60,9 @@ GoRouter buildRouter(AuthController auth) {
           loc == AppRoutes.login || loc == AppRoutes.forgotPassword;
       if (!auth.isAuthenticated) return onAuthPage ? null : AppRoutes.login;
       if (onAuthPage) return AppRoutes.home;
+      // Role guard (client-side hint; the server still decides).
+      final role = auth.user?.userRole ?? UserRole.unknown;
+      if (!canOpenLocation(role, loc)) return AppRoutes.home;
       return null;
     },
     routes: [
@@ -108,6 +116,18 @@ GoRouter buildRouter(AuthController auth) {
           ]),
           StatefulShellBranch(routes: [
             GoRoute(path: AppRoutes.tickets, builder: (_, _) => const TicketsScreen()),
+          ]),
+          // Order must match ShellBranch in role_navigation.dart.
+          StatefulShellBranch(routes: [
+            GoRoute(
+              path: AppRoutes.devices,
+              // Device browsing and search arrive in Checkpoint 2.
+              builder: (_, _) => const PhasePlaceholder(
+                title: 'Devices',
+                icon: Icons.medical_services_outlined,
+                phase: 'Checkpoint 2',
+              ),
+            ),
           ]),
           StatefulShellBranch(routes: [
             GoRoute(path: AppRoutes.ai, builder: (_, _) => const AiAssistantScreen()),

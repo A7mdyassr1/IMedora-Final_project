@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
 
 import 'app.dart';
+import 'core/constants/app_config.dart';
+import 'core/network/api_client.dart';
 import 'core/storage/token_storage.dart';
 import 'features/ai_assistant/data/mock_ai_assistant_service.dart';
 import 'features/ai_assistant/domain/ai_assistant_service.dart';
+import 'features/auth/data/api_auth_repository.dart';
 import 'features/auth/data/mock_auth_repository.dart';
 import 'features/auth/domain/auth_repository.dart';
 import 'features/auth/presentation/auth_controller.dart';
@@ -21,9 +24,18 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
   // ---- Composition root: the ONLY place that picks Mock vs real API. ----
-  // Later: Api*Repository(apiClient) for auth/devices/tickets/notifications
-  // and BackendAiAssistantService(apiClient). Settings stay local.
-  final AuthRepository authRepo = MockAuthRepository();
+  // USE_MOCK=true (default for now): demo data. USE_MOCK=false: backend at
+  // API_BASE_URL. Checkpoint 1 connects auth; devices, tickets,
+  // notifications and the AI assistant switch over in Checkpoints 2 and 4.
+  // Settings stay local.
+  final TokenStorage tokenStorage = SecureTokenStorage();
+  final apiClient = ApiClient(
+    baseUrl: AppConfig.apiBaseUrl,
+    tokenStorage: tokenStorage,
+  );
+  final AuthRepository authRepo = AppConfig.useMock
+      ? MockAuthRepository()
+      : ApiAuthRepository(apiClient);
   final DeviceRepository deviceRepo = MockDeviceRepository();
   final mockNotifications = MockNotificationRepository();
   final NotificationRepository notificationRepo = mockNotifications;
@@ -36,9 +48,12 @@ Future<void> main() async {
   final AiAssistantService aiService =
       MockAiAssistantService(deviceRepo, ticketRepo);
   final SettingsRepository settingsRepo = LocalSettingsRepository();
-  final TokenStorage tokenStorage = SecureTokenStorage();
 
-  final authController = AuthController(authRepo, tokenStorage);
+  final authController = AuthController(
+    authRepo,
+    tokenStorage,
+    sessionEnded: apiClient.sessionEnded,
+  );
   await authController.restoreSession();
 
   // Loaded before the first frame so the saved theme is used immediately.

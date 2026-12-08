@@ -39,6 +39,8 @@ dependencies:
   flutter_secure_storage: ^11.2.0
   image_picker: ^1.2.3
   mobile_scanner: ^7.4.2
+  # Official Dart HTTP client, used only by core/network/api_client.dart.
+  http: ^1.6.0
 
 dev_dependencies:
   flutter_test:

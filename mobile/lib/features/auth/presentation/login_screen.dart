@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
+import '../../../core/constants/app_config.dart';
 import '../../../core/routing/app_router.dart';
 import 'auth_controller.dart';
 
@@ -66,13 +67,13 @@ class _LoginScreenState extends State<LoginScreen> {
                       controller: _idCtrl,
                       keyboardType: TextInputType.emailAddress,
                       textInputAction: TextInputAction.next,
-                      autofillHints: const [AutofillHints.username],
+                      autofillHints: const [AutofillHints.email],
                       decoration: const InputDecoration(
-                        labelText: 'Email or username',
-                        prefixIcon: Icon(Icons.person_outline),
+                        labelText: 'Email',
+                        prefixIcon: Icon(Icons.email_outlined),
                       ),
                       validator: (v) => (v == null || v.trim().isEmpty)
-                          ? 'Please enter your email or username'
+                          ? 'Please enter your email'
                           : null,
                     ),
                     const SizedBox(height: 16),
@@ -104,6 +105,29 @@ class _LoginScreenState extends State<LoginScreen> {
                         child: const Text('Forgot password?'),
                       ),
                     ),
+                    if (auth.notice != null) ...[
+                      Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: theme.colorScheme.secondaryContainer,
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(Icons.info_outline,
+                                color: theme.colorScheme.onSecondaryContainer),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(auth.notice!,
+                                  style: TextStyle(
+                                      color: theme
+                                          .colorScheme.onSecondaryContainer)),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                    ],
                     if (auth.error != null) ...[
                       Container(
                         padding: const EdgeInsets.all(12),
@@ -124,6 +148,19 @@ class _LoginScreenState extends State<LoginScreen> {
                           ],
                         ),
                       ),
+                      if (auth.restoreFailed)
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: TextButton.icon(
+                            onPressed: auth.isLoading
+                                ? null
+                                : () => context
+                                    .read<AuthController>()
+                                    .restoreSession(),
+                            icon: const Icon(Icons.refresh),
+                            label: const Text('Try again'),
+                          ),
+                        ),
                       const SizedBox(height: 16),
                     ],
                     FilledButton(
@@ -136,17 +173,23 @@ class _LoginScreenState extends State<LoginScreen> {
                             )
                           : const Text('Sign in'),
                     ),
-                    const SizedBox(height: 24),
-                    Card(
-                      child: Padding(
-                        padding: const EdgeInsets.all(12),
-                        child: Text(
-                          'Demo account\ndemo@imedora.local\nDemo123!',
-                          textAlign: TextAlign.center,
-                          style: theme.textTheme.bodySmall,
+                    if (AppConfig.useMock) ...[
+                      const SizedBox(height: 24),
+                      Card(
+                        child: Padding(
+                          padding: const EdgeInsets.all(12),
+                          child: Text(
+                            'Demo mode (password Demo123!)\n'
+                            'demo@imedora.local - hospital staff\n'
+                            'tech@imedora.local - technician\n'
+                            'engineer@imedora.local - biomedical engineer\n'
+                            'admin@imedora.local - administrator',
+                            textAlign: TextAlign.center,
+                            style: theme.textTheme.bodySmall,
+                          ),
                         ),
                       ),
-                    ),
+                    ],
                   ],
                 ),
               ),
