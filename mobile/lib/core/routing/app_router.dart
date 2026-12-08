@@ -1,11 +1,12 @@
-import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../features/ai_assistant/presentation/ai_assistant_screen.dart';
 import '../../features/auth/presentation/auth_controller.dart';
 import '../../features/auth/presentation/forgot_password_screen.dart';
 import '../../features/auth/presentation/login_screen.dart';
+import '../../features/devices/domain/device.dart';
 import '../../features/devices/presentation/device_overview_screen.dart';
+import '../../features/devices/presentation/devices_screen.dart';
 import '../../features/home/presentation/home_screen.dart';
 import '../../features/notifications/presentation/notifications_screen.dart';
 import '../../features/profile/presentation/notification_settings_screen.dart';
@@ -17,7 +18,6 @@ import '../../features/tickets/presentation/ticket_details_screen.dart';
 import '../../features/tickets/presentation/tickets_screen.dart';
 import '../auth/user_role.dart';
 import '../widgets/main_scaffold.dart';
-import '../widgets/phase_placeholder.dart';
 import 'role_navigation.dart';
 
 class AppRoutes {
@@ -76,12 +76,15 @@ GoRouter buildRouter(AuthController auth) {
         path: AppRoutes.report,
         builder: (_, state) => ReportProblemScreen(
           deviceId: state.uri.queryParameters['deviceId'],
+          initialDevice: state.extra is Device ? state.extra as Device : null,
         ),
       ),
       GoRoute(
         path: AppRoutes.device,
-        builder: (_, state) =>
-            DeviceOverviewScreen(deviceId: state.pathParameters['id']!),
+        builder: (_, state) => DeviceOverviewScreen(
+          deviceId: state.pathParameters['id']!,
+          initialDevice: state.extra is Device ? state.extra as Device : null,
+        ),
       ),
       GoRoute(
         path: AppRoutes.notificationSettings,
@@ -121,12 +124,7 @@ GoRouter buildRouter(AuthController auth) {
           StatefulShellBranch(routes: [
             GoRoute(
               path: AppRoutes.devices,
-              // Device browsing and search arrive in Checkpoint 2.
-              builder: (_, _) => const PhasePlaceholder(
-                title: 'Devices',
-                icon: Icons.medical_services_outlined,
-                phase: 'Checkpoint 2',
-              ),
+              builder: (_, _) => const DevicesScreen(),
             ),
           ]),
           StatefulShellBranch(routes: [

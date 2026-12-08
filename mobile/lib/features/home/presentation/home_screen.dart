@@ -51,6 +51,13 @@ class HomeScreen extends StatelessWidget {
                         ],
                       ),
                     ),
+                    // Clinical users have no Devices tab: browse from here.
+                    if (!isStaff)
+                      IconButton(
+                        tooltip: 'Browse devices',
+                        icon: const Icon(Icons.manage_search),
+                        onPressed: () => context.go(AppRoutes.devices),
+                      ),
                     const _NotificationBell(),
                   ],
                 ),

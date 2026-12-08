@@ -1,4 +1,5 @@
 import '../../../core/errors/failures.dart';
+import '../../../core/network/paged_result.dart';
 import '../domain/device.dart';
 import '../domain/device_repository.dart';
 
@@ -94,5 +95,31 @@ class MockDeviceRepository implements DeviceRepository {
   Future<List<Device>> listDevices() async {
     await _latency();
     return List.unmodifiable(_devices);
+  }
+
+  @override
+  Future<PagedResult<Device>> searchDevices({
+    String? query,
+    int page = 1,
+    int pageSize = 20,
+  }) async {
+    await _latency();
+    final q = query?.trim().toLowerCase() ?? '';
+    final matches = [
+      for (final d in _devices)
+        if (q.isEmpty ||
+            d.name.toLowerCase().contains(q) ||
+            d.deviceCode.toLowerCase().contains(q) ||
+            d.qrIdentifier.toLowerCase().contains(q) ||
+            d.department.toLowerCase().contains(q))
+          d,
+    ]..sort((a, b) => a.name.compareTo(b.name));
+    final start = (page - 1) * pageSize;
+    return PagedResult(
+      items: matches.skip(start).take(pageSize).toList(),
+      total: matches.length,
+      page: page,
+      pageSize: pageSize,
+    );
   }
 }

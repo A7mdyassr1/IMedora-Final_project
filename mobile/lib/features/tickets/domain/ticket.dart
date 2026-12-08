@@ -90,23 +90,60 @@ class TicketUpdate {
     required this.status,
     required this.message,
     required this.at,
+    this.kind,
+    this.actor,
   });
   final TicketStatus status;
   final String message;
   final DateTime at;
+
+  /// `created`, `assigned`, `unassigned`, `work_performed`,
+  /// `status_changed`, `priority_changed`, `deleted` (null in old mocks).
+  final String? kind;
+
+  /// Who did it (a name, or a role for department users).
+  final String? actor;
 }
 
-/// Mirrors `attachments` (always attached to a ticket from the mobile app).
-/// In the mock, [fileUrl] holds the local file path of the picked photo.
+/// A person on a ticket. Department users see staff as roles only:
+/// `id` is null and `name` is e.g. "Technician". The reporter's own
+/// tickets always carry the reporter's id.
+class TicketPerson {
+  const TicketPerson({this.id, required this.name, required this.role});
+  final String? id;
+  final String name;
+  final String role;
+}
+
+class TicketAssignee extends TicketPerson {
+  const TicketAssignee({
+    super.id,
+    required super.name,
+    required super.role,
+    required this.assignedAt,
+  });
+  final DateTime assignedAt;
+}
+
+/// A ticket photo. [fileUrl] is an absolute URL that needs the Bearer
+/// header (backend), or a local file path (mock).
 class TicketAttachment {
   const TicketAttachment({
     required this.id,
     required this.fileName,
     required this.fileUrl,
+    this.mimeType,
+    this.sizeBytes,
+    this.uploadedBy,
+    this.createdAt,
   });
   final String id;
   final String fileName;
   final String fileUrl;
+  final String? mimeType;
+  final int? sizeBytes;
+  final TicketPerson? uploadedBy;
+  final DateTime? createdAt;
 }
 
 class Ticket {
@@ -124,10 +161,16 @@ class Ticket {
     this.resolvedAt,
     this.updates = const [],
     this.attachments = const [],
+    this.reportedBy,
+    this.assignees = const [],
+    this.hospitalId,
+    this.deviceDepartmentName,
+    this.updatedAt,
+    this.isDeleted = false,
   });
 
   final String id; // UUID
-  final String number; // short display id, e.g. TKT-1004
+  final String number; // short display id, e.g. TKT-3F9A1C2B
   final String deviceId;
   final String deviceName;
   final String deviceCode;
@@ -137,12 +180,35 @@ class Ticket {
   final TicketStatus status;
   final DateTime createdAt;
   final DateTime? resolvedAt;
+
+  /// `timeline` (ticket details only), oldest first from the backend.
   final List<TicketUpdate> updates;
+
+  /// Photos (ticket details only), oldest first.
   final List<TicketAttachment> attachments;
+  final TicketPerson? reportedBy;
+
+  /// Currently assigned staff.
+  final List<TicketAssignee> assignees;
+  final String? hospitalId;
+  final String? deviceDepartmentName;
+  final DateTime? updatedAt;
+  final bool isDeleted;
+
+  /// Client-side hint (approved prompt §6.2): the reporter may cancel their
+  /// own ticket while it is open and nobody is assigned. Any role. The server
+  /// still decides (403 / 409).
+  bool canBeCancelledByReporter(String? userId) =>
+      userId != null &&
+      reportedBy?.id == userId &&
+      status == TicketStatus.open &&
+      assignees.isEmpty;
 }
 
-/// What the mobile app sends when reporting a problem
-/// (later: POST /tickets, photos uploaded separately).
+/// What the mobile app sends when reporting a problem (`POST /tickets`).
+/// Photos are uploaded AFTER the ticket exists, one per call, with
+/// [TicketRepository.uploadTicketPhoto]; [attachmentPaths] is only read by
+/// the mock.
 class NewTicketRequest {
   const NewTicketRequest({
     required this.deviceId,

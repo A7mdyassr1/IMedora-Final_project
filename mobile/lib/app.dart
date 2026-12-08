@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
+import 'core/network/api_client.dart';
 import 'core/routing/app_router.dart';
 import 'core/theme/app_theme.dart';
 import 'features/ai_assistant/domain/ai_assistant_service.dart';
@@ -22,7 +23,11 @@ class ImedoraApp extends StatefulWidget {
     required this.notificationRepository,
     required this.aiAssistantService,
     required this.settingsController,
+    this.apiClient,
   });
+
+  /// Null in demo mode and in most tests. Used to load protected images.
+  final ApiClient? apiClient;
   final AuthController authController;
   final DeviceRepository deviceRepository;
   final TicketRepository ticketRepository;
@@ -44,6 +49,7 @@ class _ImedoraAppState extends State<ImedoraApp> {
         ChangeNotifierProvider<AuthController>.value(value: widget.authController),
         ChangeNotifierProvider<SettingsController>.value(
             value: widget.settingsController),
+        Provider<ApiClient?>.value(value: widget.apiClient),
         Provider<DeviceRepository>.value(value: widget.deviceRepository),
         Provider<TicketRepository>.value(value: widget.ticketRepository),
         Provider<AiAssistantService>.value(value: widget.aiAssistantService),

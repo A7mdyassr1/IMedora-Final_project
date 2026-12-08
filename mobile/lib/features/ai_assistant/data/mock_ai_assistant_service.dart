@@ -129,7 +129,7 @@ class MockAiAssistantService implements AiAssistantService {
     final b = StringBuffer()
       ..writeln('${d.name} (${d.deviceCode}) in ${d.department} is currently '
           '${d.status.label.toLowerCase()}.')
-      ..writeln('Criticality: ${d.criticality.label}.')
+      ..writeln('Criticality: ${d.criticality?.label ?? 'Not available'}.')
       ..writeln('Warranty: ${d.warrantyStatus().label}'
           '${expiry != null ? ' (until ${formatDate(expiry)})' : ''}.');
     if (active.isEmpty) {

@@ -11,8 +11,16 @@ import '../domain/device_repository.dart';
 import 'device_badges.dart';
 
 class DeviceOverviewScreen extends StatefulWidget {
-  const DeviceOverviewScreen({super.key, required this.deviceId});
+  const DeviceOverviewScreen({
+    super.key,
+    required this.deviceId,
+    this.initialDevice,
+  });
   final String deviceId;
+
+  /// The device as already loaded (e.g. from a QR scan). A limited view
+  /// cannot be loaded again by id, so it is shown as is.
+  final Device? initialDevice;
 
   @override
   State<DeviceOverviewScreen> createState() => _DeviceOverviewScreenState();
@@ -28,7 +36,10 @@ class _DeviceOverviewScreenState extends State<DeviceOverviewScreen> {
   }
 
   void _load() {
-    _future = context.read<DeviceRepository>().getById(widget.deviceId);
+    final initial = widget.initialDevice;
+    _future = (initial != null && initial.isLimited)
+        ? Future.value(initial)
+        : context.read<DeviceRepository>().getById(widget.deviceId);
   }
 
   @override
@@ -43,6 +54,12 @@ class _DeviceOverviewScreenState extends State<DeviceOverviewScreen> {
           }
           if (snap.hasError) {
             final e = snap.error;
+            if (e is NotFoundFailure) {
+              return const EmptyView(
+                icon: Icons.search_off,
+                message: 'This device was not found or is not available to you.',
+              );
+            }
             return ErrorView(
               message: e is Failure
                   ? e.message
@@ -66,6 +83,7 @@ class _DeviceBody extends StatelessWidget {
     final theme = Theme.of(context);
     final warranty = device.warrantyStatus();
     final expiry = device.warrantyExpiry;
+    final criticality = device.criticality;
 
     return ListView(
       padding: const EdgeInsets.all(16),
@@ -76,6 +94,19 @@ class _DeviceBody extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                if (device.isLimited)
+                  const _Notice(
+                    icon: Icons.visibility_outlined,
+                    text: 'This device belongs to another department. Only '
+                        'basic information is shown. You can still report a '
+                        'problem.',
+                  ),
+                if (device.isArchived)
+                  const _Notice(
+                    icon: Icons.archive_outlined,
+                    text: 'This device is archived. Its history can be read, '
+                        'but new problems cannot be reported.',
+                  ),
                 Card(
                   child: Padding(
                     padding: const EdgeInsets.all(20),
@@ -120,7 +151,8 @@ class _DeviceBody extends StatelessWidget {
                           runSpacing: 8,
                           children: [
                             DeviceStatusChip(status: device.status),
-                            CriticalityChip(criticality: device.criticality),
+                            if (criticality != null)
+                              CriticalityChip(criticality: criticality),
                           ],
                         ),
                       ],
@@ -150,22 +182,45 @@ class _DeviceBody extends StatelessWidget {
                           icon: Icons.place_outlined,
                           label: 'Location',
                           value: device.location ?? 'Not specified'),
-                      const Divider(height: 1),
-                      _InfoRow(
-                        icon: Icons.verified_user_outlined,
-                        label: 'Warranty',
-                        child: Wrap(
-                          spacing: 8,
-                          runSpacing: 4,
-                          crossAxisAlignment: WrapCrossAlignment.center,
-                          children: [
-                            WarrantyChip(status: warranty),
-                            if (expiry != null)
-                              Text('until ${formatDate(expiry)}',
-                                  style: theme.textTheme.bodyMedium),
-                          ],
+                      if (device.serialNumber case final serial?) ...[
+                        const Divider(height: 1),
+                        _InfoRow(
+                            icon: Icons.tag,
+                            label: 'Serial number',
+                            value: serial),
+                      ],
+                      if (device.currentRiskLevel case final risk?) ...[
+                        const Divider(height: 1),
+                        _InfoRow(
+                            icon: Icons.shield_outlined,
+                            label: 'Risk level',
+                            value: _capitalize(risk.name)),
+                      ],
+                      if (device.nextMaintenanceDueDate case final due?) ...[
+                        const Divider(height: 1),
+                        _InfoRow(
+                            icon: Icons.event_outlined,
+                            label: 'Next maintenance',
+                            value: formatDate(due)),
+                      ],
+                      if (!device.isLimited) ...[
+                        const Divider(height: 1),
+                        _InfoRow(
+                          icon: Icons.verified_user_outlined,
+                          label: 'Warranty',
+                          child: Wrap(
+                            spacing: 8,
+                            runSpacing: 4,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              WarrantyChip(status: warranty),
+                              if (expiry != null)
+                                Text('until ${formatDate(expiry)}',
+                                    style: theme.textTheme.bodyMedium),
+                            ],
+                          ),
                         ),
-                      ),
+                      ],
                     ],
                   ),
                 ),
@@ -173,18 +228,24 @@ class _DeviceBody extends StatelessWidget {
                 FilledButton.icon(
                   icon: const Icon(Icons.report_problem_outlined),
                   label: const Text('Report Problem'),
-                  onPressed: () => context
-                      .push(AppRoutes.reportPath(deviceId: device.id)),
+                  onPressed: device.isArchived
+                      ? null
+                      : () => context.push(
+                          AppRoutes.reportPath(deviceId: device.id),
+                          extra: device),
                 ),
-                const SizedBox(height: 12),
-                OutlinedButton.icon(
-                  style: OutlinedButton.styleFrom(
-                      minimumSize: const Size.fromHeight(52)),
-                  icon: const Icon(Icons.history),
-                  label: const Text('View Ticket History'),
-                  onPressed: () => context
-                      .push(AppRoutes.deviceTicketsPath(device.id)),
-                ),
+                // A limited-view device's ticket list is not available (404).
+                if (!device.isLimited) ...[
+                  const SizedBox(height: 12),
+                  OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                        minimumSize: const Size.fromHeight(52)),
+                    icon: const Icon(Icons.history),
+                    label: const Text('View Ticket History'),
+                    onPressed: () => context
+                        .push(AppRoutes.deviceTicketsPath(device.id)),
+                  ),
+                ],
                 const SizedBox(height: 12),
                 OutlinedButton.icon(
                   style: OutlinedButton.styleFrom(
@@ -199,6 +260,40 @@ class _DeviceBody extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+
+  static String _capitalize(String s) =>
+      s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);
+}
+
+class _Notice extends StatelessWidget {
+  const _Notice({required this.icon, required this.text});
+  final IconData icon;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: scheme.secondaryContainer,
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Row(
+          children: [
+            Icon(icon, color: scheme.onSecondaryContainer),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(text,
+                  style: TextStyle(color: scheme.onSecondaryContainer)),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

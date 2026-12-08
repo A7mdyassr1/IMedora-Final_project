@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
@@ -7,13 +5,16 @@ import 'package:provider/provider.dart';
 import '../../../core/errors/failures.dart';
 import '../../../core/routing/app_router.dart';
 import '../../../core/utils/date_format.dart';
+import '../../../core/widgets/authenticated_image.dart';
 import '../../../core/widgets/state_views.dart';
+import '../../auth/presentation/auth_controller.dart';
 import '../domain/ticket.dart';
 import '../domain/ticket_repository.dart';
 import 'ticket_badges.dart';
+import 'tickets_controller.dart';
 
-/// Read-only for hospital staff: they follow the ticket, the biomedical team
-/// updates it (from the web app).
+/// Ticket details. The reporter can cancel their own ticket while it is open
+/// and nobody is assigned; everything else is read-only here.
 class TicketDetailsScreen extends StatefulWidget {
   const TicketDetailsScreen({super.key, required this.ticketId});
   final String ticketId;
@@ -31,12 +32,67 @@ class _TicketDetailsScreenState extends State<TicketDetailsScreen> {
     _load();
   }
 
+  bool _cancelling = false;
+
   void _load() {
     _future = context.read<TicketRepository>().getTicketById(widget.ticketId);
   }
 
+  void _reload() => setState(_load);
+
+  Future<void> _cancel(Ticket ticket) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('Cancel this ticket?'),
+        content: Text('${ticket.number} will be closed as cancelled. '
+            'This cannot be undone.'),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.of(c).pop(false),
+              child: const Text('Keep ticket')),
+          FilledButton(
+              onPressed: () => Navigator.of(c).pop(true),
+              child: const Text('Cancel ticket')),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    final repo = context.read<TicketRepository>();
+    final tickets = context.read<TicketsController?>();
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() => _cancelling = true);
+    try {
+      final updated = await repo.cancelTicket(ticket.id);
+      if (!mounted) return;
+      setState(() {
+        _cancelling = false;
+        _future = Future.value(updated);
+      });
+      messenger.showSnackBar(
+          const SnackBar(content: Text('Ticket cancelled.')));
+      tickets?.load(silent: true);
+    } on Failure catch (f) {
+      if (!mounted) return;
+      setState(() => _cancelling = false);
+      messenger.showSnackBar(SnackBar(content: Text(f.message)));
+      // 403/409: the ticket changed on the server (assigned, status moved).
+      if (f is ForbiddenFailure || f is ConflictFailure) {
+        _reload();
+        tickets?.load(silent: true);
+      }
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _cancelling = false);
+      messenger.showSnackBar(
+          const SnackBar(content: Text('Unable to cancel the ticket.')));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    final userId = context.select<AuthController, String?>((a) => a.user?.id);
     return Scaffold(
       appBar: AppBar(title: const Text('Ticket')),
       body: FutureBuilder<Ticket>(
@@ -47,12 +103,25 @@ class _TicketDetailsScreenState extends State<TicketDetailsScreen> {
           }
           if (snap.hasError) {
             final e = snap.error;
+            if (e is NotFoundFailure) {
+              return const EmptyView(
+                icon: Icons.search_off,
+                message: 'This ticket was not found or is not available to you.',
+              );
+            }
             return ErrorView(
               message: e is Failure ? e.message : 'Unable to load ticket.',
-              onRetry: () => setState(_load),
+              onRetry: _reload,
             );
           }
-          return _TicketBody(ticket: snap.data!);
+          final ticket = snap.data!;
+          return _TicketBody(
+            ticket: ticket,
+            cancelling: _cancelling,
+            onCancel: ticket.canBeCancelledByReporter(userId)
+                ? () => _cancel(ticket)
+                : null,
+          );
         },
       ),
     );
@@ -60,8 +129,14 @@ class _TicketDetailsScreenState extends State<TicketDetailsScreen> {
 }
 
 class _TicketBody extends StatelessWidget {
-  const _TicketBody({required this.ticket});
+  const _TicketBody({
+    required this.ticket,
+    required this.cancelling,
+    required this.onCancel,
+  });
   final Ticket ticket;
+  final bool cancelling;
+  final VoidCallback? onCancel;
 
   @override
   Widget build(BuildContext context) {
@@ -105,6 +180,17 @@ class _TicketBody extends StatelessWidget {
                             TicketPriorityChip(priority: ticket.priority),
                           ],
                         ),
+                        if (ticket.reportedBy case final r?) ...[
+                          const SizedBox(height: 12),
+                          Text('Reported by ${r.name}',
+                              style: theme.textTheme.bodyMedium),
+                        ],
+                        if (ticket.assignees.isNotEmpty) ...[
+                          const SizedBox(height: 4),
+                          Text(
+                              'Assigned to ${ticket.assignees.map((a) => a.name).join(', ')}',
+                              style: theme.textTheme.bodyMedium),
+                        ],
                       ],
                     ),
                   ),
@@ -186,6 +272,23 @@ class _TicketBody extends StatelessWidget {
                     ),
                   ),
                 ),
+                if (onCancel != null) ...[
+                  const SizedBox(height: 16),
+                  OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: scheme.error,
+                      minimumSize: const Size.fromHeight(48),
+                    ),
+                    icon: cancelling
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2))
+                        : const Icon(Icons.cancel_outlined),
+                    label: const Text('Cancel ticket'),
+                    onPressed: cancelling ? null : onCancel,
+                  ),
+                ],
                 const SizedBox(height: 16),
                 Text(
                   'You can follow this ticket here. The biomedical team will update its status.',
@@ -284,24 +387,6 @@ class _UpdateRow extends StatelessWidget {
   }
 }
 
-class _AttachmentImage extends StatelessWidget {
-  const _AttachmentImage({required this.url, required this.fit});
-  final String url;
-  final BoxFit fit;
-
-  @override
-  Widget build(BuildContext context) {
-    Widget broken(BuildContext c, Object e, StackTrace? s) => Container(
-          color: Theme.of(c).colorScheme.surfaceContainerHighest,
-          child: const Icon(Icons.broken_image_outlined),
-        );
-    if (url.startsWith('http')) {
-      return Image.network(url, fit: fit, errorBuilder: broken);
-    }
-    return Image.file(File(url), fit: fit, errorBuilder: broken);
-  }
-}
-
 class _AttachmentThumb extends StatelessWidget {
   const _AttachmentThumb({required this.attachment});
   final TicketAttachment attachment;
@@ -316,7 +401,7 @@ class _AttachmentThumb extends StatelessWidget {
               height: MediaQuery.sizeOf(dialogContext).height * 0.6,
               child: InteractiveViewer(
                 child: Center(
-                  child: _AttachmentImage(
+                  child: AuthenticatedImage(
                       url: attachment.fileUrl, fit: BoxFit.contain),
                 ),
               ),
@@ -349,7 +434,7 @@ class _AttachmentThumb extends StatelessWidget {
           child: SizedBox(
             width: 84,
             height: 84,
-            child: _AttachmentImage(url: attachment.fileUrl, fit: BoxFit.cover),
+            child: AuthenticatedImage(url: attachment.fileUrl, fit: BoxFit.cover),
           ),
         ),
       ),

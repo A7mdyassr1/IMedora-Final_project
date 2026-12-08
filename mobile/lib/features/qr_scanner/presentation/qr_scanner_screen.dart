@@ -52,7 +52,9 @@ class _QrScannerScreenState extends State<QrScannerScreen> {
       final device = await repo.getByQrIdentifier(code);
       if (!mounted) return;
       // Replace the scanner so "back" from the device returns to the tabs.
-      context.pushReplacement(AppRoutes.devicePath(device.id));
+      // The scanned device is passed along: a limited view (another
+      // department) cannot be loaded again by id.
+      context.pushReplacement(AppRoutes.devicePath(device.id), extra: device);
     } on Failure catch (f) {
       _fail(code, f.message);
     } catch (_) {

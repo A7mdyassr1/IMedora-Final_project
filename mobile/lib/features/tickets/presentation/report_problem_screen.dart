@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -20,8 +21,12 @@ const int _maxPhotos = 3;
 /// Opened from Device Overview (device preselected) or from Home
 /// (user picks the device).
 class ReportProblemScreen extends StatefulWidget {
-  const ReportProblemScreen({super.key, this.deviceId});
+  const ReportProblemScreen({super.key, this.deviceId, this.initialDevice});
   final String? deviceId;
+
+  /// The device as already loaded (needed for a limited-view device, which
+  /// cannot be loaded again by id).
+  final Device? initialDevice;
 
   @override
   State<ReportProblemScreen> createState() => _ReportProblemScreenState();
@@ -40,13 +45,20 @@ class _ReportProblemScreenState extends State<ReportProblemScreen> {
   final List<String> _photos = [];
   bool _submitting = false;
   String? _error;
+
+  /// Set once POST /tickets succeeded. From then on the ticket is NEVER
+  /// posted again; only the photos are (re)uploaded.
   Ticket? _created;
+  List<_PhotoUpload> _uploads = const [];
 
   @override
   void initState() {
     super.initState();
+    final initial = widget.initialDevice;
     final id = widget.deviceId;
-    if (id != null) {
+    if (initial != null && (id == null || initial.id == id)) {
+      _device = initial;
+    } else if (id != null) {
       _loadingDevice = true;
       _fetchDevice(id);
     }
@@ -146,8 +158,13 @@ class _ReportProblemScreenState extends State<ReportProblemScreen> {
   }
 
   Future<void> _submit() async {
-    if (_submitting) return;
+    if (_submitting || _created != null) return;
     if (!_formKey.currentState!.validate()) return;
+    if (_device!.isArchived) {
+      setState(() => _error =
+          'This device is archived. New problems cannot be reported.');
+      return;
+    }
     FocusScope.of(context).unfocus();
     setState(() {
       _submitting = true;
@@ -160,15 +177,16 @@ class _ReportProblemScreenState extends State<ReportProblemScreen> {
         category: _category!,
         description: _descCtrl.text.trim(),
         priority: _priority,
-        attachmentPaths: List.of(_photos),
       ));
       if (!mounted) return;
       context.read<TicketsController>().load(silent: true);
       context.read<NotificationsController>().load(silent: true);
       setState(() {
         _created = ticket;
+        _uploads = [for (final p in _photos) _PhotoUpload(p)];
         _submitting = false;
       });
+      await _uploadPending();
     } on Failure catch (f) {
       if (!mounted) return;
       setState(() {
@@ -184,10 +202,53 @@ class _ReportProblemScreenState extends State<ReportProblemScreen> {
     }
   }
 
+  /// Uploads every photo that is not uploaded yet, one per request, in order.
+  Future<void> _uploadPending() async {
+    final ticket = _created;
+    if (ticket == null) return;
+    final repo = context.read<TicketRepository>();
+    for (final u in _uploads) {
+      if (u.state == _UploadState.done ||
+          u.state == _UploadState.uploading ||
+          (u.state == _UploadState.failed && !u.canRetry)) {
+        continue;
+      }
+      setState(() {
+        u.state = _UploadState.uploading;
+        u.error = null;
+      });
+      try {
+        await repo.uploadTicketPhoto(ticket.id, u.path);
+        if (!mounted) return;
+        setState(() => u.state = _UploadState.done);
+      } on Failure catch (f) {
+        if (!mounted) return;
+        setState(() {
+          u.state = _UploadState.failed;
+          u.error = f.message;
+          // 3 photos already, or the ticket is closed: retrying cannot help.
+          u.canRetry = f is! ConflictFailure;
+        });
+      } catch (_) {
+        if (!mounted) return;
+        setState(() {
+          u.state = _UploadState.failed;
+          u.error = 'Upload failed.';
+        });
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final created = _created;
-    if (created != null) return _SuccessView(ticket: created);
+    if (created != null) {
+      return _SuccessView(
+        ticket: created,
+        uploads: _uploads,
+        onRetry: _uploadPending,
+      );
+    }
 
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
@@ -494,6 +555,7 @@ class _DevicePickerSheet extends StatefulWidget {
 
 class _DevicePickerSheetState extends State<_DevicePickerSheet> {
   late Future<List<Device>> _future;
+  Timer? _debounce;
   String _query = '';
 
   @override
@@ -502,8 +564,29 @@ class _DevicePickerSheetState extends State<_DevicePickerSheet> {
     _load();
   }
 
+  @override
+  void dispose() {
+    _debounce?.cancel();
+    super.dispose();
+  }
+
+  /// Server-side search (first 50 matches); the user narrows by typing.
   void _load() {
-    _future = context.read<DeviceRepository>().listDevices();
+    _future = context
+        .read<DeviceRepository>()
+        .searchDevices(query: _query, pageSize: 50)
+        .then((page) => page.items);
+  }
+
+  void _onQueryChanged(String value) {
+    _debounce?.cancel();
+    _debounce = Timer(const Duration(milliseconds: 400), () {
+      if (!mounted) return;
+      setState(() {
+        _query = value.trim();
+        _load();
+      });
+    });
   }
 
   @override
@@ -517,7 +600,7 @@ class _DevicePickerSheetState extends State<_DevicePickerSheet> {
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
               child: TextField(
-                onChanged: (v) => setState(() => _query = v.trim().toLowerCase()),
+                onChanged: _onQueryChanged,
                 decoration: const InputDecoration(
                   hintText: 'Search by name or code',
                   prefixIcon: Icon(Icons.search),
@@ -532,18 +615,15 @@ class _DevicePickerSheetState extends State<_DevicePickerSheet> {
                     return const LoadingView(message: 'Loading devices...');
                   }
                   if (snap.hasError) {
+                    final e = snap.error;
                     return ErrorView(
-                      message: 'Unable to load devices.',
+                      message: e is Failure
+                          ? e.message
+                          : 'Unable to load devices.',
                       onRetry: () => setState(_load),
                     );
                   }
-                  final devices = (snap.data ?? const <Device>[])
-                      .where((d) =>
-                          _query.isEmpty ||
-                          d.name.toLowerCase().contains(_query) ||
-                          d.deviceCode.toLowerCase().contains(_query) ||
-                          d.department.toLowerCase().contains(_query))
-                      .toList();
+                  final devices = snap.data ?? const <Device>[];
                   if (devices.isEmpty) {
                     return const EmptyView(
                         message: 'No devices match your search.');
@@ -570,13 +650,33 @@ class _DevicePickerSheetState extends State<_DevicePickerSheet> {
   }
 }
 
+enum _UploadState { pending, uploading, done, failed }
+
+class _PhotoUpload {
+  _PhotoUpload(this.path);
+  final String path;
+  _UploadState state = _UploadState.pending;
+  String? error;
+  bool canRetry = true;
+}
+
 class _SuccessView extends StatelessWidget {
-  const _SuccessView({required this.ticket});
+  const _SuccessView({
+    required this.ticket,
+    required this.uploads,
+    required this.onRetry,
+  });
   final Ticket ticket;
+  final List<_PhotoUpload> uploads;
+  final Future<void> Function() onRetry;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final busy = uploads.any((u) =>
+        u.state == _UploadState.uploading || u.state == _UploadState.pending);
+    final retryable = !busy &&
+        uploads.any((u) => u.state == _UploadState.failed && u.canRetry);
     return Scaffold(
       body: SafeArea(
         child: Center(
@@ -604,16 +704,40 @@ class _SuccessView extends StatelessWidget {
                     style: theme.textTheme.bodyMedium?.copyWith(
                         color: theme.colorScheme.onSurfaceVariant),
                   ),
+                  if (uploads.isNotEmpty) ...[
+                    const SizedBox(height: 20),
+                    Card(
+                      child: Column(
+                        children: [
+                          for (var i = 0; i < uploads.length; i++)
+                            _UploadRow(index: i, upload: uploads[i]),
+                        ],
+                      ),
+                    ),
+                    if (retryable)
+                      TextButton.icon(
+                        onPressed: onRetry,
+                        icon: const Icon(Icons.refresh),
+                        label: const Text('Retry failed photos'),
+                      ),
+                  ],
                   const SizedBox(height: 32),
+                  if (busy)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 12),
+                      child: Text('Uploading photos... please keep this screen open.',
+                          textAlign: TextAlign.center,
+                          style: theme.textTheme.bodySmall),
+                    ),
                   FilledButton(
-                    onPressed: () => context.go(AppRoutes.home),
+                    onPressed: busy ? null : () => context.go(AppRoutes.home),
                     child: const Text('Back to Home'),
                   ),
                   const SizedBox(height: 12),
                   OutlinedButton(
                     style: OutlinedButton.styleFrom(
                         minimumSize: const Size.fromHeight(52)),
-                    onPressed: () => context.go(AppRoutes.tickets),
+                    onPressed: busy ? null : () => context.go(AppRoutes.tickets),
                     child: const Text('View my tickets'),
                   ),
                 ],
@@ -622,6 +746,43 @@ class _SuccessView extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _UploadRow extends StatelessWidget {
+  const _UploadRow({required this.index, required this.upload});
+  final int index;
+  final _PhotoUpload upload;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final (Widget icon, String text) = switch (upload.state) {
+      _UploadState.pending => (
+          Icon(Icons.schedule, color: scheme.onSurfaceVariant),
+          'Waiting'
+        ),
+      _UploadState.uploading => (
+          const SizedBox(
+              width: 20,
+              height: 20,
+              child: CircularProgressIndicator(strokeWidth: 2)),
+          'Uploading...'
+        ),
+      _UploadState.done => (
+          Icon(Icons.check_circle_outline, color: scheme.primary),
+          'Uploaded'
+        ),
+      _UploadState.failed => (
+          Icon(Icons.error_outline, color: scheme.error),
+          upload.error ?? 'Upload failed'
+        ),
+    };
+    return ListTile(
+      leading: icon,
+      title: Text('Photo ${index + 1}'),
+      subtitle: Text(text),
     );
   }
 }

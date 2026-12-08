@@ -115,6 +115,43 @@ class ApiClient {
   Future<dynamic> delete(String path, {Duration? timeout}) =>
       _send('DELETE', path, timeout: timeout);
 
+  /// Multipart upload of ONE local file (field `file` by default).
+  /// Never retried automatically. The backend checks the file type from its
+  /// content (JPEG / PNG, and PDF where allowed).
+  Future<dynamic> upload(
+    String path, {
+    required String filePath,
+    String field = 'file',
+    Duration? timeout,
+  }) async {
+    final url = uri(path);
+    final bearer = await _tokens.read();
+    final limit = timeout ?? AppConfig.uploadTimeout;
+    http.Response response;
+    try {
+      final request = http.MultipartRequest('POST', url)
+        ..headers['Accept'] = 'application/json'
+        ..files.add(await http.MultipartFile.fromPath(field, filePath));
+      if (bearer != null) request.headers['Authorization'] = 'Bearer $bearer';
+      final streamed = await _http.send(request).timeout(limit);
+      response = await http.Response.fromStream(streamed).timeout(limit);
+    } on TimeoutException {
+      throw const NetworkFailure('The upload took too long. Please try again.');
+    } on FileSystemException {
+      throw const Failure('The file could not be read from this device.');
+    } on SocketException {
+      throw const NetworkFailure();
+    } on http.ClientException {
+      throw const NetworkFailure();
+    }
+    if (response.statusCode >= 200 && response.statusCode < 300) {
+      return _decode(response);
+    }
+    final failure = _failureFrom(response, signedIn: bearer != null);
+    if (failure is SessionExpiredFailure) _sessionEnded.add(null);
+    throw failure;
+  }
+
   Future<dynamic> _send(
     String method,
     String path, {
