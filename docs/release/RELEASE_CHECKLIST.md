@@ -39,7 +39,10 @@ Procedure: [docs/deployment/README.md, "Runtime verification"](../deployment/REA
 | `CORS_ORIGINS`, `API_DOCS_ENABLED`, TLS / reverse proxy, Ollama topology | PENDING (operator): [deployment README, "Operator decisions"](../deployment/README.md#operator-decisions-before-the-first-start) |
 | Production embedding model | BLOCKED (external): depends on the P18 evaluation, which is not closed (owner decisions and human reviewers required) |
 | Hash-locked AI dependencies, vulnerability audit, base image pinned by digest | PENDING: [ai-service.md §5, §12](../deployment/ai-service.md) |
-| Push of commits after `f63b3de` | PENDING (owner review) |
+| Push of `7eb17f4` (QVL) and `1db770e` (release docs) | DONE: pushed with owner approval on 2026-12-08; `origin/integration/ai-backend-b9` = `1db770e` |
+| P18 evaluation-harness work (uncommitted `ai/evaluation/xling/` files and `docs/ai/rag-retrieval.md`) | BLOCKED (external): it may be committed only after the P18 technical review and the owner's commit decision (governance v7 EVAL-21u, C-1); not part of this release |
+| Untracked notes `BACKEND_AI_INTEGRATION_AUDIT.md`, `BACKEND_AI_INTEGRATION_PLAN.md` | PENDING (owner): commit, archive or keep local |
+| Merge of `integration/ai-backend-b9` into `main` | PENDING (owner): not requested yet |
 
 ## Not part of this release
 

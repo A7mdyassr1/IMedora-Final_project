@@ -1,5 +1,10 @@
 # IMedora — Backend ↔ AI Integration Report (Phase 4 + verification)
 
+> **Status note (added 2026-12-08, after the fact).** This report records the state *before* its changes were
+> committed. They were committed in `b5ea4ef` and pushed, so the "uncommitted" statements below (§15, O-6) are
+> historical. Later commits: `f63b3de` (deployment preparation), `7eb17f4` (QVL v1.0), `1db770e` (release docs).
+> Current test results: [docs/release/FINAL_QA_REPORT.md](docs/release/FINAL_QA_REPORT.md).
+
 | | |
 |---|---|
 | Date | 2026-12-08 |
