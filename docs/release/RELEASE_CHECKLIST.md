@@ -41,7 +41,7 @@ Procedure: [docs/deployment/README.md, "Runtime verification"](../deployment/REA
 | Hash-locked AI dependencies, vulnerability audit, base image pinned by digest | PENDING: [ai-service.md §5, §12](../deployment/ai-service.md) |
 | Push of `7eb17f4` (QVL) and `1db770e` (release docs) | DONE: pushed with owner approval on 2026-12-08; `origin/integration/ai-backend-b9` = `1db770e` |
 | P18 evaluation-harness work (uncommitted `ai/evaluation/xling/` files and `docs/ai/rag-retrieval.md`) | BLOCKED (external): it may be committed only after the P18 technical review and the owner's commit decision (governance v7 EVAL-21u, C-1); not part of this release |
-| Untracked notes `BACKEND_AI_INTEGRATION_AUDIT.md`, `BACKEND_AI_INTEGRATION_PLAN.md` | PENDING (owner): commit, archive or keep local |
+| Integration notes `BACKEND_AI_INTEGRATION_AUDIT.md`, `BACKEND_AI_INTEGRATION_PLAN.md` (never committed) | DONE: archived outside the repository with owner approval on 2026-12-08, in `D:\imedora\reports\integration-archive\` (SHA-256 in `SHA256SUMS.txt`) |
 | Merge of `integration/ai-backend-b9` into `main` | PENDING (owner): not requested yet |
 
 ## Not part of this release
