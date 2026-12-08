@@ -148,13 +148,20 @@ def run(w: dict, backend: str, ai: str, log: Path) -> None:
         body = r.json() if r.headers.get("content-type", "").startswith("application/json") else {}
         check("technician AI chat is 200 with the AI's answer", r.status_code == 200 and MARKER in body.get("text", ""),
               f"status={r.status_code} source_type={body.get('source_type')} data_available={body.get('data_available')}")
+        verification = body.get("verification") if isinstance(body.get("verification"), dict) else {}
+        check("QVL v1: the answer carries the AI service's verification (not the backend's missing-fallback)",
+              verification.get("outcome") in ("PASS", "REVIEW_REQUIRED", "BLOCK")
+              and verification.get("policy_version") == "qvl-1.0" and "QVL-SYS-003" not in verification.get("rule_ids", []),
+              f"outcome={verification.get('outcome')} checked={verification.get('checked')} "
+              f"rules={','.join(verification.get('rule_ids', [])) or '-'}")
         time.sleep(0.5)
         tech_lines = log_lines(log, w["tech_id"], mark)
         callback = [ln for ln in tech_lines if "AI data callback" in ln and f"/devices/" in ln and "outcome=allowed" in ln]
         check("Decision 7: the AI service read the device back through the backend with the data token", bool(callback))
         chat_line = [ln for ln in tech_lines if "AI chat user_id=" in ln]
-        check("the chat log records one data read and outcome=ok",
-              bool(chat_line) and "ai_data_reads=1" in chat_line[-1] and "outcome=ok" in chat_line[-1],
+        check("the chat log records one data read, outcome=ok and the verification outcome",
+              bool(chat_line) and "ai_data_reads=1" in chat_line[-1] and "outcome=ok" in chat_line[-1]
+              and f"verification={verification.get('outcome')}" in chat_line[-1],
               chat_line[-1].split("AI chat ", 1)[-1] if chat_line else "no chat line")
 
         mark = len(read_log(log))

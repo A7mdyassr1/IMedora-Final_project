@@ -510,7 +510,10 @@ def test_an_answer_cut_off_twice_is_returned_as_explicitly_incomplete():
     turn = agent_for(llm).respond("hello")
     assert len(llm.calls) == 3                                               # 1 plan + 2 answer attempts, no more
     assert turn.incomplete is True and turn.response.message.startswith("A shorter but still cut")
-    assert turn.response.message.endswith(INCOMPLETE_REPLY_NOTE)
+    # QVL v1: a cut-off reply is REVIEW_REQUIRED (QVL-OUT-001); its notice follows the length note
+    from ai.quality.gate import REVIEW_NOTICE
+    assert turn.response.message.endswith(f"{INCOMPLETE_REPLY_NOTE}\n\n{REVIEW_NOTICE}")
+    assert "QVL-OUT-001" in turn.response.verification.rule_ids
 
 
 def test_a_partial_answer_is_never_a_clean_fact_check():
@@ -518,7 +521,9 @@ def test_a_partial_answer_is_never_a_clean_fact_check():
     turn = agent_for(Scripted(NO_MORE_TOOLS, Cut("General guidance only"), Cut("General guidance only"))).respond("hello")
     assert turn.incomplete and turn.grounding is not None
     assert INCOMPLETE_GROUNDING_WARNING in turn.grounding.warnings          # internal record says: incomplete
-    assert turn.response.message.endswith(INCOMPLETE_REPLY_NOTE)            # and so does the reply, last
+    from ai.quality.gate import REVIEW_NOTICE                               # and so does the reply, last (QVL v1)
+    assert turn.response.message.endswith(f"{INCOMPLETE_REPLY_NOTE}\n\n{REVIEW_NOTICE}")
+    assert turn.response.verification.outcome.value == "REVIEW_REQUIRED"
     assert "verified" not in turn.response.message.lower().replace("not been verified", "")
 
 

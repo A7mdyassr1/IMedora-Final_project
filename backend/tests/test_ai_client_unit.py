@@ -20,8 +20,8 @@ from app.core.ai_context import CONTEXT_HEADER, AiContextSigner
 from app.core.config import Settings
 from app.schemas.ai import AiChatRequest
 from app.services.ai_client import (
-    CHAT_PATH, MAX_REPLY_BYTES, AiBadResponseError, AiServiceClient, AiUnavailableError, CallerContext,
-    encode_request,
+    CHAT_PATH, MAX_REPLY_BYTES, UNVERIFIED_NOTICE, AiBadResponseError, AiServiceClient, AiUnavailableError,
+    CallerContext, encode_request,
 )
 
 CHAT = {"message": "DEV-001 was last serviced on 2026-10-02.", "source_type": "structured_data",
@@ -63,8 +63,9 @@ def test_a_good_reply_and_what_is_sent():
         return httpx.Response(200, json={**GOOD, "unknown_field": 1})   # extra fields are ignored
 
     reply = _client(handler).chat({"question": "q", "device_id": None, "history": []}, CALLER)
+    # GOOD has no `verification` (a pre-QVL reply): QVL v1 marks it unverified in the text (test_ai_verification_unit)
     assert (reply.message, reply.source_type, reply.data_available, reply.follow_ups) == (
-        CHAT["message"], "structured_data", True, [])
+        f"{CHAT['message']}\n\n{UNVERIFIED_NOTICE}", "structured_data", True, [])
     (r,) = seen
     assert (r.method, str(r.url)) == ("POST", f"http://ai.internal:8100{CHAT_PATH}")
     assert CHAT_PATH == "/internal/v1/chat" and "x-api-key" not in r.headers
@@ -91,7 +92,8 @@ def test_every_request_gets_a_fresh_single_use_context():
 def test_a_reply_without_a_structured_part_is_marked_unavailable():
     body = {**GOOD, "response": None, "message": "No such device."}
     reply = _client(_reply(body=body)).chat({"question": "q"}, CALLER)
-    assert (reply.message, reply.source_type, reply.data_available) == ("No such device.", "unavailable", False)
+    assert (reply.message, reply.source_type, reply.data_available) == (
+        f"No such device.\n\n{UNVERIFIED_NOTICE}", "unavailable", False)                     # QVL v1: never verified
 
 
 @pytest.mark.parametrize("error", [httpx.ConnectError("refused"), httpx.ReadTimeout("slow"),
@@ -321,4 +323,4 @@ def test_a_slow_reply_within_the_deadline_is_accepted():
     seen = []
     client = AiServiceClient("http://ai.internal:8100", _signer(), 5, transport=httpx.MockTransport(_trickling(0.005, seen)))
     reply = client.chat({"question": "q"}, CALLER)
-    assert reply.message == GOOD["message"] and reply.source_type == "structured_data"
+    assert reply.message.startswith(GOOD["message"]) and reply.source_type == "structured_data"

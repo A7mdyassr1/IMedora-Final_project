@@ -551,7 +551,11 @@ def test_an_arabic_reply_claiming_silence_gets_the_bilingual_excerpt_note(regist
     turn = agent.respond("ماذا تقول الوثائق عن IPM problem؟")
     passages = _searches(turn)[0].data["count"]
     assert EXCERPT_SCOPE_NOTE_AR.format(passages=passages) in turn.response.message
-    assert turn.response.message.endswith(EXCERPT_SCOPE_NOTE.format(passages=passages))
+    # QVL v1: an Arabic reply cannot be checked -> REVIEW_REQUIRED; its bilingual notice follows the excerpt note
+    from ai.quality.gate import REVIEW_NOTICE, REVIEW_NOTICE_AR
+    assert turn.response.message.endswith(
+        f"{EXCERPT_SCOPE_NOTE.format(passages=passages)}\n\n{REVIEW_NOTICE_AR}\n{REVIEW_NOTICE}")
+    assert turn.response.verification.rule_ids == ["QVL-GRD-010"] and turn.response.verification.checked is False
 
 
 def test_a_grounded_reply_gets_no_document_note(registry, mini_rag):
@@ -672,7 +676,8 @@ def test_case_b_arabic_excerpt_note_for_the_observed_claim(registry, mini_rag):
     passages = _searches(turn)[0].data["count"]
     assert passages >= 1
     expected = f"{EXCERPT_SCOPE_NOTE_AR.format(passages=passages)}\n{EXCERPT_SCOPE_NOTE.format(passages=passages)}"
-    assert turn.response.message.endswith(expected)
+    from ai.quality.gate import REVIEW_NOTICE, REVIEW_NOTICE_AR  # QVL v1: Arabic -> REVIEW_REQUIRED, notice last
+    assert turn.response.message.endswith(f"{expected}\n\n{REVIEW_NOTICE_AR}\n{REVIEW_NOTICE}")
     assert "وليس الوثيقة كاملة" in expected and "قد تحتوي الوثيقة الكاملة على معلومات إضافية" in expected
     assert CASE_A_AR not in turn.response.message
 

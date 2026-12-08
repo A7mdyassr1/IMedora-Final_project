@@ -25,7 +25,7 @@ from sqlalchemy import text
 from app.api.endpoints.ai import get_ai_client
 from app.core.ai_context import CONTEXT_HEADER, AiContextSigner
 from app.core.database import get_db, get_session_factory
-from app.services.ai_client import AiServiceClient
+from app.services.ai_client import UNVERIFIED_NOTICE, AiServiceClient
 from tests.scope_scene import scene  # noqa: F401
 from tests.test_devices_flow import cat  # noqa: F401
 from tests.world import API
@@ -36,6 +36,9 @@ CHAT = {"message": "The ICU ventilator is active.", "source_type": "structured_d
         "data_available": True, "issues": []}
 GOOD = {"correlation_id": "bk-1", "status": "SUCCESS", "agent_name": "chatbot", "message": CHAT["message"],
         "response": CHAT, "error_code": None, "error_message": None}       # the AI's OrchestrationResult.public_dict()
+# QVL v1: GOOD is a pre-QVL reply (no `verification`), so the backend reports it as REVIEW_REQUIRED, never PASS
+UNVERIFIED = {"outcome": "REVIEW_REQUIRED", "checked": False, "rule_ids": ["QVL-SYS-003"], "checks_evaluated": 0,
+              "policy_version": "qvl-1.0", "verified_at": None}
 
 
 def _context(request) -> dict:
@@ -96,8 +99,8 @@ def test_every_role_may_ask_and_the_reply_is_mapped(client, scene, ai):
     for who in ("admin", "eng_h1", "tech_h1", "dept_icu", "dept_none"):
         r = _ask(client, h[who], "Which devices need service soon?")
         assert r.status_code == 200, (who, r.text)
-        assert r.json() == {"text": CHAT["message"], "follow_ups": [],
-                            "source_type": "structured_data", "data_available": True}
+        assert r.json() == {"text": f"{CHAT['message']}\n\n{UNVERIFIED_NOTICE}", "follow_ups": [],  # QVL v1 fallback
+                            "source_type": "structured_data", "data_available": True, "verification": UNVERIFIED}
     world = scene["world"]
     scopes = [sorted(h["hospital_id"] for h in _context(rq)["hospitals"]) for rq, _ in ai.requests]
     assert set(scopes[0]) >= {str(world["h1"]), str(world["h2"])}       # admin: every active hospital of the org
@@ -175,6 +178,35 @@ def test_an_out_of_scope_denial_is_a_plain_answer(client, scene, ai):
     assert r.status_code == 200, r.text
     assert (r.json()["source_type"], r.json()["data_available"]) == ("unavailable", False)
     assert "AI-TEXT-SECRET" not in r.text
+    v = r.json()["verification"]                                         # QVL v1: a fixed text written by the backend
+    assert (v["outcome"], v["checked"], v["rule_ids"]) == ("PASS", False, ["QVL-SYS-001"])
+    assert UNVERIFIED_NOTICE not in r.json()["text"]
+
+
+def test_an_ai_error_is_an_error_body_not_an_answer(client, scene, ai):
+    # QVL v1 exemption: an HTTP error carries no answer, so it has no `verification` and is never a PASS answer
+    ai.respond = lambda rq, p: httpx.Response(503, json={"status": "SERVICE_UNAVAILABLE", "error_message": "x"})
+    r = _ask(client, scene["h"]["tech_h1"], "Which devices need service soon?")
+    assert r.status_code == 503 and "verification" not in r.json() and "text" not in r.json()
+
+
+@pytest.mark.parametrize("outcome, rules", [("PASS", []), ("REVIEW_REQUIRED", ["QVL-GRD-007"]),
+                                            ("BLOCK", ["QVL-GRD-001"])])
+def test_the_ai_verification_is_forwarded_additively(client, scene, ai, caplog, outcome, rules):
+    verification = {"outcome": outcome, "checked": True, "rule_ids": rules, "checks_evaluated": 3,
+                    "policy_version": "qvl-1.0", "verified_at": "2026-12-08T10:00:00Z"}
+    ai.respond = lambda rq, p: httpx.Response(200, json={**GOOD, "response": {**CHAT, "verification": verification}})
+    with caplog.at_level(logging.INFO):
+        r = _ask(client, scene["h"]["tech_h1"], "Which devices need service soon?")
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert (body["text"], body["follow_ups"], body["source_type"], body["data_available"]) == (
+        CHAT["message"], [], "structured_data", True)                    # existing fields unchanged
+    assert UNVERIFIED_NOTICE not in body["text"]                         # a readable verification: no backend notice
+    assert body["verification"]["outcome"] == outcome and body["verification"]["rule_ids"] == rules
+    assert body["verification"]["checks_evaluated"] == 3 and body["verification"]["verified_at"].startswith("2026-12-08")
+    line = [rec.getMessage() for rec in caplog.records if "AI chat user_id=" in rec.getMessage()][-1]
+    assert f"verification={outcome}" in line and CHAT["message"] not in caplog.text
 
 
 # ---- no credential leaves the backend; the DB connection is released while waiting ------------------------
@@ -252,3 +284,4 @@ def test_logs_hold_metadata_only(client, scene, ai, caplog):
     for secret in (secret_q, secret_h, "ANSWER-SECRET-43", request.headers[CONTEXT_HEADER]):
         assert secret not in caplog.text
     assert "AI chat user_id=" in caplog.text and "outcome=ok" in caplog.text and "history=1" in caplog.text
+    assert "verification=REVIEW_REQUIRED" in caplog.text                 # QVL v1: the outcome, never the answer

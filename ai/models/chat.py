@@ -13,6 +13,7 @@ from typing import Any, Dict, List, Optional
 from pydantic import BaseModel, Field
 
 from ai.models.agent import ToolErrorCode
+from ai.models.verification import VerificationSummary
 
 
 class ChatRole(str, Enum):
@@ -56,4 +57,9 @@ class ChatResponse(BaseModel):
     issues: List[ResponseIssue] = Field(
         default_factory=list,
         description="Failed lookups, missing data and conflicting records found while answering. Empty = none.",
+    )
+    verification: Optional[VerificationSummary] = Field(
+        default=None,
+        description="QVL v1 (ai/quality/): outcome of the deterministic verification of this reply. Additive: "
+                    "None only where no verification applies (it is always set on chatbot replies).",
     )

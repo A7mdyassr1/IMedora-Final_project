@@ -247,8 +247,12 @@ def test_conflicting_due_dates_are_reported_with_both_values():
     "The device record shows 1 December 2026, while the schedule shows January 10, 2027.",
 ])
 def test_a_reply_that_states_both_values_gets_no_extra_note(reply):
+    from ai.quality.gate import REVIEW_NOTICE
     agent, _ = agent_with(None, plan(("get_device_profile", {"device_id": "dev-001"})), NO_MORE_TOOLS, reply)
-    assert agent.chat("due?", device_id="dev-001").message == reply
+    response = agent.chat("due?", device_id="dev-001")
+    # no data-check note; QVL v1: records that disagree still need a person to confirm (QVL-DAT-001)
+    assert response.message == f"{reply}\n\n{REVIEW_NOTICE}"
+    assert "QVL-DAT-001" in response.verification.rule_ids and response.verification.outcome.value == "REVIEW_REQUIRED"
 
 
 def test_a_conflict_is_noted_even_when_the_reply_ignores_it():

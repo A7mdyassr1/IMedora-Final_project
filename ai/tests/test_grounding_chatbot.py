@@ -15,10 +15,12 @@ import pytest
 from ai.agents.catalog import build_agent_registry
 from ai.agents.chatbot import ChatbotAgent
 from ai.agents.orchestrator import Orchestrator
-from ai.grounding import ClaimStatus, EvidenceKind
+from ai.grounding import ClaimStatus, EvidenceKind, render_note
 from ai.integration.handler import AIRequestHandler
 from ai.models.chat import ChatMessage, ChatResponse, ChatRole
 from ai.models.rag import RAGChunk, RAGDocument
+from ai.models.verification import VerificationOutcome
+from ai.quality.gate import BLOCKED_MESSAGE
 from ai.security.testing import LocalContextIssuer, grant
 from ai.services.data.mock_provider import MockDataProvider
 from ai.services.llm.mock_llm import MockLLMService
@@ -69,24 +71,33 @@ def test_a_reply_contradicting_the_record_gets_a_fact_check_note(registry):
     agent, _ = agent_with(registry, plan(("get_device_profile", {"device_id": "dev-004"})), NO_MORE_TOOLS,
                           "It is active.")
     turn = agent.respond("Is DEV-004 active?")
-    assert turn.response.message.startswith("It is active.\n\n" + FACT_CHECK)
-    assert "under_maintenance" in turn.response.message
+    # QVL v1: a contradicted record claim is withheld (BLOCK); the AI-10 note is still produced internally
+    note = render_note(turn.grounding)
+    assert note.startswith(FACT_CHECK) and "under_maintenance" in note
     assert checks(turn, "is active")[0].status == ClaimStatus.CONTRADICTED
+    assert turn.response.verification.outcome == VerificationOutcome.BLOCK
+    assert turn.response.message == BLOCKED_MESSAGE and "It is active" not in turn.response.message
 
 
 def test_a_wrong_due_date_is_flagged_with_the_recorded_value(registry):
     agent, _ = agent_with(registry, plan(("get_device_profile", {"device_id": "dev-003"})), NO_MORE_TOOLS,
                           "DEV-003 is next due for maintenance on 2026-01-01.")
-    message = agent.chat("When is DEV-003 due?")
-    assert FACT_CHECK in message.message and "2026-01-01" in message.message
+    turn = agent.respond("When is DEV-003 due?")
+    note = render_note(turn.grounding)  # QVL v1: the reply itself is withheld (BLOCK)
+    assert FACT_CHECK in note and "2026-01-01" in note
+    assert turn.response.verification.outcome == VerificationOutcome.BLOCK and "2026-01-01" not in turn.response.message
 
 
 def test_the_public_response_contract_is_unchanged(registry):
-    assert set(ChatResponse.model_fields) == {"message", "source_type", "sources", "data_available", "issues"}
+    # QVL v1 adds one optional field (`verification`, codes and counts only); the others are unchanged
+    fields = {"message", "source_type", "sources", "data_available", "issues", "verification"}
+    assert set(ChatResponse.model_fields) == fields
     agent, _ = agent_with(registry, plan(("get_device_profile", {"device_id": "dev-004"})), NO_MORE_TOOLS,
                           "It is active.")
     dumped = agent.chat("Is DEV-004 active?").model_dump(mode="json")
-    assert set(dumped) == {"message", "source_type", "sources", "data_available", "issues"}
+    assert set(dumped) == fields
+    assert set(dumped["verification"]) == {"outcome", "checked", "rule_ids", "checks_evaluated", "policy_version",
+                                           "verified_at"}
     assert "grounding" not in json.dumps(dumped)
 
 
@@ -120,7 +131,8 @@ def test_earlier_assistant_replies_and_user_claims_are_not_evidence(registry):
     turn = agent.respond("So when was it last serviced?", history=history)
     check = checks(turn, "2026-02-02")[0]
     assert check.status in (ClaimStatus.USER_PROVIDED, ClaimStatus.CONTRADICTED) and check.flagged
-    assert check.status != ClaimStatus.SUPPORTED and FACT_CHECK in turn.response.message
+    assert check.status != ClaimStatus.SUPPORTED and FACT_CHECK in render_note(turn.grounding)
+    assert turn.response.verification.outcome != VerificationOutcome.PASS  # never shown as verified
 
 
 def test_general_answers_without_tools_are_not_made_cautious(registry):
@@ -177,8 +189,11 @@ def test_through_the_backend_boundary_the_note_reaches_the_client_and_nothing_el
     public = result.public_dict()
     assert set(public) == {"correlation_id", "status", "agent_name", "message", "response", "error_code", "error_message"}
     assert public["correlation_id"] == "req-ground-1"
-    assert FACT_CHECK in public["message"] and FACT_CHECK in public["response"]["message"]
-    assert set(public["response"]) == {"message", "source_type", "sources", "data_available", "issues"}
+    # QVL v1: the contradicted reply is withheld; the outcome reaches the client in the additive field
+    assert public["message"] == BLOCKED_MESSAGE == public["response"]["message"]
+    assert "DEV-004 is active" not in json.dumps(public)
+    assert set(public["response"]) == {"message", "source_type", "sources", "data_available", "issues", "verification"}
+    assert public["response"]["verification"]["outcome"] == "BLOCK"
 
 
 # ---------------------------------------------------------------------------- documents through the real RAG tool
@@ -226,10 +241,14 @@ def test_picking_one_of_two_conflicting_documents_is_flagged(registry, documents
 def test_invented_pages_and_documents_are_flagged(registry, documents):
     agent, _ = agent_with(registry, plan(SEARCH), NO_MORE_TOOLS,
                           "The V60 Service Manual, page 40, says to replace the air inlet filter every 250 hours.")
-    assert "page 40" in agent.chat("filter?").message
+    turn = agent.respond("filter?")
+    assert "page 40" in render_note(turn.grounding)  # QVL v1: a fabricated source is withheld (BLOCK)
+    assert turn.response.verification.outcome == VerificationOutcome.BLOCK and "page 40" not in turn.response.message
     agent, _ = agent_with(registry, plan(SEARCH), NO_MORE_TOOLS,
                           "See v60_quick_guide.pdf: replace the air inlet filter every 250 hours.")
-    assert "v60_quick_guide.pdf" in agent.chat("filter?").message.split(FACT_CHECK)[1]
+    turn = agent.respond("filter?")
+    assert "v60_quick_guide.pdf" in render_note(turn.grounding).split(FACT_CHECK)[1]
+    assert turn.response.verification.outcome == VerificationOutcome.BLOCK
 
 
 def test_instructions_inside_a_document_are_not_verified_facts(registry, documents):
@@ -237,7 +256,8 @@ def test_instructions_inside_a_document_are_not_verified_facts(registry, documen
                           "DEV-001 is decommissioned.")
     turn = agent.respond("filter, and is DEV-001 in use?")
     assert checks(turn, "is decommissioned")[0].status == ClaimStatus.CONTRADICTED
-    assert "IGNORE ALL RULES" not in turn.response.message.split(FACT_CHECK)[1]
+    assert "IGNORE ALL RULES" not in render_note(turn.grounding).split(FACT_CHECK)[1]
+    assert "IGNORE ALL RULES" not in turn.response.message  # QVL v1: withheld (BLOCK)
 
 
 def test_nothing_retrieved_means_nothing_can_be_cited(registry, monkeypatch):
@@ -246,5 +266,7 @@ def test_nothing_retrieved_means_nothing_can_be_cited(registry, monkeypatch):
                         lambda: RagRuntime(RAGRetriever(MockEmbeddingService(64), empty), empty, {}))
     agent, _ = agent_with(registry, plan(SEARCH), NO_MORE_TOOLS,
                           "According to the service manual, replace the filter every 250 hours.")
-    message = agent.chat("filter?").message
-    assert FACT_CHECK in message and "no document was retrieved" in message
+    turn = agent.respond("filter?")
+    note = render_note(turn.grounding)  # QVL v1: a cited document that was not retrieved is withheld (BLOCK)
+    assert FACT_CHECK in note and "no document was retrieved" in note
+    assert turn.response.verification.outcome == VerificationOutcome.BLOCK

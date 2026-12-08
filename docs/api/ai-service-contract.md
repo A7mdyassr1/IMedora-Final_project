@@ -98,7 +98,9 @@ own hospital (never widened).
   "agent_name": "chatbot",
   "message": "The ICU ventilator is active. It was last serviced on 2026-10-02.",
   "response": {"message": "…", "source_type": "structured_data", "sources": ["get_device"],
-               "data_available": true, "issues": []},
+               "data_available": true, "issues": [],
+               "verification": {"outcome": "PASS", "checked": true, "rule_ids": [], "checks_evaluated": 2,
+                                "policy_version": "qvl-1.0", "verified_at": "2026-12-08T10:00:00Z"}},
   "error_code": null,
   "error_message": null
 }
@@ -107,13 +109,13 @@ own hospital (never widened).
 `status` may also be `NOT_FOUND` or `DATA_CONFLICT` with HTTP 200 (an answer that says so). Extra fields are
 ignored. The reply is read up to 256 KiB.
 
-**What the backend makes of it** (the app contract of `POST /api/v1/ai/chat` is unchanged):
+**What the backend makes of it** (the app contract of `POST /api/v1/ai/chat` is unchanged apart from the additive `verification` field, §4.2):
 
 | AI service | Backend → app |
 |---|---|
-| `200` with `response` | `200 {text: response.message, follow_ups: [], source_type, data_available}` |
-| `200` with only `message` | `200 {text: message, follow_ups: [], source_type: "unavailable", data_available: false}` |
-| `403` (`DENIED`: a data access outside the signed scope) | `200` with a fixed backend text ("outside the data your account may see"), `source_type: "unavailable"`, `data_available: false` |
+| `200` with `response` | `200 {text: response.message, follow_ups: [], source_type, data_available, verification}` - `verification` as the AI sent it, `text` unchanged; none or unreadable → `REVIEW_REQUIRED` / `QVL-SYS-003` and the backend's "has not been verified" notice appended to `text` (§4.2) |
+| `200` with only `message` | `200 {text: message + notice, follow_ups: [], source_type: "unavailable", data_available: false, verification: REVIEW_REQUIRED / QVL-SYS-003}` |
+| `403` (`DENIED`: a data access outside the signed scope) | `200` with a fixed backend text ("outside the data your account may see"), `source_type: "unavailable"`, `data_available: false`, `verification: PASS, checked: false, QVL-SYS-001` |
 | unreachable, timeout, or any `5xx` (`502` tool error, `503` busy / timeout / not ready / replay storage full) | `503 ai_unavailable` |
 | `401` (context refused: keys, issuer, audience, expiry or replay) | `502 ai_bad_response`, logged as a configuration error |
 | any other status (`400`, `404`, `413`, `415`, `3xx`; redirects are not followed) or an unusable reply | `502 ai_bad_response` |
@@ -122,6 +124,61 @@ The AI service's body and error text never reach the app (the 403 text is the ba
 logs only the status code, the error type and which reply fields were invalid - never their values, the
 question, the history, the answer or the signed context. `follow_ups` stays `[]`: the AI does not suggest
 follow-up questions yet.
+
+### 4.2 Verification (QVL v1, additive)
+
+Every chatbot reply carries `response.verification` - the outcome of the AI's deterministic Quality & Verification
+Layer (rules, limits and the future report contract: `docs/ai/quality-verification-layer.md`). It holds codes and
+counts only, never answer text or record values:
+
+| Field | Meaning |
+|---|---|
+| `outcome` | `PASS` - every claim the deterministic checks can evaluate passed (not a guarantee that every statement is correct). `REVIEW_REQUIRED` - the answer is shown with an "has not been verified" notice appended to `message`; a person must confirm it. `BLOCK` - the generated answer was withheld: `message` is a fixed text, `sources` and `issues` are empty, `source_type: "unavailable"`, `data_available: false`. |
+| `checked` | `true` when the claim-by-claim check ran on the model's reply and completed. A fixed message is `PASS` with `checked: false` (`QVL-SYS-001`); an Arabic or mixed reply is `REVIEW_REQUIRED` with `checked: false` (`QVL-GRD-010`). |
+| `rule_ids` | The rules that applied (`QVL-SCP-*` scope, `QVL-GRD-*` grounding, `QVL-DAT-*` data, `QVL-OUT-*` output, `QVL-SYS-*` system). |
+| `checks_evaluated` | Number of claim checks evaluated. |
+| `policy_version` | `qvl-1.0`. |
+| `verified_at` | UTC time of the decision (the backend's own fallbacks have none). |
+
+Compatibility: the field is optional in the AI's schema and additive in the app's (`AiChatResponse.verification`);
+every other field keeps its meaning, so clients that ignore it behave as before (a `REVIEW_REQUIRED` notice and a
+`BLOCK` text are inside `message`).
+
+**Which responses carry `verification`.**
+
+| Response | `verification` |
+|---|---|
+| AI service `200` with `response` (a chatbot answer: `status` `SUCCESS` or `DATA_CONFLICT`) | **Required.** The current AI service always sets it. |
+| App `200 /ai/chat` answer (`AiChatResponse`) | **Always present**: the AI's, or one set by the backend (rows below). |
+| AI `403` → the backend's fixed "outside the data your account may see" answer | Set by the backend: `PASS`, `checked: false`, `QVL-SYS-001` (a fixed text written in code). |
+| Any HTTP error - AI `400`/`401`/`408`/`413`/`415`/`502`/`503`/timeout and the backend's `401`/`403 department_required`/`404`/`422`/`502 ai_bad_response`/`503 ai_unavailable` | **Exempt.** An error body (`{"error": {"code", "message"}}`, `app/core/exceptions.py` `error_body`) holds no answer, so there is nothing to verify; it has no `text` and no `verification` and can never be read as a `PASS` answer. |
+
+Orchestrator refusals, timeouts and exceptions, request validation and context failures, and chatbot failures
+(including its fixed "will not guess" message) are always HTTP errors from the AI service, never `200`
+(`ai/service/app.py` `_STATUS_HTTP`: `200` only for `SUCCESS`, `NOT_FOUND`, `DATA_CONFLICT`); the backend can reach
+only the chatbot, as it never sends `agent`.
+
+**Missing or unreadable verification (backend fallback).** A `200` answer without a readable verification - an AI
+service older than QVL v1, a `200` with only `message`, or a verification the backend cannot read (unknown outcome
+such as the reserved `CORRECT`, non-strict types such as `"checked": "yes"`, malformed rule ids, a policy version
+over 32 characters, an invalid time) - is reported as `REVIEW_REQUIRED` / `QVL-SYS-003`, never `PASS`. The answer
+is still delivered, and the backend appends this fixed notice to `text` (`ai_client.py` `UNVERIFIED_NOTICE`, the same
+wording as the AI's own notice; Arabic first, then English, when the answer contains Arabic script):
+
+> Verification (added automatically): REVIEW REQUIRED - this answer has not been verified: it could not be fully
+> checked against IMedora's records and sources. Confirm the details in IMedora before acting on them.
+
+It is added once (not when `text` already contains it) and only on this fallback: an answer with a readable
+verification - `PASS`, `REVIEW_REQUIRED` (which already ends with the AI's notice) or `BLOCK` (already a fixed text)
+- is forwarded with `text` exactly as the AI sent it. All other fields keep their values.
+
+**Error body vs. `REVIEW_REQUIRED` answer.** A `REVIEW_REQUIRED` answer is a `200` with `text` (ending with the notice)
+and `verification.outcome: "REVIEW_REQUIRED"`: show it, marked unverified. An error body is a non-`200` with
+`error.code` and `error.message` and no `text`: there is no answer to show. A client must not treat a missing
+`verification` on a `200` as `PASS` (the backend never sends one), nor an error as an answer.
+
+The backend logs only the outcome (`verification=<OUTCOME>` on the `AI chat` line) and, for an unreadable
+verification, which fields were invalid - never their values or the answer.
 
 ### 4.1 AI side only: the Arabic Proofreading Agent (not used by the backend)
 
@@ -345,6 +402,9 @@ contract in [`../ai/rag-retrieval.md` §4](../ai/rag-retrieval.md) exists. Behav
 - Keep the AI service on the internal network.
 
 ### 7.8 Examples (synthetic)
+
+These replies were captured before QVL v1; a current AI service adds `response.verification` to each chatbot reply
+(§4.2). Everything else is unchanged.
 
 Signed context payload, before signing (`organization_permissions` here also hold `instructions:proofread`, which
 the backend does not grant today):

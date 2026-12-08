@@ -152,7 +152,11 @@ Extra fields the app can ignore: `reported_by`, `assignees`, `hospital_id`, `is_
 
 Also returned, for showing how far to trust the answer:
 - `source_type`: `structured_data`, `general_knowledge`, `rag_document`, `mixed` or `unavailable`;
-- `data_available`: `false` when the answer says the data does not exist.
+- `data_available`: `false` when the answer says the data does not exist;
+- `verification` (additive, QVL v1): `outcome` `PASS`, `REVIEW_REQUIRED` (the text ends with a "has not been
+  verified" notice) or `BLOCK` (the generated answer was withheld; the text is a fixed message), plus `checked`,
+  `rule_ids`, `checks_evaluated`, `policy_version`, `verified_at`. The app does not read it yet; `text` alone stays
+  safe to show. Details: [`ai-service-contract.md`](ai-service-contract.md) §4.2.
 
 The app never talks to the AI service and never holds an AI key. The backend's side of the AI service is described in [`ai-service-contract.md`](ai-service-contract.md).
 

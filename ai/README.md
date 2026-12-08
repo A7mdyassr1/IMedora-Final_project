@@ -527,6 +527,16 @@ More (one component, type check, opt-in local real-model tests): [docs/ai/README
   - httpx log lines no longer carry query strings, whatever the entry point.
   - Tests: `test_arabic_proofreading.py` (57), `test_rag_integrity.py` (11),
     `test_local_llm.py` (14), `test_ai_log_redaction.py` (7), `test_retrieval_smoke.py` (2).
+- **Quality & Verification Layer, QVL v1 (2026-12-08):** `ai/quality/` gives every chatbot
+  reply a deterministic outcome - `PASS`, `REVIEW_REQUIRED` (reply shown with a "has not been
+  verified" notice) or `BLOCK` (reply withheld, fixed message) - from the existing grounding
+  results, consistency issues and a re-check of every evidence record's hospital/organization
+  scope against the signed context. Worst rule wins; versioned rule catalogue (`qvl-1.0`,
+  `QVL-*` ids); no model, backend or tool call; fails closed. Additive
+  `ChatResponse.verification`, forwarded by the backend (missing -> `REVIEW_REQUIRED`).
+  `docs/ai/quality-verification-layer.md`. Tests: `test_qvl_rules.py`, `test_qvl_scope.py`,
+  `test_qvl_gate.py`, `test_qvl_chatbot.py`, `test_qvl_contract.py`; baseline plugin
+  `ai/tests/qvl_baseline.py`.
 - **Phase AI-11 – AI-12 (next):** Knowledge, Analytics and Report agents;
   orchestrator routing by intent.
 - **Phase AI-13:** evaluation framework.

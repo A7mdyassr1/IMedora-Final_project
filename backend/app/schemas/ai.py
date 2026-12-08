@@ -2,19 +2,23 @@
 
 The request is the mobile app's `AiRequest` (question, device it was asked from, conversation so far);
 the response is its `AiReply` (`text`, `follow_ups`) plus how far to trust the answer (`source_type`,
-`data_available`; team decision 2026-11-26), which the AI design requires on every answer.
+`data_available`; team decision 2026-11-26), which the AI design requires on every answer, and - additive, QVL v1 -
+`verification`: the AI service's deterministic verification outcome (docs/ai/quality-verification-layer.md).
 
 Limits come from the settings (AI_QUESTION_MAX_CHARS, AI_HISTORY_MAX_MESSAGES,
 AI_HISTORY_MESSAGE_MAX_CHARS) and are checked here, so an oversized request is a normal 422.
 """
 import uuid
-from typing import List, Literal, Optional
+from datetime import datetime
+from typing import List, Literal, Optional, Tuple
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.core.config import get_settings
 
 SourceType = Literal["structured_data", "general_knowledge", "rag_document", "mixed", "unavailable"]
+VerificationOutcome = Literal["PASS", "REVIEW_REQUIRED", "BLOCK"]
+QVL_POLICY_VERSION = "qvl-1.0"   # the AI's rule catalogue (ai/quality/rules.py) that the backend's own codes come from
 
 
 class AiChatMessage(BaseModel):
@@ -59,6 +63,28 @@ class AiChatRequest(BaseModel):
         return value
 
 
+class AiVerification(BaseModel):
+    """QVL v1: codes and counts only - never answer text or record values."""
+    model_config = ConfigDict(frozen=True)   # the fallbacks below are shared instances
+
+    outcome: VerificationOutcome = Field(
+        description="`PASS`: every claim the automatic checks can evaluate passed (not a guarantee that every "
+                    "statement is correct). `REVIEW_REQUIRED`: shown with an unverified notice; a person must confirm "
+                    "it. `BLOCK`: the generated answer was withheld and `text` is a fixed message.")
+    checked: bool = Field(description="False when no claim-by-claim check ran (a fixed message, an Arabic answer, "
+                                      "or no verification from the AI service).")
+    rule_ids: Tuple[str, ...] = Field(description="The verification rules that applied (e.g. `QVL-GRD-001`).")
+    checks_evaluated: int = Field(ge=0, description="How many claim checks were evaluated.")
+    policy_version: str = Field(description="Version of the rule catalogue.")
+    verified_at: Optional[datetime] = Field(default=None, description="When the AI service verified the answer.")
+
+
+VERIFICATION_MISSING = AiVerification(outcome="REVIEW_REQUIRED", checked=False, rule_ids=("QVL-SYS-003",),
+                                      checks_evaluated=0, policy_version=QVL_POLICY_VERSION)
+BACKEND_FIXED_MESSAGE = AiVerification(outcome="PASS", checked=False, rule_ids=("QVL-SYS-001",), checks_evaluated=0,
+                                       policy_version=QVL_POLICY_VERSION)
+
+
 class AiChatResponse(BaseModel):
     text: str = Field(description="The answer, ready to show.")
     follow_ups: List[str] = Field(description="Suggested next questions (may be empty).")
@@ -66,3 +92,6 @@ class AiChatResponse(BaseModel):
                                                 "general device knowledge, retrieved documents, a mix, or "
                                                 "`unavailable` when the needed data does not exist.")
     data_available: bool = Field(description="False when the answer had to say that the data is not available.")
+    verification: AiVerification = Field(
+        description="Additive (QVL v1): how the answer was verified. An AI service that sends none (an older "
+                    "version) is reported as `REVIEW_REQUIRED` (`QVL-SYS-003`), never `PASS`.")

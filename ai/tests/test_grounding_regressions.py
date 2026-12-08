@@ -464,8 +464,11 @@ def test_english_replies_are_still_checked():
 def test_arabic_reply_through_the_chatbot_keeps_the_public_contract():
     agent = agent_with(plan(("get_device_profile", {"device_id": "dev-004"})), NO_MORE_TOOLS, "الجهاز DEV-004 نشط.")
     turn = agent.respond("هل الجهاز DEV-004 يعمل؟")
-    assert set(ChatResponse.model_fields) == {"message", "source_type", "sources", "data_available", "issues"}
+    assert set(ChatResponse.model_fields) == {"message", "source_type", "sources", "data_available", "issues",
+                                              "verification"}  # QVL v1: one additive field
     assert turn.response.message.startswith("الجهاز DEV-004 نشط.")
+    assert turn.response.verification.outcome.value == "REVIEW_REQUIRED"  # Arabic: never verified, never PASS
+    assert turn.response.verification.checked is False
     assert AR_NOTE in turn.response.message and EN_NOTE in turn.response.message
     assert "Fact check (added automatically)" not in turn.response.message
     assert getattr(turn.grounding, "checked", None) is False

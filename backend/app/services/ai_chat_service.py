@@ -12,7 +12,8 @@ Order of work:
 4. The database connection is released BEFORE waiting for the AI service (a chat may take seconds;
    holding a pool connection per open chat could exhaust the pool).
 5. The AI service's reply is mapped to the app's shape: `message` → `text`, plus `follow_ups`,
-   `source_type` and `data_available`.
+   `source_type`, `data_available` and (additive, QVL v1) `verification` - REVIEW_REQUIRED when the AI service
+   sent none (ai_client.py), never PASS.
 
 Decision 7 (the AI service reads hospital data by calling this API back as the caller): when
 AI_DATA_CALLBACKS_ENABLED is on and the caller has hospital data in their signed context (not department users),
@@ -21,7 +22,7 @@ budget, sent in `X-IMedora-Data-Token`, and REVOKED as soon as the AI service ha
 rules every callback must pass: app/core/ai_data_access.py. With the setting off, no token leaves the backend.
 
 Logging (condition 5): metadata only (user, role, whether a device was given, sizes, outcome,
-duration). Never the question, the history, the answer, the signed context or a key. Chat changes no
+duration, verification outcome). Never the question, the history, the answer, the signed context or a key. Chat changes no
 data, so it writes no audit row.
 """
 import logging
@@ -55,6 +56,7 @@ class AiChatService:
         started = time.monotonic()
         user_id, role = user.id, user.role.name
         outcome = "internal_error"
+        verification = "-"
         data_jti: Optional[str] = None
         try:
             if req.device_id is not None:                              # 1.
@@ -87,9 +89,10 @@ class AiChatService:
             }
             self.db.rollback()                                         # 4. read only so far: nothing lost
             reply = self.client.chat(payload, caller, data_token=data_token)
-            outcome = "ok"
+            outcome, verification = "ok", reply.verification.outcome
             return AiChatResponse(text=reply.message, follow_ups=reply.follow_ups,  # 5.
-                                  source_type=reply.source_type, data_available=reply.data_available)
+                                  source_type=reply.source_type, data_available=reply.data_available,
+                                  verification=reply.verification)
         except AppError as exc:
             outcome = exc.code
             raise
@@ -99,6 +102,6 @@ class AiChatService:
                 data_calls = get_ledger().calls_made(data_jti)
                 get_ledger().revoke(data_jti)  # the token dies with the chat request that minted it
             logger.info("AI chat user_id=%s role=%s device=%s question_chars=%s history=%s outcome=%s duration_ms=%s "
-                        "ai_data_reads=%s", user_id, role, req.device_id is not None, len(req.question),
-                        len(req.history), outcome, round((time.monotonic() - started) * 1000),
-                        "off" if data_calls is None else data_calls)
+                        "ai_data_reads=%s verification=%s", user_id, role, req.device_id is not None,
+                        len(req.question), len(req.history), outcome, round((time.monotonic() - started) * 1000),
+                        "off" if data_calls is None else data_calls, verification)

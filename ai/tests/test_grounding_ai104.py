@@ -19,13 +19,15 @@ import pytest
 
 from ai.agents.catalog import build_agent_registry
 from ai.agents.orchestrator import Orchestrator
-from ai.grounding import ClaimStatus
+from ai.agents.chatbot import ChatbotAgent
+from ai.grounding import ClaimStatus, render_note
 from ai.integration.handler import AIRequestHandler
 from ai.security.testing import grant
 from ai.services.data.mock_provider import MockDataProvider
 from ai.services.llm.mock_llm import MockLLMService
 from ai.tests.test_grounding import DEVICE, ISSUER, OTHER_DEVICE, REGISTRY, ground, ok, profile, status, ticket
 from ai.tools.registry import build_registry
+from ai.quality.gate import BLOCKED_MESSAGE, REVIEW_NOTICE
 
 FACT_CHECK = "Fact check (added automatically):"
 H1_ONLY = ISSUER.trusted(hospitals=[grant("h1")])
@@ -189,6 +191,14 @@ def _answer(reply, plan_calls, context=None):
     return handler.handle({"question": "Status?"}, token).public_dict()
 
 
+def _internal_note(reply, plan_calls):
+    """QVL v1 withholds a contradicted reply (BLOCK); its AI-10 note is still produced and is checked here."""
+    plan = json.dumps({"tool_calls": [{"tool": t, "arguments": a} for t, a in plan_calls]})
+    llm = MockLLMService(responses=[plan, '{"tool_calls": []}', reply])
+    turn = ChatbotAgent(llm, build_registry(MockDataProvider()), context=ISSUER.trusted()).respond("Status?")
+    return render_note(turn.grounding) or ""
+
+
 def _note_lines(message):
     note = message.split(FACT_CHECK, 1)[1] if FACT_CHECK in message else ""
     return [line for line in note.splitlines() if line.startswith("- ")]
@@ -209,17 +219,26 @@ def test_t3_every_flagged_claim_is_marked_in_the_final_answer_with_its_real_stat
     out = _answer(reply, [("get_open_tickets", {}), ("get_device_profile", {"device_id": "dev-004"}),
                           ("get_device_profile", {"device_id": "dev-007"})])
     message = out["message"]
-    assert message.startswith(reply)            # the model's text is kept as written (no rewriting)
-    lines = _note_lines(message)
+    if wording == "does not match the evidence":  # QVL v1: contradicted -> withheld, never shown with a warning
+        assert out["response"]["verification"]["outcome"] == "BLOCK" and message == BLOCKED_MESSAGE
+        lines = _note_lines(_internal_note(reply, [("get_open_tickets", {}),
+                                                   ("get_device_profile", {"device_id": "dev-004"}),
+                                                   ("get_device_profile", {"device_id": "dev-007"})]))
+    else:
+        assert out["response"]["verification"]["outcome"] == "REVIEW_REQUIRED" and message.endswith(REVIEW_NOTICE)
+        assert message.startswith(reply)            # the model's text is kept as written (no rewriting)
+        lines = _note_lines(message)
     assert lines and any(wording in line for line in lines), lines
     assert not any("verified:" in line and "could not" not in line for line in lines)
 
 
 def test_t3_several_flagged_claims_each_get_a_line():
     reply = "DEV-004 is active. DEV-007 is operational. DEV-004 and DEV-007 have 2 open tickets."
-    out = _answer(reply, [("get_open_tickets", {}), ("get_device_profile", {"device_id": "dev-004"}),
-                          ("get_device_profile", {"device_id": "dev-007"})])
-    lines = _note_lines(out["message"])
+    calls = [("get_open_tickets", {}), ("get_device_profile", {"device_id": "dev-004"}),
+             ("get_device_profile", {"device_id": "dev-007"})]
+    out = _answer(reply, calls)
+    assert out["response"]["verification"]["outcome"] == "BLOCK" and out["message"] == BLOCKED_MESSAGE  # QVL v1
+    lines = _note_lines(_internal_note(reply, calls))
     assert len(lines) == 3, lines
     assert any("does not match" in l for l in lines) and any("could not be verified" in l for l in lines) \
         and any("is ambiguous" in l for l in lines)
@@ -230,5 +249,5 @@ def test_t3_the_public_contract_is_unchanged_and_tenants_stay_isolated():
                   [("get_open_tickets", {}), ("get_device_profile", {"device_id": "dev-004"}),
                    ("get_device_profile", {"device_id": "dev-005"})], context="h1")
     assert set(out) == {"correlation_id", "status", "agent_name", "message", "response", "error_code", "error_message"}
-    assert set(out["response"]) == {"message", "source_type", "sources", "data_available", "issues"}
+    assert set(out["response"]) == {"message", "source_type", "sources", "data_available", "issues", "verification"}
     assert any("could not be verified" in line for line in _note_lines(out["message"]))

@@ -59,6 +59,7 @@ from ai.grounding.grounder import detect_language
 from ai.tools.rag_tools.rag_tools import indexed_document_names, search_key
 from ai.models.agent import AgentResult, ExecutionStatus, ToolErrorCode, ToolResult
 from ai.models.chat import ChatMessage, ChatResponse, ChatRole, ResponseIssue, SourceType
+from ai.quality import verify_reply
 from ai.services.llm.base import LLMService
 from ai.services.llm.budget import ContextBudget, PromptBudgetExceeded, estimate_tokens
 from ai.services.llm.common import structured_instruction
@@ -324,15 +325,24 @@ class ChatbotAgent:
                     note = f"{INCOMPLETE_REPLY_NOTE_AR}\n{note}"
                 message = f"{message}\n\n{note}"
 
+        # QVL v1 (ai/quality/): a deterministic outcome from the results above; nothing here asks the model again
+        arabic = (grounding is not None and grounding.language != "en") or detect_language(question) != "en"
+        decision = verify_reply(message, grounding=grounding, issues=issues, results=results, trusted=self.context,
+                                incomplete=incomplete, system_message=failed, arabic=arabic,
+                                incomplete_warning=INCOMPLETE_GROUNDING_WARNING)
         logger.info(
             "chatbot tools=%s source_type=%s data_available=%s issues=%s retrieval_failed=%s grounding=%s route=%s "
-            "incomplete=%s",
+            "incomplete=%s verification=%s",
             [r.tool_name for r in results], source_type.value, available, [i.code.value for i in issues], failed,
             grounding.summary() if grounding else None,  # counts only: no reply text, no evidence values
-            route, incomplete,
+            route, incomplete, decision.summary.outcome.value,
         )
-        response = ChatResponse(message=message, source_type=source_type, sources=sources,
-                                data_available=available, issues=issues)
+        if decision.withheld:  # BLOCK: a fixed text; nothing from the withheld reply or its data is returned
+            response = ChatResponse(message=decision.message, source_type=SourceType.unavailable, sources=[],
+                                    data_available=False, issues=[], verification=decision.summary)
+        else:
+            response = ChatResponse(message=decision.message, source_type=source_type, sources=sources,
+                                    data_available=available, issues=issues, verification=decision.summary)
         return ChatTurn(response, results, retrieval_failed=failed, grounding=grounding, incomplete=incomplete)
 
     def run(self, question: str, device_id: Optional[str] = None, history: Sequence[ChatMessage] = ()) -> AgentResult:
