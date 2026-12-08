@@ -27,6 +27,16 @@ B8 adds one type for administrators (the mobile app shows unknown types as `othe
                               that can sign in (no e-mail service)       account itself and admins who still have
                                                                          an unread request for that account
 
+B13 adds three types for the biomedical team (engineers and technicians of the device's hospital):
+    risk_level_changed    a risk assessment (new or corrected) changes the   in the assessment's transaction;
+                          device's current risk level                        never the assessor
+    maintenance_due       an active schedule is due within REMINDER_DAYS_    by the reminders job
+                          AHEAD days, and again once it is overdue           (scripts/run_reminders.py)
+    qa_due                the latest QA record of a device and type is due   by the reminders job
+                          within REMINDER_DAYS_AHEAD days, and once overdue
+Reminders are sent once per due date and stage (due soon / overdue) per user, whether or not the user
+read the first one; a new due date (after the work is done) starts again.
+
 Rules:
 - Nobody is notified about their own action (a reporter who cancels, a technician who takes a
   ticket); the reporter's "request received" confirmation is the one exception, as in the mobile app.
@@ -63,6 +73,9 @@ TICKET_STATUS_CHANGED = "ticket_status_changed"
 TICKET_RESOLVED = "ticket_resolved"
 DEVICE_ALERT = "device_alert"
 PASSWORD_RESET_REQUESTED = "password_reset_requested"
+RISK_LEVEL_CHANGED = "risk_level_changed"  # B13
+MAINTENANCE_DUE = "maintenance_due"        # B13
+QA_DUE = "qa_due"                          # B13
 TYPES = (TICKET_CREATED, TICKET_ASSIGNED, TICKET_STATUS_CHANGED, TICKET_RESOLVED, DEVICE_ALERT)
 
 BIOMEDICAL_TEAM = (Role.BIOMEDICAL_ENGINEER.value, Role.TECHNICIAN.value)
@@ -128,6 +141,21 @@ class Notifier:
         waiting = self.repo.unread_of(PASSWORD_RESET_REQUESTED, body, admins)
         return len(self._send(None, user.organization_id, [a for a in admins if a != user.id and a not in waiting],
                               PASSWORD_RESET_REQUESTED, title, body))
+
+    # ---- devices: risk and reminders (B13) -------------------------------------------------------------
+    def risk_level_changed(self, actor_id: uuid.UUID, device: Device, before, after) -> None:
+        def level(v):
+            return v.value if v is not None else "not assessed"
+        team = self.repo.hospital_staff(device.organization_id, device.hospital_id, BIOMEDICAL_TEAM)
+        self._send(actor_id, device.organization_id, team, RISK_LEVEL_CHANGED, "Risk level changed",
+                   f"{_device_label(device)}: risk level {level(before)} -> {level(after)}.")
+
+    def reminder(self, device: Device, kind: str, title: str, body: str) -> int:
+        """A due / overdue reminder for the device's biomedical team, sent by the system (no actor) once
+        per text and user: users who already received this exact reminder (read or not) are skipped."""
+        team = self.repo.hospital_staff(device.organization_id, device.hospital_id, BIOMEDICAL_TEAM)
+        sent = self.repo.received(kind, body, team)
+        return len(self._send(None, device.organization_id, [u for u in team if u not in sent], kind, title, body))
 
     # ---- tickets ----------------------------------------------------------------------------------------
     def ticket_created(self, actor_id: uuid.UUID, ticket: MaintenanceTicket) -> None:

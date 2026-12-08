@@ -6,6 +6,7 @@ repository-root `.env` (the same file database/ already uses). The
 database URL is a SecretStr so it can never leak through repr()/logs.
 """
 import os
+import re
 from functools import lru_cache
 from pathlib import Path
 from typing import List, Literal, Optional
@@ -16,12 +17,18 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 # backend/app/core/config.py -> parents[3] is the repository root
 REPO_ROOT = Path(__file__).resolve().parents[3]
 
+# A browser origin: scheme, host, optional port; no path, query or trailing slash (B11).
+_ORIGIN = re.compile(r"^https?://[A-Za-z0-9.\-]+(:[0-9]{1,5})?$|^https?://\[[0-9A-Fa-f:.]+\](:[0-9]{1,5})?$")
+
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
         env_file=REPO_ROOT / ".env",
         env_file_encoding="utf-8",
         extra="ignore",  # the shared .env also holds variables for other services
+        # B11: a configuration error (printed at startup, e.g. in container logs) names the setting and
+        # the rule, never the values, which include DATABASE_URL and JWT_SECRET_KEY.
+        hide_input_in_errors=True,
     )
 
     app_name: str = "IMedora API"
@@ -65,6 +72,26 @@ class Settings(BaseSettings):
     storage_dir: Path = REPO_ROOT / "storage" / "attachments"
     max_upload_mb: int = Field(default=5, ge=1, le=50)
 
+    # Data import (B12, Master Prompt §36). A preview is kept on the server until it is confirmed,
+    # discarded or expires. Every API worker must see the same folder (one container: any folder).
+    import_dir: Path = REPO_ROOT / "storage" / "imports"
+    import_max_mb: int = Field(default=5, ge=1, le=50)
+    import_max_rows: int = Field(default=5000, ge=1, le=50000)
+    import_preview_ttl_minutes: int = Field(default=30, ge=1, le=1440)
+
+    # Profile pictures (B14): one file per user, named by the user's id, kept apart from business
+    # attachments (its own folder; its own volume in compose). Persistent: back it up with attachments.
+    avatar_dir: Path = REPO_ROOT / "storage" / "avatars"
+    avatar_max_mb: int = Field(default=2, ge=1, le=10)
+
+    # Reminders job (B13): maintenance and QA due within this many days are announced (and again once
+    # overdue). Read by scripts/run_reminders.py, not by the API.
+    reminder_days_ahead: int = Field(default=7, ge=0, le=90)
+
+    # B13: the interactive API documentation (/docs, /redoc, /openapi.json). On by default; turn it off
+    # where the API is reachable by people who should not browse its endpoints.
+    api_docs_enabled: bool = True
+
     # AI assistant proxy (B9). The AI service runs on the internal network. Every request carries a
     # context signed with the backend's Ed25519 PRIVATE key (AI-11.2 contract, app/core/ai_context.py);
     # the AI service holds the matching public key (its AI_AUTH_PUBLIC_KEY_FILE).
@@ -100,6 +127,16 @@ class Settings(BaseSettings):
             raise ValueError("JWT_SECRET_KEY must be at least 32 characters (see .env.example)")
         return value
 
+    @field_validator("cors_origins")
+    @classmethod
+    def _cors_origins_are_origins(cls, value: str) -> str:
+        # B11: a typo such as a trailing slash silently blocks the web frontend, because browsers
+        # compare origins exactly. Refuse anything that is not an origin (or the wildcard).
+        for origin in (o.strip() for o in value.split(",")):
+            if origin and origin != "*" and not _ORIGIN.match(origin):
+                raise ValueError(f"CORS_ORIGINS: {origin!r} is not an origin (scheme://host[:port], no path)")
+        return value
+
     @field_validator("ai_service_url", mode="before")
     @classmethod
     def _http_url(cls, value):
@@ -108,6 +145,13 @@ class Settings(BaseSettings):
         if value is not None and not value.startswith(("http://", "https://")):
             raise ValueError("AI_SERVICE_URL must start with http:// or https://")
         return value
+
+    @model_validator(mode="after")
+    def _no_wildcard_cors_in_production(self):
+        # B11: a production deployment lists the hospital's web origin(s) explicitly.
+        if self.app_env == "production" and "*" in self.cors_origins_list:
+            raise ValueError("CORS_ORIGINS must list explicit origins when APP_ENV=production (no '*')")
+        return self
 
     @model_validator(mode="after")
     def _ai_key_with_url(self):
@@ -121,6 +165,14 @@ class Settings(BaseSettings):
     @property
     def max_upload_bytes(self) -> int:
         return self.max_upload_mb * 1024 * 1024
+
+    @property
+    def avatar_max_bytes(self) -> int:
+        return self.avatar_max_mb * 1024 * 1024
+
+    @property
+    def import_max_bytes(self) -> int:
+        return self.import_max_mb * 1024 * 1024
 
     @property
     def cors_origins_list(self) -> List[str]:

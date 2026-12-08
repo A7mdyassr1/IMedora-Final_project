@@ -6,6 +6,7 @@ RESTRICT foreign keys). The backend does NOT re-implement them; it lets the
 database decide and only maps the constraint NAME to a human message here.
 Unknown constraints fall back to a generic message - raw SQL text never reaches clients.
 """
+import traceback
 from typing import Optional, Tuple
 
 from sqlalchemy.exc import DBAPIError, IntegrityError
@@ -93,3 +94,26 @@ def describe_trigger_error(exc: DBAPIError) -> Optional[Tuple[int, str, str]]:
         if function in context:
             return 409, code, message
     return 409, "conflict", "The change was rejected by a database rule."
+
+
+def log_summary(exc: BaseException) -> str:
+    """What may be logged about a database error: its type, SQLSTATE and constraint name.
+
+    Not the error's text: PostgreSQL's message and DETAIL can repeat the values of the statement (for
+    example `Key (email)=(...) already exists`, or `invalid input syntax for type uuid: "..."`), which
+    may be what a user typed (B8 review R1 / R4; B11). The engine also hides the statement's
+    parameters (hide_parameters), so neither path shows them."""
+    orig = getattr(exc, "orig", None)
+    parts = [type(exc).__name__]
+    sqlstate = getattr(orig, "pgcode", None)
+    if sqlstate:
+        parts.append(f"SQLSTATE {sqlstate}")
+    constraint = getattr(getattr(orig, "diag", None), "constraint_name", None)
+    if constraint:
+        parts.append(f"constraint {constraint}")
+    return ", ".join(parts)
+
+
+def log_stack(exc: BaseException) -> str:
+    """The error's stack without its message (see log_summary)."""
+    return "".join(traceback.format_tb(exc.__traceback__)).rstrip()

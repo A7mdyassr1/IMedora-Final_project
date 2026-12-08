@@ -39,3 +39,5 @@ pytorch_model*.bin
 .env.*
 !.env.example
 .pytest_cache/
+/.claude/
+/integration_staging/

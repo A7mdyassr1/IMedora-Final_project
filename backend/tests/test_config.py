@@ -90,3 +90,57 @@ def test_a_missing_secrets_dir_is_refused(tmp_path, monkeypatch):
             get_settings()
     finally:
         get_settings.cache_clear()
+
+
+# ---- B11: CORS origins are checked ----------------------------------------------------------------
+@pytest.mark.parametrize("origins", [
+    "http://localhost:3000", "https://imedora.hospital.local", "http://10.0.2.2:8000",
+    "http://localhost:3000,https://imedora.example.org:8443", "*", "http://[::1]:3000", "",
+])
+def test_valid_cors_origins_are_accepted(origins):
+    assert make(database_url=URL, cors_origins=origins).cors_origins == origins
+
+
+@pytest.mark.parametrize("bad", [
+    "http://localhost:3000/", "https://imedora.example.org/app", "localhost:3000", "ftp://x.example",
+    "http://a.example,https://b.example/", "http://exa mple.org",
+])
+def test_cors_entries_that_are_not_origins_are_refused(bad):
+    with pytest.raises(ValidationError, match="CORS_ORIGINS"):
+        make(database_url=URL, cors_origins=bad)
+
+
+def test_wildcard_cors_is_refused_in_production_only():
+    with pytest.raises(ValidationError, match="explicit origins"):
+        make(database_url=URL, app_env="production", cors_origins="https://a.example,*")
+    assert make(database_url=URL, app_env="development", cors_origins="*").cors_origins_list == ["*"]
+    assert make(database_url=URL, app_env="production", cors_origins="https://a.example").cors_origins_list == [
+        "https://a.example"]
+
+
+def test_configuration_errors_never_show_the_values():
+    """B11: startup errors (container logs) name the rule, not the inputs (DATABASE_URL holds a password)."""
+    password = "Pw-should-not-appear-91f2"
+    with pytest.raises(ValidationError) as exc:
+        make(database_url=f"postgresql+psycopg2://u:{password}@db:5432/imedora", app_env="production",
+             cors_origins="*", jwt_secret_key="j" * 40)
+    text = str(exc.value)
+    assert "explicit origins" in text and password not in text and "j" * 40 not in text
+    with pytest.raises(ValidationError) as exc:
+        make(database_url=f"mysql://u:{password}@db/imedora")
+    assert "PostgreSQL URL" in str(exc.value) and password not in str(exc.value)
+
+
+def test_api_docs_can_be_turned_off(monkeypatch):
+    """B13: API_DOCS_ENABLED=false removes /docs, /redoc and /openapi.json; the API itself is unchanged."""
+    from fastapi.testclient import TestClient
+
+    from app.core.config import get_settings
+    from app.main import create_app
+
+    for enabled, expected in ((True, 200), (False, 404)):
+        monkeypatch.setattr(get_settings(), "api_docs_enabled", enabled)
+        with TestClient(create_app()) as c:
+            for path in ("/docs", "/redoc", "/openapi.json"):
+                assert c.get(path).status_code == expected, (enabled, path)
+            assert c.get("/health").status_code == 200

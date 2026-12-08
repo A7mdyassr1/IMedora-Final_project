@@ -6,7 +6,9 @@ header `X-IMedora-Context: <signed context>` (app/core/ai_context.py) and the bo
 from the signed context) and accepts each context once, so a fresh one is signed for every request.
 
 Safety rules:
-- **Timeout:** AI_SERVICE_TIMEOUT_SECONDS for every phase (connect, write, read).
+- **Timeout:** AI_SERVICE_TIMEOUT_SECONDS for every phase (connect, write, read), and (B11) as an
+  overall deadline for the whole call: a reply that trickles in slowly is cut off once the deadline has
+  passed (→ 503), so a chat never holds its worker thread much longer than the timeout.
 - **No redirects** and **no proxy settings from the environment**: the AI service is on the internal network.
 - **Request size:** the AI service refuses bodies over 256 KiB (AI_HTTP_MAX_BODY_BYTES, 413). The
   oldest history messages are dropped until the body fits; the question is never cut.
@@ -23,6 +25,7 @@ Safety rules:
 """
 import json
 import logging
+import time
 from dataclasses import dataclass
 from typing import Annotated, List, Optional, Tuple
 
@@ -121,11 +124,13 @@ class AiServiceClient:
         self._base_url = base_url.rstrip("/")
         self._signer = signer
         self._timeout = httpx.Timeout(timeout_seconds)
+        self._deadline_seconds = timeout_seconds
         self._transport = transport  # tests: httpx.MockTransport
 
     def chat(self, payload: dict, caller: CallerContext, data_token: Optional[str] = None) -> AiServiceReply:
         """`payload`: question, device_id, history. `caller`: who asks (signed into a fresh context).
         `data_token`: the Decision 7 read-only data token, sent in its own header (never in the body or a log)."""
+        deadline = time.monotonic() + self._deadline_seconds
         content = encode_request(payload)
         headers = {CONTEXT_HEADER: self._signer.token_for(**caller.__dict__), "Content-Type": "application/json"}
         if data_token is not None:
@@ -141,6 +146,8 @@ class AiServiceClient:
                             body += chunk
                             if len(body) > MAX_REPLY_BYTES:
                                 break
+                            if time.monotonic() > deadline:  # B11: overall deadline, not per read
+                                raise httpx.ReadTimeout("overall deadline passed")
         except httpx.TimeoutException as exc:
             logger.warning("AI service timed out (%s)", type(exc).__name__)
             raise AiUnavailableError()

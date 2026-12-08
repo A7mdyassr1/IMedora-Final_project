@@ -5,11 +5,17 @@
 # Two targets:
 #   runtime (default)  the API: uvicorn app.main:app, ONE worker (the Decision 7 data-token ledger and call budget
 #                      are per process - app/core/ai_data_access.py), non-root, read-only application files.
-#   migrate            one-shot `alembic upgrade head` (database/migrations), run before the API starts.
+#   migrate            one-shot `alembic upgrade head` (database/migrations), run before the API starts; alembic
+#                      comes from the exact pins in backend/requirements-migrations.txt (B11).
 #
 # Configuration comes from environment variables only: no .env is copied (/.dockerignore), no secret is baked in.
 # Required at runtime: DATABASE_URL, JWT_SECRET_KEY (32+ characters). Attachments are written to STORAGE_DIR, which
 # must be a persistent volume. The AI context signing key is mounted read-only at runtime (never in the image).
+# B12/B14: import previews (IMPORT_DIR=/data/imports, temporary) and profile pictures (AVATAR_DIR=/data/avatars,
+# persistent) are private folders of the API user; compose mounts a tmpfs and a volume there (the root is read-only).
+#
+# Builds with BuildKit (the default of Docker 23+ and Compose v2): the migration pins are bind-mounted, not copied,
+# so the image's COPY set stays exactly the four lines ai/tests/test_deployment_config.py checks.
 #
 # STATUS: written without a Docker engine on the authoring machine - not yet built or run (see
 # docs/deployment/README.md, "Runtime verification").
@@ -31,8 +37,9 @@ RUN grep -v -E '^\s*pytest(==|\s|$)' /tmp/requirements.txt > /tmp/runtime-requir
 
 # ---- one-shot migrations ----------------------------------------------------------------------------------
 FROM base AS migrate
-# database/requirements.txt range (alembic>=1.13,<2.0); pin it once a version has been tested against PostgreSQL.
-RUN pip install "alembic>=1.13,<2.0"
+# Exact pins (backend/requirements-migrations.txt: alembic, Mako), tested with the migration chain on PostgreSQL 16.
+RUN --mount=type=bind,source=backend/requirements-migrations.txt,target=/tmp/requirements-migrations.txt \
+    pip install -r /tmp/requirements-migrations.txt
 COPY alembic.ini /app/alembic.ini
 COPY database/migrations /app/database/migrations
 RUN chmod -R a-w /app
@@ -44,10 +51,14 @@ CMD ["alembic", "upgrade", "head"]
 FROM base AS runtime
 ENV APP_ENV=production \
     LOG_JSON=true \
-    STORAGE_DIR=/data/attachments
+    STORAGE_DIR=/data/attachments \
+    IMPORT_DIR=/data/imports \
+    AVATAR_DIR=/data/avatars
 COPY backend/app /app/app
 RUN chmod -R a-w /app \
-    && mkdir -p /data/attachments && chown 10002:10002 /data/attachments
+    && mkdir -p /data/attachments && chown 10002:10002 /data/attachments \
+    && mkdir -p /data/imports /data/avatars && chown 10002:10002 /data/imports /data/avatars \
+    && chmod 700 /data/imports /data/avatars
 USER 10002
 
 EXPOSE 8000

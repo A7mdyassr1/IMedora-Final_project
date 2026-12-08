@@ -1,3 +1,4 @@
+import pytest
 from sqlalchemy import create_engine, text
 
 from app.core import database
@@ -71,3 +72,71 @@ def test_connected_to_the_existing_imedora_schema(real_db_url):
     with get_engine().connect() as conn:
         assert conn.execute(text("SELECT to_regclass('public.devices')")).scalar() is not None
         assert conn.execute(text("SELECT COUNT(*) FROM alembic_version")).scalar() == 1
+
+
+def test_engine_hides_statement_parameters():
+    """B11 (B8 review R4): the application engine is created with hide_parameters."""
+    assert get_engine().hide_parameters is True
+
+
+
+@pytest.mark.parametrize("statements, logged", [
+    # DataError: PostgreSQL's message repeats the value it could not read
+    (["SELECT CAST(:v AS integer)"], "Unexpected database error (DataError, SQLSTATE 22P02)"),
+    # IntegrityError: the DETAIL line repeats the conflicting key
+    (["CREATE TEMP TABLE b11_t (email text CONSTRAINT b11_t_email_key UNIQUE)",
+      "INSERT INTO b11_t VALUES (:v)", "INSERT INTO b11_t VALUES (:v)"],
+     "Database integrity error (IntegrityError, SQLSTATE 23505, constraint b11_t_email_key)"),
+])
+def test_database_errors_are_logged_without_the_values(real_db_url, caplog, statements, logged):
+    """B11 (B8 review R4): what the global handlers log about a database error never contains the values of
+    the statement, neither from the parameters (hide_parameters) nor from PostgreSQL's own message."""
+    import logging
+
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+
+    from app.core.exceptions import register_exception_handlers
+
+    typed = "somebody.typed@b11.test"
+    probe = FastAPI()
+    register_exception_handlers(probe)
+
+    @probe.get("/probe")
+    def run():
+        with get_engine().connect() as conn:
+            for sql in statements:
+                conn.execute(text(sql), {"v": typed})
+
+    with caplog.at_level(logging.INFO):
+        r = TestClient(probe, raise_server_exceptions=False).get("/probe")
+    assert r.status_code in (409, 422, 500) and typed not in r.text
+    assert logged in caplog.text
+    assert typed not in caplog.text
+
+
+def test_server_side_operational_errors_are_logged_without_the_statement(real_db_url, caplog):
+    """A statement the server cancels raises OperationalError with PostgreSQL's text, which quotes the
+    statement as the server received it (with its values). B11: logged by type and SQLSTATE only."""
+    import logging
+
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+
+    from app.core.exceptions import register_exception_handlers
+
+    typed = "somebody.typed@b11.test"
+    probe = FastAPI()
+    register_exception_handlers(probe)
+
+    @probe.get("/probe")
+    def run():
+        with get_engine().connect() as conn:
+            conn.execute(text("SET LOCAL statement_timeout = '50ms'"))
+            conn.execute(text("SELECT pg_sleep(1), CAST(:v AS text)"), {"v": typed})
+
+    with caplog.at_level(logging.INFO):
+        r = TestClient(probe, raise_server_exceptions=False).get("/probe")
+    assert r.status_code == 503
+    assert "Database operational error (OperationalError, SQLSTATE 57014)" in caplog.text
+    assert typed not in caplog.text

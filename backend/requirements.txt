@@ -22,6 +22,14 @@ cryptography==50.0.2      # Ed25519 signing of the AI service request context (B
 # B5 (attachments, Decision 5) - tested on Python 3.11 / 3.12 / 3.13; win_amd64 wheels exist for each
 python-multipart==0.0.34  # multipart/form-data parsing for photo uploads (FastAPI UploadFile)
 Pillow==13.0.0            # checks JPEG / PNG from the content and removes EXIF / GPS metadata
+# B12 (data import) - pure-Python wheels, tested on Python 3.11 / 3.12 / 3.13
+openpyxl==3.1.5           # reads uploaded .xlsx files and writes the import templates
+et-xmlfile==2.0.0         # pulled in by openpyxl; pinned so the tested pair stays together
+defusedxml==0.7.1         # openpyxl parses the workbook XML with it when installed (no entity expansion)
+# IANA time-zone data for zoneinfo (pure data, from the CPython core team). Windows has no system zone database,
+# so without it ZoneInfo("Africa/Cairo") fails: imports fell back to today's fixed UTC offset (wrong across DST)
+# and the analytics tests could not run. Linux images also have the system tzdata; this pin makes both agree.
+tzdata==2026.6
 
 # testing
 pytest==8.4.2

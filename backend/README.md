@@ -12,7 +12,7 @@ app/
 ├── schemas/       # Request/response data schemas (validation)
 ├── services/      # Business logic, orchestration between repositories
 ├── repositories/  # Data-access layer (queries, persistence)
-├── middleware/     # Cross-cutting concerns (B5: early refusal of oversized uploads)
+├── middleware/     # Cross-cutting concerns (early refusal of oversized uploads: photos B5, imports B12)
 ├── storage/       # File storage for attachments (interface + local disk, B5)
 ├── utils/         # Generic helper functions
 └── main.py        # Application entry point / factory
@@ -51,8 +51,17 @@ Requires **Python 3.11+** (tested on 3.11, 3.12 and 3.13) and a PostgreSQL datab
 
    ```bash
    pytest                                         # unit tests only; the PostgreSQL tests are skipped
-   # Full suite: create an EMPTY database named exactly imedora_test, migrate it, then
-   TEST_DATABASE_URL=postgresql+psycopg2://<user>:<password>@localhost:5432/imedora_test pytest
+   ```
+
+   Full suite (Windows, PowerShell, from the repo root): the PostgreSQL tests run only against the disposable
+   database `imedora_integration_test` (`tests/db_guard.py` refuses every other name, including `imedora` and
+   `imedora_test`). Create and migrate it once, then run the tests through the runner, which checks the
+   database read-only first. Details: [`../docs/database/test-database-setup.md`](../docs/database/test-database-setup.md).
+
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File backend\scripts\setup_test_database.ps1          # once; asks for the postgres password
+   powershell -ExecutionPolicy Bypass -File backend\scripts\run_integration_tests.ps1 -PreflightOnly
+   powershell -ExecutionPolicy Bypass -File backend\scripts\run_integration_tests.ps1        # full suite
    ```
 
 Before relying on QR lookups against an existing database, run the read-only QR data check. It must be run **from `backend/`** (it fails from the repo root), and it needs only `DATABASE_URL`, read from the environment or the root `.env`. PostgreSQL rejects any write it might attempt.
@@ -70,6 +79,8 @@ python -m scripts.create_user --email admin@cairomed.example --full-name "Admin"
 ```
 
 Docs: `/docs`, `/redoc`. Health: `/health`, `/health/db`. Versioned prefix: `/api/v1`.
+
+**Deployment with Docker Compose:** see [`docs/deployment/README.md`](../docs/deployment/README.md) (`docker compose up -d --build` from the repository root) and the "Deployment" section below.
 
 Access rules: any logged-in user can read (always limited to their own organization). Hospitals, departments, locations and the organization itself are changed by `admin`. Devices and the device catalog (categories, manufacturers, models) are changed by `admin` or `biomedical_engineer`. Devices are never hard-deleted: `DELETE /devices/{id}` archives (decommissions) them.
 
@@ -415,6 +426,82 @@ backend mints for one chat request. Full rules: `docs/api/ai-service-contract.md
 
 **Logs:** metadata only (user, role, sizes, outcome, duration, `ai_data_reads`). Never the question, history, answer, signed context, data token or key. No audit row (a chat changes no data).
 
+## Dashboard & analytics (B10)
+
+Read-only aggregates under `/api/v1/analytics` (contract: [`docs/api/analytics.md`](../docs/api/analytics.md)):
+`overview`, `devices`, `maintenance`, `tickets`, `problem-devices`, `inventory`, `trends`.
+
+- Staff only: administrators (organization), biomedical engineers and technicians (own hospital);
+  department users get 403. `hospital_id` / `department_id` only narrow the scope; `include_archived` is
+  admin-only.
+- Metric rules are the AI package's (`ai/services/analytics/metrics.py`): failures = tickets not
+  cancelled, MTTR by resolution date, maintenance by performed date, preventive compliance by the active
+  preventive schedule. Days are the database's days.
+- Every number is a GROUP BY in PostgreSQL; each endpoint runs a fixed number of queries.
+- Tests: `tests/test_analytics_api.py` compares every endpoint, per role and filter, with an independent
+  re-implementation of the rules (`tests/analytics_oracle.py`) over a fixed dataset
+  (`tests/analytics_scene.py`), including time-zone day edges.
+
+## Deployment (B11, integrated with the AI-11.2 deployment)
+
+Guides: [`docs/deployment/README.md`](../docs/deployment/README.md) and [`docs/deployment/ai-service.md`](../docs/deployment/ai-service.md).
+
+- **Image:** `backend/Dockerfile`, built from the repository root (it carries the migrations). Python 3.13 slim, two targets: `migrate` (exact pins from `requirements-migrations.txt`, `alembic upgrade head`) and `runtime` (the API, **one uvicorn worker** - the Decision 7 data-token ledger is per process - non-root, read-only application files, `/health` healthcheck, no uvicorn access log). Writable data folders: `/data/attachments`, `/data/imports` (B12 previews, private) and `/data/avatars` (B14, private). `backend/scripts` is in the image so `run_reminders` and `setup_db_roles` can be run by hand.
+- **Compose:** `database` → `migrate` → `backend` → `ai` (internal network, signed context), secrets as files. Import previews live on a `tmpfs` (lost on restart = "preview again"), profile pictures on the `avatars` volume.
+- **Not wired yet (owner decision Q1(a), 2026-12-08):** the nginx reverse proxy (rate limits, body cap), running the API as the restricted database role, and the scheduled reminders service. `scripts/setup_db_roles.py` (`--check` verifies) and `scripts/run_reminders.py` exist and are tested, but compose does not run them.
+- **Hardening in the API:** database errors are logged by type, SQLSTATE and constraint, never with statement parameters or PostgreSQL's text (B8 review R4); `CORS_ORIGINS` must hold exact origins and no `*` in production; configuration errors never echo values; the AI chat has an overall deadline.
+- Tests: `tests/test_deployment_files.py` (image and compose files; the proxy/role/reminder-service checks are skipped while Q1(a) defers them), `tests/test_db_roles.py` (the role script, against PostgreSQL; needs a test user that may create roles).
+
+## Data import (B12)
+
+Excel (`.xlsx`) / CSV onboarding under `/api/v1/imports` (contract: [`docs/api/imports.md`](../docs/api/imports.md)):
+devices, catalog (manufacturers, categories, models), structure (departments, locations), maintenance history.
+
+- Upload → validate → preview (nothing written; kept privately on the server in `IMPORT_DIR` for
+  `IMPORT_PREVIEW_TTL_MINUTES`) → confirm → one transaction with an audit row per insert / update (old
+  and new values) and one for the import. Rows with errors block the import; if the data changed since the
+  preview, nothing is imported (409 `import_preview_outdated`).
+- Administrators and biomedical engineers (own hospital), for every import type; the structure CRUD API
+  stays admin-only.
+- Code: `app/utils/tabular.py` (safe reading), `app/services/imports/` (workflow, preview store, one module
+  per import type), `app/api/endpoints/imports.py`. Device writes reuse `DeviceService.insert` /
+  `apply_changes`; field rules reuse `DeviceCreate` / `DeviceUpdate`.
+- Dependencies: `openpyxl`, `et-xmlfile`, `defusedxml` (pure Python, pinned).
+- Tests: `tests/test_imports_unit.py` (files, values, store, limits; no database) and
+  `tests/test_imports_api.py` (every import type, errors, privacy, stale previews, simultaneous
+  confirmations, rollback, 1 000-row import; PostgreSQL).
+
+## Staff, documents, reminders, audit review (B13)
+
+Contract: [`docs/api/staff-documents-reminders-audit.md`](../docs/api/staff-documents-reminders-audit.md).
+
+- `GET /staff`: assignable technicians and engineers with their open assignments (admins: organization;
+  engineers: own hospital) — `app/services/staff_service.py`.
+- Documents (PDF, JPEG, PNG) on devices and maintenance records, through the existing attachment storage,
+  download and delete — `app/services/attachment_service.py`, PDF checks in `app/utils/documents.py`.
+- Notifications `risk_level_changed` (in the risk assessment's transaction), `maintenance_due` and `qa_due`
+  (`python -m scripts.run_reminders`, compose service `reminders`; idempotent) —
+  `app/services/reminder_service.py`.
+- `GET /audit-logs`: read-only audit review for administrators — `app/services/audit_review_service.py`.
+- `API_DOCS_ENABLED=false` hides `/docs`, `/redoc`, `/openapi.json`.
+- Tests: `tests/test_b13_api.py` (PostgreSQL), `tests/test_documents_unit.py`.
+
+## Profile pictures (B14)
+
+Contract: [`docs/api/avatars.md`](../docs/api/avatars.md). No schema change.
+
+- `GET` / `POST` / `DELETE /auth/me/avatar`: your own picture only (no user id in the path); `avatar_url`
+  on `GET /auth/me` and the login response's `user` (`/api/v1/auth/me/avatar?v=<version>` or `null`; the
+  two stay the same object).
+- JPEG / PNG from the content, cleaned like ticket photos (`app/utils/images.sanitize`), at most
+  `AVATAR_MAX_MB` (default 2; early 413 in `app/middleware/upload_limit.py`).
+- One file per user, named by the user's id, in `AVATAR_DIR` (default `<repo>/storage/avatars`; Docker
+  `/data/avatars`, volume `avatars`). Back it up with the database and the attachments.
+- Audit rows (`table_name = "user_avatars"`) are the source of truth: under a user-row lock a change is
+  staged (`<id>.new` / `<id>.del`), committed, then settled against the latest committed audit row;
+  whatever a crash leaves is settled on the next access — `app/services/avatar_service.py`.
+- Tests: `tests/test_avatar_api.py` (PostgreSQL), `tests/test_avatar_unit.py`.
+
 ## Planned API Domains
 
 - Authentication
@@ -487,3 +574,19 @@ backend mints for one chat request. Full rules: `docs/api/ai-service-contract.md
   - **Checkpoint 3 (Decision 7, integration branch):** the data token (`aud`, `jti`, `cid`, short lifetime), the callback allowlist, correlation binding, per-token call budget and revocation; the AI's `BackendDataProvider` uses existing endpoints only.
   - **Checkpoint 4** (cross-scope and prompt-injection tests against the real AI service with PostgreSQL) still needs a test database.
   - No schema change and no migration.
+- **B10 (dashboard & analytics)** on `feature/backend-b10-jana` (plan `B10_PLAN.md`; team decisions 2026-11-27):
+  - **Checkpoint 1:** analytics foundation (scope, filters, periods) and device statistics.
+  - **Checkpoint 2:** maintenance statistics with preventive compliance, ticket statistics with MTTR, problem devices.
+  - **Checkpoint 3:** inventory statistics and trends (day / week / month).
+  - **Checkpoint 4:** the dashboard overview; `docs/api/analytics.md`.
+  - No schema change and no migration.
+- **B11 (deployment)** on `feature/backend-b11-jana` (roadmap: Dockerfile, compose wiring, CORS for web + emulator, production database role and audit REVOKE; plus the items earlier phases assigned to it: B8-D1 rate limits, B8 review R4, B5 proxy size cap, B9 overall chat deadline):
+  - **Checkpoint 1:** the backend image; production configuration (hidden statement parameters, safe database-error logs, CORS checks).
+  - **Checkpoint 2:** the API's database role (`scripts/setup_db_roles.py`; audit log append-only).
+  - **Checkpoint 3:** `docker-compose.yml`, the nginx reverse proxy, `deploy/smoke_test.py`; the AI chat's overall deadline.
+  - **Checkpoint 4:** `docs/deployment.md`; contract and README updates.
+  - No schema change and no migration.
+- **Integration 2026-12-08** (branch `integration/ai-backend-b9`): B10–B14 merged onto the AI-11.2 integration. The AI
+  contract is unchanged (signed context, Decision 7 data token and allow-list, one worker); B11's overall chat deadline was
+  ported onto the signed-context client. Deployment scope Q1(a): no proxy, restricted-role wiring or reminders service yet.
+  Record: `BACKEND_AI_INTEGRATION_REPORT.md` (repository root).

@@ -88,9 +88,14 @@ services:
           create_host_path: false
       # Uploaded attachments (Decision 5): persistent; back it up together with the database.
       - attachments:/data/attachments
+      # Profile pictures (B14, AVATAR_DIR=/data/avatars in the image): persistent; back it up with attachments.
+      - avatars:/data/avatars
     read_only: true
     tmpfs:
       - /tmp
+      # Import previews (B12, IMPORT_DIR=/data/imports in the image): temporary by design - a restart only means
+      # "preview again". Private to the API user (uid 10002, backend/Dockerfile).
+      - /data/imports:uid=10002,gid=10002,mode=0700
     cap_drop:
       - ALL
     security_opt:
@@ -210,4 +215,5 @@ networks:
 volumes:
   db_data:
   attachments:
+  avatars:                  # B14 profile pictures
   ai_index:

@@ -16,7 +16,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy.exc import DBAPIError, IntegrityError, OperationalError, SQLAlchemyError
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from app.core.db_errors import describe_integrity_error, describe_trigger_error
+from app.core.db_errors import describe_integrity_error, describe_trigger_error, log_stack, log_summary
 
 logger = logging.getLogger(__name__)
 
@@ -108,13 +108,21 @@ def register_exception_handlers(app: FastAPI) -> None:
 
     @app.exception_handler(IntegrityError)
     async def handle_integrity_error(request: Request, exc: IntegrityError):
-        logger.warning("Database integrity error: %s", exc.orig)
+        # B11: type, SQLSTATE and constraint only; the DETAIL line repeats the conflicting values.
+        logger.warning("Database integrity error (%s)", log_summary(exc))
         status, code, message = describe_integrity_error(exc)
         return JSONResponse(error_body(code, message), status_code=status)
 
     @app.exception_handler(OperationalError)
     async def handle_operational_error(request: Request, exc: OperationalError):
-        logger.error("Database operational error", exc_info=exc)
+        if getattr(exc.orig, "pgcode", None):
+            # B11: raised by the server while running a statement (e.g. a cancelled query or a deadlock):
+            # its text can quote the statement with its values, so log without it.
+            logger.error("Database operational error (%s)\n%s", log_summary(exc), log_stack(exc))
+        else:
+            # Connection-level failures: their text names the server, not request data, and the
+            # statement's parameters are hidden by the engine (hide_parameters, B11).
+            logger.error("Database operational error", exc_info=exc)
         return JSONResponse(
             error_body("database_unavailable", "The database is currently unavailable."), status_code=503
         )
@@ -123,10 +131,11 @@ def register_exception_handlers(app: FastAPI) -> None:
     async def handle_sqlalchemy_error(request: Request, exc: SQLAlchemyError):
         mapped = describe_trigger_error(exc) if isinstance(exc, DBAPIError) else None
         if mapped is not None:  # B5: RAISE EXCEPTION from a database trigger (e.g. part not stocked)
-            logger.warning("Database trigger rejected a change: %s", exc.orig)
+            logger.warning("Database trigger rejected a change (%s)", log_summary(exc))
             status, code, message = mapped
             return JSONResponse(error_body(code, message), status_code=status)
-        logger.error("Unexpected database error", exc_info=exc)
+        # B11: e.g. a DataError's text repeats the value that could not be read; log without it.
+        logger.error("Unexpected database error (%s)\n%s", log_summary(exc), log_stack(exc))
         return JSONResponse(
             error_body("internal_error", "An unexpected error occurred."), status_code=500
         )

@@ -1,6 +1,6 @@
 from pydantic import AliasChoices, BaseModel, ConfigDict, Field
 
-from app.schemas.user import MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH, UserResponse
+from app.schemas.user import MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH, CurrentUserResponse
 
 
 class LoginRequest(BaseModel):
@@ -18,7 +18,7 @@ class TokenResponse(BaseModel):
                                    "(Master Instructions section 5); `access_token` stays for existing clients.")
     token_type: str = "bearer"
     expires_in: int  # seconds
-    user: UserResponse
+    user: CurrentUserResponse  # the same object as GET /auth/me (B14: with avatar_url)
 
 
 FORGOT_PASSWORD_MESSAGE = ("If an account exists for this email, your administrator has been asked to reset its "

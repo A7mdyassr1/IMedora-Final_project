@@ -85,3 +85,14 @@ class UserUpdate(BaseModel):
 
 class PasswordResetRequest(BaseModel):
     new_password: str = Field(min_length=MIN_PASSWORD_LENGTH, max_length=MAX_PASSWORD_LENGTH)
+
+
+class CurrentUserResponse(UserResponse):
+    """The signed-in user, as `GET /auth/me` and the login response return it (B14): plus their own profile
+    picture. User lists do not carry `avatar_url`: the picture is served only by the self-service path
+    `/auth/me/avatar`."""
+    avatar_url: Optional[str] = Field(
+        default=None,
+        description="Path of your profile picture (`/api/v1/auth/me/avatar?v=<version>`), or null when you have "
+                    "none. Fetch it with your bearer token; `v` changes whenever the picture changes.",
+    )

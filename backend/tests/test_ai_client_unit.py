@@ -278,3 +278,47 @@ def test_the_data_token_is_a_header_only_when_given_and_shares_the_correlation_i
     assert _verify(with_token.headers[CONTEXT_HEADER])["correlation_id"] == cid
     assert DATA_TOKEN_HEADER not in without.headers
     assert "DATA-TOKEN-SECRET-9" not in caplog.text
+
+
+# ---- B11: an overall deadline, not only one per read (ported onto the signed-context client) -------------
+class _Trickle(httpx.SyncByteStream):
+    """A reply that arrives a few bytes at a time: each read is quick, the whole is slow."""
+    def __init__(self, body: bytes, pause: float):
+        self.body, self.pause = body, pause
+
+    def __iter__(self):
+        import time
+        for i in range(0, len(self.body), 8):
+            time.sleep(self.pause)
+            yield self.body[i:i + 8]
+
+
+def _trickling(pause: float, seen: list):
+    body = json.dumps(GOOD).encode()
+
+    def handler(request):
+        seen.append(request)
+        return httpx.Response(200, stream=_Trickle(body, pause))
+    return handler
+
+
+def test_a_reply_that_trickles_in_is_cut_off_at_the_overall_deadline(caplog):
+    import time
+    seen = []
+    client = AiServiceClient("http://ai.internal:8100", _signer(), 1, transport=httpx.MockTransport(_trickling(0.1, seen)))
+    started = time.monotonic()
+    with caplog.at_level(logging.WARNING), pytest.raises(AiUnavailableError):
+        client.chat({"question": "q"}, CALLER)
+    assert time.monotonic() - started < 1.5            # one more chunk at most after the deadline
+    assert "AI service timed out (ReadTimeout)" in caplog.text
+    # the request itself was the normal signed one: path, a verifiable context, no shared key
+    (request,) = seen
+    assert request.url.path == CHAT_PATH and "x-api-key" not in request.headers
+    assert _verify(request.headers[CONTEXT_HEADER])["user_id"] == "u-1"
+
+
+def test_a_slow_reply_within_the_deadline_is_accepted():
+    seen = []
+    client = AiServiceClient("http://ai.internal:8100", _signer(), 5, transport=httpx.MockTransport(_trickling(0.005, seen)))
+    reply = client.chat({"question": "q"}, CALLER)
+    assert reply.message == GOOD["message"] and reply.source_type == "structured_data"

@@ -205,7 +205,8 @@ def test_no_caller_credential_reaches_the_ai_service_and_the_session_is_released
         client.app.dependency_overrides.pop(get_db, None)
     assert r.status_code == 200, r.text
     assert seen["chat_session_in_transaction"] is False
-    assert seen["payload"] == {"question", "device_id", "history"}
+    # the AI contract body is {"question", "device_id"?, "history"?}; an empty history is left out (ai_client.encode_request)
+    assert seen["payload"] == {"question", "device_id"}
     assert CONTEXT_HEADER.lower() in seen["headers"] and not {"authorization", "x-api-key", "cookie"} & seen["headers"]
 
 

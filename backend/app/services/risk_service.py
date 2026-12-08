@@ -53,6 +53,7 @@ from app.repositories.device_repository import DeviceRepository
 from app.repositories.risk_repository import RiskFilters, RiskRepository
 from app.schemas.risk import RiskAssessmentCreate, RiskAssessmentUpdate
 from app.services.audit_service import AuditService, snapshot
+from app.services.notification_service import Notifier
 
 logger = logging.getLogger(__name__)
 
@@ -153,6 +154,7 @@ class RiskService:
         """D17: the trigger's change to devices.current_risk_level, as READ before and after."""
         if before == after:
             return
+        Notifier(self.db, self.audit).risk_level_changed(scope.user_id, device, before, after)  # B13
         self.audit.record(
             actor_id=scope.user_id, organization_id=device.organization_id, table_name="devices",
             record_id=device.id, action=AuditAction.UPDATE,

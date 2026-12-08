@@ -52,3 +52,16 @@ ai/data/processed/
 ai/benchmarks/
 ai/requirements-dev.txt
 **/*.npy
+
+# Backend image (B11, merged 2026-12-08). The AI image builds from the same root context, so ai/ is NOT excluded here.
+# Private uploads at the repository root (STORAGE_DIR default; backend/app/storage is code and stays in).
+/storage
+# Tests, seeds and packaging leftovers the backend image does not use.
+backend/tests/
+database/seeds/
+database/tests/
+**/venv/
+*.egg-info/
+*.zip
+*.patch
+*.bundle

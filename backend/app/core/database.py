@@ -29,6 +29,9 @@ def get_engine() -> Engine:
         max_overflow=s.db_max_overflow,
         pool_timeout=s.db_pool_timeout,
         connect_args={"connect_timeout": s.db_connect_timeout},
+        # B11 (B8 review R4): database errors are logged by the global handlers; never with the
+        # statement's parameters, which can hold what a user typed (an email at login, search text).
+        hide_parameters=True,
     )
 
 

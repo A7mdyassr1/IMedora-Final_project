@@ -242,11 +242,17 @@ def test_concurrent_deletes_of_one_photo(client, tickets):
     assert len(before - _files()) == 1
 
 
-def test_only_ticket_photos_can_be_deleted(client, tickets):
+def test_device_attachments_follow_the_document_rules(client, tickets):
+    """B5 allowed deleting ticket photos only; B13 (Master Prompt §23) makes device and maintenance-record
+    documents deletable under their own rules (tests/test_b13_api.py). What stays: the person who
+    uploaded a device attachment cannot delete it on that basis alone; an administrator can."""
     h, d = tickets["h"], tickets["d"]
     device_photo = tickets["sql"](
         "INSERT INTO attachments (organization_id, hospital_id, device_id, uploaded_by, file_url, file_name) "
         "SELECT organization_id, hospital_id, id, (SELECT id FROM users WHERE email = :e), 'local:00/x.jpg', 'x.jpg' "
         "FROM devices WHERE id = :d RETURNING id::text", d=d["icu"]["id"], e=tickets["world"]["staff"])[0][0]
-    _err(_delete(client, h["admin"], device_photo), 400)
+    _err(_delete(client, h["dept_icu"], device_photo), 403)     # the uploader, a department user
+    _err(_delete(client, h["tech_h1"], device_photo), 403)
     assert _rows(tickets, device_photo) == 1
+    assert _delete(client, h["admin"], device_photo).status_code == 204
+    assert _rows(tickets, device_photo) == 0
