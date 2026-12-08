@@ -11,6 +11,7 @@ not done.
 | HTTP API: endpoints, schemas, statuses and error codes, ids, timeouts, examples | [`../api/ai-service-contract.md` §7](../api/ai-service-contract.md#7-ai-service-http-reference-ai-side) |
 | Backend ↔ AI contract: signed context, data token (Decision 7), backend responsibilities | [`../api/ai-service-contract.md` §1–§6](../api/ai-service-contract.md) |
 | Arabic Proofreading Agent | [`arabic-proofreading-agent.md`](arabic-proofreading-agent.md) |
+| Answer verification (QVL v1.0): outcomes, rule catalogue, scope check, backend forwarding | [`quality-verification-layer.md`](quality-verification-layer.md) |
 | RAG behaviour, limitations and decisions (mock embedder, e5, tenant isolation, cross-lingual) | [`rag-retrieval.md`](rag-retrieval.md) |
 | Embedding candidate evaluation status | [`embedding-evaluation-status.md`](embedding-evaluation-status.md) |
 | Retrieval benchmark (synthetic, frozen) | [`../../ai/benchmarks/semantic_rag/RESULTS.md`](../../ai/benchmarks/semantic_rag/RESULTS.md) |

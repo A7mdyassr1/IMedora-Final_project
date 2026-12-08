@@ -237,8 +237,9 @@ upstream entrypoint and has **not** been observed on a running container here (r
 - **Alembic** is pinned in the `migrate` image from `backend/requirements-migrations.txt` (`alembic==1.20.1`,
   `Mako==1.4.3`). `database/requirements.txt` keeps the database team's range (`alembic>=1.13,<2.0`, which includes
   1.20.1), and the image does not use it. The chain `0001 → 0006` ran with these pins against the disposable local
-  test database (`imedora_integration_test`, 2026-12-08). That server's PostgreSQL major version was not recorded,
-  so the run on `postgres:16` is still open (see "Operator decisions").
+  test database (`imedora_integration_test`, 2026-12-08). That server is **PostgreSQL 17.11** (read with
+  `SHOW server_version`, 2026-12-08), so the run on `postgres:16`, the version the compose file uses, is still open
+  (see "Operator decisions").
 - The `frontend` service is a placeholder until the web application exists.
 
 ## Operator decisions before the first start

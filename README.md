@@ -11,7 +11,7 @@ reference documents.
 | Part | State |
 |---|---|
 | Backend API (`backend/`) | Implemented: FastAPI + SQLAlchemy on PostgreSQL. Covers organizations and hospitals, users, devices and catalog, tickets, maintenance, parts, notifications, attachments, risk and QA records, device history, analytics, imports, staff, audit logs, and the AI chat proxy. |
-| AI service (`ai/`) | Implemented as a standalone service: chatbot agent, tool calls into hospital data, document retrieval (RAG), grounding checks. |
+| AI service (`ai/`) | Implemented as a standalone service: chatbot agent, tool calls into hospital data, document retrieval (RAG), grounding checks, and deterministic answer verification (QVL v1.0). |
 | Database (`database/`) | PostgreSQL schema owned by Alembic migrations (`database/migrations`). |
 | Web frontend (`frontend/`) | Empty scaffold. No framework has been chosen and no application exists yet. |
 | Mobile app (`mobile/`, Flutter) | Runs on mock data and is **not yet connected** to the backend ([integration status](docs/api/mobile-integration-status.md)). |
@@ -51,12 +51,11 @@ client ──HTTP (no TLS yet), user JWT──▶ backend (FastAPI, :8000) ─�
 
 Full contract: [docs/api/ai-service-contract.md](docs/api/ai-service-contract.md).
 
-### AI answer verification (QVL v1.0): implemented locally, not yet committed
+### AI answer verification (QVL v1.0)
 
-> The Quality & Verification Layer described here is implemented and tested in the local working tree, but it is
-> **not yet committed to this branch**. Its code and documentation will arrive in a separate commit.
-
-Every chatbot reply gets one deterministic outcome, decided in code without any extra model call:
+The Quality & Verification Layer (`ai/quality/`, policy `qvl-1.0`) gives every chatbot reply one deterministic
+outcome, decided in code without any extra model call. The approved catalogue has **24 stable rules**: 7 force
+`BLOCK`, 15 force `REVIEW_REQUIRED` and 2 force `PASS`. The worst rule that applies decides the outcome.
 
 | Outcome | Meaning | What the user sees |
 |---|---|---|
@@ -65,7 +64,17 @@ Every chatbot reply gets one deterministic outcome, decided in code without any 
 | `BLOCK` | Unsafe to show: contradicted or fabricated record or document claims, or data outside the caller's scope. | A fixed message written by the code; the generated text is withheld. |
 
 **A missing or unreadable verification result is never treated as `PASS`.** The backend handles it as
-`REVIEW_REQUIRED` and adds the "not verified" notice. Errors inside the gate also fail closed.
+`REVIEW_REQUIRED` (`QVL-SYS-003`) and adds the "not verified" notice, once. Errors inside the gate also fail closed.
+
+Scope of v1:
+- Chat replies only. Reports and exports are not verified; a future contract for them is documented but not
+  implemented.
+- The backend returns the outcome as an additive `verification` field of `POST /api/v1/ai/chat`. **No client reads
+  it yet**: there is no web frontend and the Flutter app is not connected. The reply text alone is safe to show,
+  because the notice or the fixed `BLOCK` message is part of the text.
+- No second model reviews the answer, and nothing is corrected automatically.
+
+Details: [docs/ai/quality-verification-layer.md](docs/ai/quality-verification-layer.md).
 
 ## Deployment
 
@@ -117,23 +126,29 @@ file permissions, TLS):
 
 ## Validation status
 
-**Automated tests are not deployment validation.** What has been verified, on a Windows development machine:
+**Automated tests are not deployment validation.** What has been verified, on a Windows development machine
+(2026-12-08, final QA):
 
-- The AI and backend test suites pass.
-- The backend's PostgreSQL integration tests pass on a disposable local test database.
-- A local end-to-end smoke test passes (backend + AI service, with a scripted model).
+- The AI test suite passes.
+- The backend test suite passes, without a database and against a disposable PostgreSQL 17.11 test database.
+- A local end-to-end smoke test passes: backend + AI service, with a scripted model, including tenant isolation,
+  the read-only callbacks and QVL forwarding.
 - Static tests check the Compose and Dockerfile structure without Docker.
 
-Recorded results: [BACKEND_AI_INTEGRATION_REPORT.md](BACKEND_AI_INTEGRATION_REPORT.md).
+Exact commands and counts: [docs/release/FINAL_QA_REPORT.md](docs/release/FINAL_QA_REPORT.md). Release status:
+[docs/release/RELEASE_CHECKLIST.md](docs/release/RELEASE_CHECKLIST.md). Earlier integration results:
+[BACKEND_AI_INTEGRATION_REPORT.md](BACKEND_AI_INTEGRATION_REPORT.md).
 
 **Still pending:**
 - **Docker runtime validation.** No image has been built and no container has run.
-- **PostgreSQL 16 migration validation.** The migration chain ran on a local test database whose PostgreSQL major
-  version was not recorded. It has not run against `postgres:16`.
+- **PostgreSQL 16 migration validation.** The migration chain ran on PostgreSQL 17.11 (the local test server). It
+  has not run against `postgres:16`, the version the Compose file uses.
 - **Linux host permission validation.** The documented least-privilege ownership of secrets and keys is untested.
 - **Container-to-Ollama connectivity.** The AI container has not reached a model server.
-- **Other open items:** approval of an embedding model, TLS or a reverse proxy, and the frontend and Flutter
-  integration.
+- **Other open items:**
+  - approval of an embedding model (the P18 evaluation is not closed);
+  - TLS or a reverse proxy;
+  - the frontend and Flutter integration.
 
 ## Documentation
 
@@ -141,6 +156,8 @@ Recorded results: [BACKEND_AI_INTEGRATION_REPORT.md](BACKEND_AI_INTEGRATION_REPO
 |---|---|
 | Backend: setup, structure, tests | [backend/README.md](backend/README.md) |
 | AI service | [ai/README.md](ai/README.md), [docs/ai/](docs/ai/) |
+| AI answer verification (QVL v1.0) | [docs/ai/quality-verification-layer.md](docs/ai/quality-verification-layer.md) |
+| Release status and final QA | [docs/release/](docs/release/) |
 | Backend ↔ AI contract | [docs/api/ai-service-contract.md](docs/api/ai-service-contract.md) |
 | Mobile API contract | [docs/api/mobile-contract.md](docs/api/mobile-contract.md) |
 | Database and migrations | [database/README.md](database/README.md), [docs/database/](docs/database/) |

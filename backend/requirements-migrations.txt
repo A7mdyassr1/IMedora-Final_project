@@ -1,8 +1,8 @@
 # Migration runner for the backend image (B11): the one-shot `migrate` service runs
 # `alembic upgrade head` with database/migrations. Exact pins of the versions that ran the migration
 # chain (0001 -> 0006) on the disposable local test database imedora_integration_test (2026-12-08);
-# that server's PostgreSQL major version was not recorded. Runtime validation on the compose image
-# postgres:16 is PENDING (docs/deployment/README.md, "Runtime verification"). database/requirements.txt
+# that server is PostgreSQL 17.11 (SHOW server_version, 2026-12-08). Runtime validation on the compose
+# image postgres:16 is PENDING (docs/deployment/README.md, "Runtime verification"). database/requirements.txt
 # stays the database team's file (ranges, plus Faker for the seed scripts, which the image does not need).
 alembic==1.20.1
 Mako==1.4.3               # alembic dependency

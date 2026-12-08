@@ -38,7 +38,7 @@ RUN grep -v -E '^\s*pytest(==|\s|$)' /tmp/requirements.txt > /tmp/runtime-requir
 # ---- one-shot migrations ----------------------------------------------------------------------------------
 FROM base AS migrate
 # Exact pins (backend/requirements-migrations.txt: alembic, Mako). The migration chain ran with them on the disposable
-# local integration test database (imedora_integration_test), whose PostgreSQL major version was not recorded;
+# local integration test database (imedora_integration_test), a PostgreSQL 17.11 server (2026-12-08);
 # runtime validation on postgres:16 is still pending (docs/deployment/README.md, "Runtime verification").
 RUN --mount=type=bind,source=backend/requirements-migrations.txt,target=/tmp/requirements-migrations.txt \
     pip install -r /tmp/requirements-migrations.txt
