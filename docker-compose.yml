@@ -9,6 +9,7 @@
 #   - deploy/backend/keys/backend_context_private.pem + deploy/ai/keys/backend_context_public.pem
 #   - deploy/ai/.env from deploy/ai/env.example; the embedding model under deploy/ai/models (HF cache layout)
 #   - the document index: docker compose --profile tools run --rm ai-index
+#     (BEFORE the first start of `ai`; deliberately not a dependency of `ai`, so a normal restart never re-indexes)
 #
 # Environment (Phase AI-11.2): no service receives the root .env and nothing is interpolated from it.
 # - frontend: nothing (and no application yet: profile "frontend", not started by default).
@@ -195,7 +196,10 @@ services:
     volumes:
       - db_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U imedora -d imedora"]
+      # Over TCP (-h 127.0.0.1), not the Unix socket: on the FIRST boot the image's entrypoint runs a temporary
+      # init server with listen_addresses='' (socket only), stops it, then starts the real server. A socket check
+      # would report healthy against that temporary server and let `migrate` start too early.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U imedora -d imedora"]
       interval: 10s
       timeout: 5s
       retries: 10

@@ -182,9 +182,14 @@ Persistent data and configuration stay outside the image:
 
 ```bash
 docker compose --profile tools run --rm ai-index     # once, and after any embedding change: builds the index
+docker compose --profile tools run --rm ai-index python -m ai.services.rag.ingest --verify   # OK ... manifest=verified
 docker compose up -d ai                              # the AI service alone (the backend is not required to start)
 docker compose ps ai                                 # healthy once /health/ready answers 200
 ```
+
+The index job is never a dependency of `ai`, so a normal start or restart never re-indexes. The whole-system
+first-start order, the meaning of the job's output, and what to do when indexing fails are in
+[README.md, "First start"](README.md#first-start-these-commands-start-containers-unverified).
 
 **Without compose** (any orchestrator; *unverified* - the equivalent of the compose service):
 

@@ -3,6 +3,8 @@
 **Status (2026-11-27): static configuration only. Nothing here has been built or run yet** — the machine it was
 written on has no Docker engine. The structure is pinned by `ai/tests/test_deployment_config.py` (text checks, not
 a build). Follow "Runtime verification" below on a Linux host with Docker before calling it deployable.
+The 2026-12-08 preparation pass (database health check over TCP, explicit first-start order, operator decisions) is
+also static: none of it has been run.
 
 The AI service on its own - runtime, configuration, secrets, dependency lock, image, provider connectivity,
 health, shutdown, logging and rollback - is in [ai-service.md](ai-service.md).
@@ -11,9 +13,9 @@ health, shutdown, logging and rollback - is in [ai-service.md](ai-service.md).
 
 | Service | Image | Network | Published | Notes |
 |---|---|---|---|---|
-| `database` | `postgres:16` | default | **no** | password from a secret file; `pg_isready` health check |
+| `database` | `postgres:16` | default | **no** | password from a secret file; `pg_isready` health check over TCP (see [PostgreSQL readiness](#postgresql-readiness-first-boot)) |
 | `migrate` | `backend/Dockerfile` target `migrate` | default | no | one-shot `alembic upgrade head`; the backend waits for it to succeed |
-| `backend` | `backend/Dockerfile` target `runtime` | default + `ai_internal` | `8000` | one uvicorn worker (Decision 7 ledger is per process); health `/health` |
+| `backend` | `backend/Dockerfile` target `runtime` | default + `ai_internal` | `8000` | one uvicorn worker (Decision 7 ledger is per process); container health `/health` = **process only**, database via `/health/db` |
 | `ai` | `ai/Dockerfile` | `ai_internal` only | **no** | production mode, fail closed; health `/health/ready` |
 | `ai-index` | `ai/Dockerfile` | none | no | profile `tools`: builds the document index into the `ai_index` volume |
 | `frontend` | — | — | — | profile `frontend`; **no application exists yet** (empty scaffold, no Dockerfile) |
@@ -34,9 +36,9 @@ git-ignored and excluded from every image (`/.dockerignore`).
    openssl rand -hex 24 | tr -d '\n' > deploy/secrets/postgres_password
    printf 'postgresql+psycopg2://imedora:%s@database:5432/imedora' "$(cat deploy/secrets/postgres_password)" \
      > deploy/secrets/database_url
-   chmod 0444 deploy/secrets/*   # compose (non-swarm) bind-mounts these files with their host permissions;
-                                 # the containers run as non-root users that must be able to read them
    ```
+   File permissions: see [Secret and key permissions](#secret-and-key-permissions-host-validation-pending).
+   Never make these files world-readable (no `chmod 0444` / `0644`).
    The backend reads `JWT_SECRET_KEY` and `DATABASE_URL` from `/run/secrets` (`SECRETS_DIR`,
    `backend/app/core/config.py`); PostgreSQL reads `POSTGRES_PASSWORD_FILE`. No secret is an environment variable
    in compose, and nothing is interpolated from the root `.env`.
@@ -45,9 +47,44 @@ git-ignored and excluded from every image (`/.dockerignore`).
    mkdir -p deploy/backend/keys deploy/ai/keys
    openssl genpkey -algorithm ed25519 -out deploy/backend/keys/backend_context_private.pem
    openssl pkey -in deploy/backend/keys/backend_context_private.pem -pubout -out deploy/ai/keys/backend_context_public.pem
-   chmod 0444 deploy/backend/keys/backend_context_private.pem   # read by the backend's non-root user (uid 10002)
    ```
+   The private key is read only by the backend (uid 10002). Never make it world-readable; see
+   [Secret and key permissions](#secret-and-key-permissions-host-validation-pending).
    Rotation: `docs/api/ai-service-contract.md` §6.
+
+   #### Secret and key permissions (host validation pending)
+
+   Compose without swarm bind-mounts `secrets:` files and the key files with their **host** owner and mode. Docker
+   does not remap them. Each container reads them as its own non-root user, so least privilege means each file is
+   readable by its reader's uid only:
+
+   | File | Read in the container by | Least-privilege target |
+   |---|---|---|
+   | `deploy/secrets/jwt_secret_key` | backend, uid **10002** (`backend/Dockerfile`) | owner 10002, mode `0400` |
+   | `deploy/secrets/database_url` | backend and `migrate`, both uid **10002** | owner 10002, mode `0400` |
+   | `deploy/backend/keys/backend_context_private.pem` | backend, uid **10002** | owner 10002, mode `0400` |
+   | `deploy/ai/keys/backend_context_public.pem` | AI, uid **10001** (`ai/Dockerfile`); not secret, but integrity-critical | owner 10001, mode `0400` |
+   | `deploy/secrets/postgres_password` | the `postgres` image's `postgres` user (not set by this repository) | owner = that user's uid, mode `0400` |
+   | `deploy/ai/.env` | not mounted: the compose client reads it on the host (it can hold `LLM_API_KEY`) | the deploying account only, mode `0600` |
+
+   Equivalent commands, run as root on the host after the files exist (generate `database_url` first, because
+   it reads `postgres_password`):
+   ```bash
+   chown 10002 deploy/secrets/jwt_secret_key deploy/secrets/database_url deploy/backend/keys/backend_context_private.pem
+   chown 10001 deploy/ai/keys/backend_context_public.pem
+   chmod 0400 deploy/secrets/jwt_secret_key deploy/secrets/database_url \
+              deploy/backend/keys/backend_context_private.pem deploy/ai/keys/backend_context_public.pem
+   chmod 0600 deploy/ai/.env
+   ```
+   `postgres_password` is left out on purpose. Its reader's uid comes from the upstream image, not from this
+   repository, so read it from the pulled image before setting the owner.
+
+   **Pending (not validated anywhere):** these permissions have not been tested on a Linux host. Nobody has
+   confirmed that each container can still read its file with exactly this ownership: at the first start, the
+   backend and `migrate` must start, the database must initialize, and `ai` must pass `production_guard`. Nobody
+   has confirmed it under rootless Docker or user-namespace remapping either, where host uids map differently. No
+   host group scheme is proposed. If a container cannot read its file, fix the ownership for that file. Do not fall
+   back to world-readable modes.
 3. **AI configuration**: `cp deploy/ai/env.example deploy/ai/.env` and fill it in (LLM, embeddings). For a local LLM
    see `docs/ai/local-llm-configuration.md`. `DATA_PROVIDER=backend` (Decision 7) is the template default; the
    backend has `AI_DATA_CALLBACKS_ENABLED=true` in compose.
@@ -57,16 +94,110 @@ git-ignored and excluded from every image (`/.dockerignore`).
    and, for E5, `EMBEDDING_QUERY_PREFIX="query: "` / `EMBEDDING_DOCUMENT_PREFIX="passage: "`.
    **No embedding model is production-approved yet** (`ai/evaluation/xling/model_specs.py`, P18): choosing one is
    a human decision.
-5. **Document index** (after steps 3–4): `docker compose --profile tools run --rm ai-index`. Until then the `ai`
-   container refuses to start (the image's shipped index uses mock embeddings: `MOCK_RAG_INDEX`) — fail closed.
+5. **Document index**: built by a one-off job in "First start" below, after steps 3–4 and **before** `ai` is first
+   started. The image ships no index (`/.dockerignore`), so without it the `ai` container refuses to start with
+   `RAG_INDEX_MISSING` (fail closed).
+6. **Operator decisions**: settle the items in [Operator decisions](#operator-decisions-before-the-first-start).
 
-## Start
+## Commands that start nothing (preparation, *unverified*)
+
+These validate files and build images. They start no service container.
 
 ```bash
-docker compose build
-docker compose up -d database migrate backend ai
-docker compose ps        # database healthy, migrate exited 0, backend + ai healthy
+docker compose config --quiet                      # the file parses (Compose v2.24+ for env_file.required)
+docker compose build                               # migrate, backend, ai (the default, profile-less services)
+docker compose --profile tools build ai-index      # the index job's image is in profile "tools": build it too
 ```
+
+Build `ai` and `ai-index` from the same checkout: both come from `ai/Dockerfile`, and the index must be built with
+the same code, embedding settings and package versions as the service that loads it.
+
+## First start (these commands start containers, *unverified*)
+
+Run in this order. Step 1 is the only one that writes the `ai_index` volume.
+
+1. **Build the document index** (a one-off container: no network, writes the `ai_index` volume, removed after):
+   ```bash
+   docker compose --profile tools run --rm ai-index
+   echo $?                                          # 0 = every document indexed; 1 = at least one failed
+   ```
+   The last lines are the job's summary, `added=<n> updated=0 skipped=0 removed=0 failed=0 chunks_added=<n>`.
+   `failed` must be `0` and `added` / `chunks_added` greater than `0`.
+2. **Verify the index** (reads the volume, loads no model, writes nothing):
+   ```bash
+   docker compose --profile tools run --rm ai-index python -m ai.services.rag.ingest --verify
+   ```
+   Expected: `OK index chunks=<n> documents=<n> dimensions=<n> manifest=verified embedder=<id>`, exit code 0. The
+   `embedder` must name the configured local model and revision. It must never begin with `mock`: the service
+   refuses such an index (`MOCK_RAG_INDEX`). `INDEX INVALID: …` with exit code 1 means rebuild (step 1).
+3. **Database, migrations, API:**
+   ```bash
+   docker compose up -d database migrate backend
+   docker compose ps                                # database healthy, migrate exited 0, backend healthy
+   curl -fsS http://127.0.0.1:8000/health/db        # {"status":"ok","database":"up"}
+   ```
+   `backend` "healthy" only means its process answers `/health` (see [Backend health](#backend-health)).
+4. **AI service** (only after steps 1–2 succeeded):
+   ```bash
+   docker compose up -d ai
+   docker compose ps ai                             # healthy once /health/ready answers 200
+   docker compose logs ai | grep production_guard   # production_guard=passed
+   ```
+
+**If indexing fails:**
+
+- **Do not start `ai`.** Without a valid index it exits with `RAG_INDEX_MISSING` and, because of
+  `restart: unless-stopped`, restarts in a loop until stopped (`docker compose stop ai`).
+- A **non-zero exit with a traceback and no summary line** usually means a refused configuration (for example
+  missing `deploy/ai/.env`, a mock or incomplete `EMBEDDING_*`, or no model under `deploy/ai/models`). The image
+  sets `AI_ENVIRONMENT=production` (do not override it in `deploy/ai/.env`), and in that mode the job refuses mock
+  embeddings before it writes anything. Fix the configuration and run step 1 again.
+- **Exit code 1 with `FAILED <file>: <error>` lines**: the other documents were indexed and **the index was saved
+  without the failed files**. Fix or remove those files, then run step 1 again (`--rebuild` re-embeds
+  everything). Do not serve an index that has failures.
+- Always re-run step 2 before starting `ai`.
+- The `ai-index` service's command is `--rebuild`, so every run replaces the whole index. Before rebuilding an
+  index that is in use, see [ai-service.md §12](ai-service.md#12-rollback-updates-and-security-before-production)
+  (keep the previous volume during the rollback window).
+
+## Normal start, stop and restart (*unverified*)
+
+```bash
+docker compose up -d database migrate backend ai   # never runs ai-index (profile "tools", not a dependency)
+docker compose restart backend ai
+docker compose stop
+```
+
+Indexing is **never** part of a normal start or restart: `ai` mounts the existing `ai_index` volume read-only.
+Run the index job (and the verify step) again only when the documents, `EMBEDDING_*` settings, the embedding model
+or the embedding packages change. Then restart `ai`, which reads the index at startup.
+
+## PostgreSQL readiness (first boot)
+
+The `database` health check is `pg_isready -h 127.0.0.1 -U imedora -d imedora`, so it tests **TCP** on the
+container's loopback interface.
+
+On the first boot (empty `db_data` volume), the official image's entrypoint runs `initdb` and then starts a
+**temporary** server with `listen_addresses=''`. That server listens on the Unix socket only. The entrypoint creates
+the `imedora` role and database, stops the temporary server, and then starts the real server, which listens on TCP
+(`listen_addresses='*'` in the image's configuration). The earlier check, `pg_isready` without `-h`, used the Unix
+socket. It could report healthy against the temporary server, so `migrate` could start while that server was about
+to stop. Over TCP the check only succeeds once the real server runs. Later boots skip initialization, and the check
+behaves the same way.
+
+The check allows 10 retries at 10 s intervals. `pg_isready` checks that the server accepts connections; it does not
+check the password. The password is checked by `migrate` and by `/health/db`. This behaviour is taken from the
+upstream entrypoint and has **not** been observed on a running container here (runtime verification, step 3).
+
+## Backend health
+
+- The backend image's `HEALTHCHECK` calls `GET /health`, which never touches the database. A `healthy` backend
+  container means only that **the API process answers**.
+- **Database readiness** is a separate endpoint: `GET /health/db` returns `200 {"status":"ok","database":"up"}`,
+  or `503 {"status":"unavailable","database":"unreachable"}`. The API also starts when the database is unreachable
+  at that moment: it logs an error and reports the problem through `/health/db`. Use `/health/db` for monitoring
+  and for any check that needs the database.
+- Compose starts `backend` only after `database` is healthy and `migrate` has exited 0.
 
 ## Timeouts, workers and shutdown (aligned)
 
@@ -83,9 +214,12 @@ docker compose ps        # database healthy, migrate exited 0, backend + ai heal
 ## Runtime verification (pending — do this on Linux with Docker)
 
 1. `docker compose config` succeeds (needs Compose v2.24+ for `env_file.required`).
-2. `docker compose build` succeeds for `backend` (both targets) and `ai` (with the embedding packages).
-3. `docker compose up -d …`: `migrate` exits 0; `backend` and `ai` become healthy; `ai` logs
-   `production_guard=passed`.
+2. `docker compose build` succeeds for `backend` (both targets) and `ai` (with the embedding packages), and
+   `docker compose --profile tools build ai-index` succeeds.
+3. "First start" above, on **empty** volumes: the index job exits 0 with `failed=0`; `--verify` prints `OK … manifest=verified`;
+   `database` turns healthy only **after** its log shows `PostgreSQL init process complete; ready for start up.`,
+   and `migrate` starts after that and exits 0; `backend` and `ai` become healthy; `/health/db` returns 200; `ai`
+   logs `production_guard=passed`.
 4. `docker compose exec backend python -c "import os; print(os.listdir('/run/secrets'))"` lists only the two backend
    secrets; `docker compose exec ai env | grep -c -E 'JWT|DATABASE'` prints `0`.
 5. Sign in through `POST /api/v1/auth/login`, ask `POST /api/v1/ai/chat` about a device as a technician: the backend
@@ -100,6 +234,23 @@ docker compose ps        # database healthy, migrate exited 0, backend + ai heal
 - **One backend worker** while AI data callbacks are on. Several workers would fail closed (callbacks reaching a
   worker that did not mint the token are refused), not open. A shared ledger (database or Redis) is needed to scale.
 - **No CI** and no image scanning yet.
-- **Alembic** is installed from `database/requirements.txt`'s range (`>=1.13,<2.0`), not pinned: pin it once a
-  version has run against PostgreSQL here.
+- **Alembic** is pinned in the `migrate` image from `backend/requirements-migrations.txt` (`alembic==1.20.1`,
+  `Mako==1.4.3`). `database/requirements.txt` keeps the database team's range (`alembic>=1.13,<2.0`, which includes
+  1.20.1), and the image does not use it. The chain `0001 → 0006` ran with these pins against the disposable local
+  test database (`imedora_integration_test`, 2026-12-08). That server's PostgreSQL major version was not recorded,
+  so the run on `postgres:16` is still open (see "Operator decisions").
 - The `frontend` service is a placeholder until the web application exists.
+
+## Operator decisions before the first start
+
+These choices are left to the operator. The repository sets no production value for them, and the compose topology
+stays as it is.
+
+| Item | Current state (from the files) | Decision needed |
+|---|---|---|
+| `CORS_ORIGINS` | Not set in compose. The backend default is `http://localhost:3000` (`backend/app/core/config.py`). With `APP_ENV=production`, `*` is refused. The Flutter app is not a browser and needs no entry. | Choose the exact web origin(s) (`scheme://host[:port]`) when a web frontend exists. Until then, keep the default or set it explicitly, through the backend's `environment:` allowlist or an override file. |
+| `API_DOCS_ENABLED` | Not set in compose, so the default `true` applies: `/docs`, `/redoc` and `/openapi.json` are served on the published port 8000. | Decide whether people who can reach port 8000 may browse the API description. If not, set `API_DOCS_ENABLED=false` for the backend. |
+| Ollama connectivity | `ai` is only on `ai_internal`, and compose defines no `extra_hosts`. Inside the container, `localhost` is the container itself. Ollama listens on `127.0.0.1:11434` by default, which containers cannot reach. | Choose host Ollama (an override with `host.docker.internal:host-gateway`, Ollama bound to a reachable address and firewalled) or an Ollama container on `ai_internal`. Then set `LLM_BASE_URL` in `deploy/ai/.env`. Details and caveats: [ai-service.md §7](ai-service.md#7-provider-connectivity). |
+| PostgreSQL 16 migration validation | The migration chain has not been run against `postgres:16` (see "Known limits"). The image tag is `postgres:16`, not pinned by digest. | Run "First start" step 3 on an empty `db_data` volume in staging and confirm that `migrate` exits 0 at head `0006_phase6_hardening`. Then decide whether to pin the image by digest. |
+| Linux permissions of secrets and keys | Compose (non-swarm) bind-mounts these files with their host owner and mode. The documented target is owner-only read for each reader's uid: backend 10002, AI 10001, and the `postgres` image user ([Secret and key permissions](#secret-and-key-permissions-host-validation-pending)). That target is **not validated** on a host. | Apply it on the Linux host and confirm that every container still starts (runtime verification). Never use world-readable modes. Never place the private key where the `ai` service can mount it. Keep `deploy/` out of backups that are less protected than the database. |
+| HTTP only, no TLS | The backend publishes `8000:8000` on every host interface over plain HTTP. No reverse proxy is wired (the Nginx proxy is deferred by owner decision Q1(a)), and uvicorn trusts no `X-Forwarded-*` headers. Passwords, JWTs and hospital data cross the network unencrypted. | Accept it only on a trusted, isolated network, or terminate TLS before the backend (outside this compose file). Restrict who can reach port 8000 with a host firewall. |
