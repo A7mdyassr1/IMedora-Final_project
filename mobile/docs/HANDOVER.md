@@ -90,7 +90,7 @@ Everything a technician has, plus:
 | L6 | `maintenance_due` / `qa_due` notifications appear only when the backend's reminders job runs | Backend deployment |
 | L7 | A work-record draft does not keep spare parts (stock changes; they are picked again) | None (by design) |
 | L8 | Drafts stay on the device after sign-out (encrypted, per user, never shown to another user) | Decide if sign-out should delete them |
-| L9 | The launcher (home-screen) icon is still the Flutter default | Use `docs/brand/imedora_icon_1024.png` (e.g. with `flutter_launcher_icons`) once the team approves |
+| L9 | Done: the Android launcher icon is the IMedora logo (see §3b). iOS has no icon until the iOS project exists (L5) | Add the iOS icon set from `docs/brand/launcher/launcher_legacy.png` when L5 is done |
 | L10 | Messages written by the backend (`error.message`, field errors, notification texts, AI answers) stay in the language the backend sends (English) | Backend localisation, if wanted |
 | L11 | Inter / Cairo are downloaded by `google_fonts` on first use and cached; until then (or offline on first start) the system font is shown. The package adds about 8 MB per CPU type to the APK | Bundle the font files as assets if the team prefers offline fonts |
 | L12 | "Pending inspection" from the design system has no backend device status (`active`, `under_maintenance`, `out_of_service`, `decommissioned`); its color token exists for later | Backend decision |
@@ -102,6 +102,7 @@ Everything a technician has, plus:
 - **Status badges** (`StatusBadge`) always show an icon and a text, colors from `StatusColors` / `AppSemantic`.
 - **Languages:** English and Arabic (`lib/l10n/app_en.arb`, `app_ar.arb`, about 440 texts, generated `AppLocalizations`). Profile → Language: phone language, English or العربية; saved on the device. Arabic switches the whole app to right to left and the Cairo font; English uses Inter. Dates and numbers stay numeric (2026-10-02), the same in both languages. Status / role labels come from `lib/l10n/labels.dart`; the English domain labels are unchanged because the problem category is sent to the backend inside the ticket description.
 - **Logo:** from the designer's Illustrator file (shapes unchanged; its CMYK teal / pink shown as Brand Teal #198478 / Brand Pink #CA6E80). Full logo on the sign-in screen, icon above the version in Profile (`BrandLogo`, `assets/brand/` at 1x / 2x / 3x). SVG sources and a 1024 px icon in `docs/brand/`.
+- **Launcher icon (Android):** the logo on white. Android 8+ uses an adaptive icon (`res/mipmap-anydpi-v26/ic_launcher.xml`: white background, logo foreground inside the safe zone, and a one-colour version for Android 13 themed icons); older Android uses `mipmap-*/ic_launcher.png`. The 1024 px sources are in `docs/brand/launcher/`; the PNGs in `res/` are those sources resized to each density (48 dp legacy, 108 dp adaptive layers).
 
 ## 4. Contract notes (no backend change was made)
 
