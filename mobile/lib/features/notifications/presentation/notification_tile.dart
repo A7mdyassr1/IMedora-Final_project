@@ -13,6 +13,10 @@ IconData _iconFor(NotificationType type) => switch (type) {
       NotificationType.ticketStatusChanged => Icons.sync_alt,
       NotificationType.ticketResolved => Icons.check_circle_outline,
       NotificationType.deviceAlert => Icons.warning_amber_outlined,
+      NotificationType.riskLevelChanged => Icons.shield_outlined,
+      NotificationType.maintenanceDue => Icons.event_note_outlined,
+      NotificationType.qaDue => Icons.fact_check_outlined,
+      NotificationType.passwordResetRequested => Icons.lock_reset,
       NotificationType.other => Icons.notifications_none,
     };
 

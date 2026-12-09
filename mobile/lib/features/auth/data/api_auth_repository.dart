@@ -63,6 +63,16 @@ class ApiAuthRepository implements AuthRepository {
       'new_password': newPassword,
     });
   }
+
+  @override
+  Future<AuthUser> uploadAvatar(String filePath) async {
+    final json = await _api.upload('/auth/me/avatar', filePath: filePath)
+        as Map<String, dynamic>;
+    return authUserFromJson(json);
+  }
+
+  @override
+  Future<void> removeAvatar() => _api.delete('/auth/me/avatar');
 }
 
 /// `CurrentUserResponse` -> [AuthUser].

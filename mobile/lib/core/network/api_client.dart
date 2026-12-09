@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:http/http.dart' as http;
 import 'package:http/io_client.dart';
 
@@ -263,10 +264,8 @@ class ApiClient {
       case 422:
         return ValidationFailure(text, code: code, details: details);
       case 429:
-        final seconds = int.tryParse(r.headers['retry-after'] ?? '');
         return RateLimitedFailure(text,
-            code: code,
-            retryAfter: seconds == null ? null : Duration(seconds: seconds));
+            code: code, retryAfter: parseRetryAfter(r.headers['retry-after']));
       case 503:
       case 504:
         return NetworkFailure.fromApi(text, statusCode: status, code: code);
@@ -288,6 +287,23 @@ class ApiClient {
         502 || 503 || 504 => 'The service is temporarily unavailable.',
         _ => 'Something went wrong. Please try again.',
       };
+
+  /// `Retry-After` is seconds or an HTTP date; null when absent or invalid.
+  @visibleForTesting
+  static Duration? parseRetryAfter(String? value, {DateTime? now}) {
+    if (value == null || value.trim().isEmpty) return null;
+    final seconds = int.tryParse(value.trim());
+    if (seconds != null) return seconds < 0 ? null : Duration(seconds: seconds);
+    try {
+      final at = HttpDate.parse(value.trim());
+      final d = at.difference((now ?? DateTime.now()).toUtc());
+      return d.isNegative ? Duration.zero : d;
+    } on FormatException {
+      return null;
+    } on HttpException {
+      return null;
+    }
+  }
 
   void close() {
     _sessionEnded.close();

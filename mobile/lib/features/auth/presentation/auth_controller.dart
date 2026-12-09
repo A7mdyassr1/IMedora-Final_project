@@ -98,6 +98,24 @@ class AuthController extends ChangeNotifier {
   Future<String> requestPasswordReset(String email) =>
       _repo.forgotPassword(email);
 
+  /// Uploads a new profile picture (one request, never retried). Throws
+  /// [Failure] (413 too large, 415 not an image, network...).
+  Future<void> uploadAvatar(String filePath) async {
+    final updated = await _repo.uploadAvatar(filePath);
+    if (_user == null) return; // signed out meanwhile
+    _user = updated;
+    notifyListeners();
+  }
+
+  /// Removes the profile picture (initials are shown). Throws [Failure].
+  Future<void> removeAvatar() async {
+    await _repo.removeAvatar();
+    final u = _user;
+    if (u == null) return;
+    _user = u.withAvatar(null);
+    notifyListeners();
+  }
+
   /// Throws [Failure] on error (use `fieldErrors` for 422). On success every
   /// token of the user stops working, so the user is signed out.
   Future<void> changePassword({

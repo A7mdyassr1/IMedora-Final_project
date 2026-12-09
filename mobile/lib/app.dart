@@ -2,16 +2,22 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
+
 import 'core/network/api_client.dart';
+import 'core/storage/draft_store.dart';
 import 'core/routing/app_router.dart';
 import 'core/theme/app_theme.dart';
 import 'features/ai_assistant/domain/ai_assistant_service.dart';
 import 'features/auth/presentation/auth_controller.dart';
 import 'features/devices/domain/device_repository.dart';
+import 'features/inventory/domain/inventory.dart';
+import 'features/maintenance/domain/maintenance_repository.dart';
 import 'features/notifications/domain/notification_repository.dart';
 import 'features/notifications/presentation/notifications_controller.dart';
 import 'features/profile/presentation/settings_controller.dart';
+import 'features/quality/domain/quality.dart';
 import 'features/tickets/domain/ticket_repository.dart';
+import 'features/tickets/domain/ticket_workflow_repository.dart';
 import 'features/tickets/presentation/tickets_controller.dart';
 
 class ImedoraApp extends StatefulWidget {
@@ -23,7 +29,12 @@ class ImedoraApp extends StatefulWidget {
     required this.notificationRepository,
     required this.aiAssistantService,
     required this.settingsController,
+    required this.ticketWorkflowRepository,
+    required this.maintenanceRepository,
+    required this.inventoryRepository,
+    required this.qualityRepository,
     this.apiClient,
+    this.draftStore,
   });
 
   /// Null in demo mode and in most tests. Used to load protected images.
@@ -34,6 +45,15 @@ class ImedoraApp extends StatefulWidget {
   final NotificationRepository notificationRepository;
   final AiAssistantService aiAssistantService;
   final SettingsController settingsController;
+
+  // Technical staff workflows (department users never reach them).
+  final TicketWorkflowRepository ticketWorkflowRepository;
+  final MaintenanceRepository maintenanceRepository;
+  final InventoryRepository inventoryRepository;
+  final QualityRepository qualityRepository;
+
+  /// Unsent forms; in memory when not given (tests).
+  final DraftStore? draftStore;
 
   @override
   State<ImedoraApp> createState() => _ImedoraAppState();
@@ -50,9 +70,17 @@ class _ImedoraAppState extends State<ImedoraApp> {
         ChangeNotifierProvider<SettingsController>.value(
             value: widget.settingsController),
         Provider<ApiClient?>.value(value: widget.apiClient),
+        Provider<DraftStore?>(
+            create: (_) => widget.draftStore ?? MemoryDraftStore()),
         Provider<DeviceRepository>.value(value: widget.deviceRepository),
         Provider<TicketRepository>.value(value: widget.ticketRepository),
         Provider<AiAssistantService>.value(value: widget.aiAssistantService),
+        Provider<TicketWorkflowRepository>.value(
+            value: widget.ticketWorkflowRepository),
+        Provider<MaintenanceRepository>.value(
+            value: widget.maintenanceRepository),
+        Provider<InventoryRepository>.value(value: widget.inventoryRepository),
+        Provider<QualityRepository>.value(value: widget.qualityRepository),
         ChangeNotifierProvider<TicketsController>(
           create: (_) => TicketsController(
               widget.ticketRepository, widget.authController),
@@ -62,16 +90,50 @@ class _ImedoraAppState extends State<ImedoraApp> {
               widget.notificationRepository, widget.authController),
         ),
       ],
-      child: Consumer<SettingsController>(
-        builder: (context, settings, _) => MaterialApp.router(
-          title: 'IMedora',
-          debugShowCheckedModeBanner: false,
-          theme: AppTheme.light(),
-          darkTheme: AppTheme.dark(),
-          themeMode: settings.themeMode,
-          routerConfig: _router,
+      child: _LifecycleHooks(
+        child: Consumer<SettingsController>(
+          builder: (context, settings, _) => MaterialApp.router(
+            title: 'IMedora',
+            debugShowCheckedModeBanner: false,
+            theme: AppTheme.light(),
+            darkTheme: AppTheme.dark(),
+            themeMode: settings.themeMode,
+            routerConfig: _router,
+          ),
         ),
       ),
     );
   }
+}
+
+/// Foreground / background: notifications are refreshed when the app comes
+/// back and are not polled while it is in the background (no push).
+class _LifecycleHooks extends StatefulWidget {
+  const _LifecycleHooks({required this.child});
+  final Widget child;
+
+  @override
+  State<_LifecycleHooks> createState() => _LifecycleHooksState();
+}
+
+class _LifecycleHooksState extends State<_LifecycleHooks> {
+  late final AppLifecycleListener _listener = AppLifecycleListener(
+    onResume: () => context.read<NotificationsController>().onResumed(),
+    onPause: () => context.read<NotificationsController>().onPaused(),
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    _listener; // create it now
+  }
+
+  @override
+  void dispose() {
+    _listener.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }

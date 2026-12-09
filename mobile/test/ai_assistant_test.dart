@@ -20,6 +20,7 @@ class _FlakyService implements AiAssistantService {
 }
 
 void main() {
+  _checkpoint4Tests();
   late MockAiAssistantService service;
 
   setUp(() {
@@ -111,6 +112,87 @@ void main() {
       final c = AiChatController(service);
       await c.ask('   ');
       expect(c.messages.length, 1);
+      c.dispose();
+    });
+  });
+}
+
+class _ScriptedService implements AiAssistantService {
+  _ScriptedService(this.answer);
+  Future<AiReply> Function(AiRequest) answer;
+  final requests = <AiRequest>[];
+
+  @override
+  Future<AiReply> ask(AiRequest request) {
+    requests.add(request);
+    return answer(request);
+  }
+}
+
+void _checkpoint4Tests() {
+  group('AiChatController with the real API states', () {
+    test('the welcome message is not sent as history', () async {
+      final s = _ScriptedService((_) async => const AiReply(text: 'ok'));
+      final c = AiChatController(s);
+      await c.ask('first');
+      await c.ask('second');
+      final h = s.requests.last.history;
+      expect(h.map((m) => m.text), ['first', 'ok', 'second']);
+      c.dispose();
+    });
+
+    test('503 ai_unavailable -> unavailable state, retry clears it', () async {
+      final s = _ScriptedService((_) async => throw const Failure(
+          'The AI assistant is not available right now.',
+          statusCode: 503,
+          code: 'ai_unavailable'));
+      final c = AiChatController(s);
+      await c.ask('q');
+      expect(c.unavailable, isTrue);
+      expect(c.error, isNotNull);
+      s.answer = (_) async => const AiReply(text: 'back');
+      await c.retry();
+      expect(c.unavailable, isFalse);
+      expect(c.messages.last.text, 'back');
+      c.dispose();
+    });
+
+    test('429 pauses sending until Retry-After', () async {
+      final s = _ScriptedService((_) async => throw const RateLimitedFailure(
+          'Too many requests.',
+          retryAfter: Duration(milliseconds: 50)));
+      final c = AiChatController(s);
+      await c.ask('q');
+      expect(c.canSend, isFalse);
+      await c.ask('again'); // ignored while paused
+      expect(s.requests.length, 1);
+      await Future<void>.delayed(const Duration(milliseconds: 80));
+      expect(c.canSend, isTrue);
+      c.dispose();
+    });
+
+    test('trust notes: general knowledge, no data, not verified', () async {
+      final replies = [
+        const AiReply(text: 'a', source: AiSource.generalKnowledge),
+        const AiReply(text: 'b', dataAvailable: false),
+        const AiReply(
+            text: 'c', source: AiSource.structuredData, needsReview: true),
+        const AiReply(text: 'd', source: AiSource.structuredData),
+      ];
+      var i = 0;
+      final c = AiChatController(_ScriptedService((_) async => replies[i++]));
+      for (final q in ['1', '2', '3', '4']) {
+        await c.ask(q);
+      }
+      final notes = c.messages
+          .where((m) => m.role == ChatRole.assistant)
+          .skip(1)
+          .map((m) => m.notice)
+          .toList();
+      expect(notes[0], contains('General information'));
+      expect(notes[1], contains('not available'));
+      expect(notes[2], contains('Not verified'));
+      expect(notes[3], isNull);
       c.dispose();
     });
   });

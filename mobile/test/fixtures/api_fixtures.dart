@@ -111,3 +111,116 @@ const ticketDetailJson = '''
 const attachmentJson = '''
 {"id": "a-2", "file_name": "p.jpg", "file_url": "/api/v1/attachments/a-2/file", "mime_type": "image/jpeg", "file_size_bytes": 10, "uploaded_by": {"id": "u-1", "name": "Sara Nabil", "role": "department_user"}, "created_at": "2026-12-01T10:02:00Z"}
 ''';
+
+// ---- Maintenance, stock, QA (schemas/maintenance.py, part.py, qa.py) ----
+
+const maintenanceRecordJson = '''
+{
+  "id": "rec-1",
+  "device": {"id": "d-1", "device_code": "ICU-VENT-001", "name": "ICU Ventilator 1", "department_id": "dep-1", "department_name": "ICU", "is_archived": false},
+  "hospital_id": "h-1",
+  "maintenance_type": {"id": "type-2", "name": "corrective"},
+  "ticket_id": "t-1",
+  "ticket_number": "TKT-0000002A",
+  "schedule_id": null,
+  "performed_by": {"id": "u-2", "name": "Omar Hassan", "role": "technician"},
+  "description": "Replaced the power supply.",
+  "performed_at": "2026-12-02T09:30:00Z",
+  "parts": [
+    {"id": "mp-1", "part": {"id": "p-1", "name": "Power supply unit", "part_number": "PN-PSU-016", "unit": "piece"}, "quantity": 1, "created_at": "2026-12-02T09:31:00Z", "updated_at": "2026-12-02T09:31:00Z"}
+  ],
+  "created_at": "2026-12-02T09:31:00Z",
+  "updated_at": "2026-12-02T09:31:00Z"
+}
+''';
+
+const scheduleJson = '''
+{
+  "id": "s-1",
+  "device": {"id": "d-1", "device_code": "ICU-VENT-001", "name": "ICU Ventilator 1", "department_id": "dep-1", "department_name": "ICU", "is_archived": false},
+  "hospital_id": "h-1",
+  "maintenance_type": {"id": "type-1", "name": "preventive"},
+  "frequency_days": 90,
+  "next_due_date": "2026-12-05",
+  "last_performed_date": "2026-09-06",
+  "is_active": true,
+  "is_overdue": true,
+  "created_at": "2026-01-01T00:00:00Z",
+  "updated_at": "2026-09-06T00:00:00Z"
+}
+''';
+
+const inventoryJson = '''
+{
+  "id": "inv-1",
+  "hospital": {"id": "h-1", "name": "Cairo Medical Center - Main Campus", "code": "CMC"},
+  "part": {"id": "p-1", "name": "Power supply unit", "part_number": "PN-PSU-016", "unit": "piece"},
+  "quantity_on_hand": 3,
+  "reorder_threshold": 5,
+  "is_low_stock": true,
+  "created_at": "2026-01-01T00:00:00Z",
+  "updated_at": "2026-12-01T00:00:00Z"
+}
+''';
+
+const qaDueListJson = '''
+{
+  "items": [
+    {
+      "id": "qa-1",
+      "device": {"id": "d-1", "device_code": "ICU-VENT-001", "name": "ICU Ventilator 1", "department_id": "dep-1", "department_name": "ICU", "is_archived": false, "current_risk_level": "high"},
+      "hospital_id": "h-1",
+      "record_type": "calibration",
+      "status": "pass",
+      "findings": null,
+      "performed_at": "2026-06-01T10:00:00Z",
+      "next_due_date": "2026-12-01",
+      "performed_by": {"id": "u-3", "name": "Mona Adel", "role": "biomedical_engineer"},
+      "created_at": "2026-06-01T10:00:00Z",
+      "updated_at": "2026-06-01T10:00:00Z",
+      "due_status": "overdue",
+      "days_until_due": -7
+    }
+  ],
+  "total": 1, "page": 1, "page_size": 20,
+  "today": "2026-12-08", "within_days": 30, "include_overdue": true
+}
+''';
+
+String pageOf(String itemJson, {int total = 1}) =>
+    '{"items": [$itemJson], "total": $total, "page": 1, "page_size": 20}';
+
+// ---- Checkpoint 3b (schemas/staff.py, qa.py, risk.py) ----
+
+const staffMemberJson = '''
+{"id": "u-7", "full_name": "Karim Nabil", "email": "karim@example.org", "role": "technician", "hospital_id": "h-1", "hospital_name": "Cairo Medical Center", "department_id": null, "department_name": null, "open_assignments": 2}
+''';
+
+const qaRecordJson = '''
+{
+  "id": "qa-9",
+  "device": {"id": "d-1", "device_code": "ICU-VENT-001", "name": "ICU Ventilator 1", "department_id": "dep-1", "department_name": "ICU", "is_archived": false, "current_risk_level": "high"},
+  "hospital_id": "h-1",
+  "record_type": "inspection",
+  "status": "pending",
+  "findings": null,
+  "performed_at": "2026-12-08T09:00:00Z",
+  "next_due_date": "2027-06-08",
+  "performed_by": {"id": "u-3", "name": "Mona Adel", "role": "biomedical_engineer"},
+  "created_at": "2026-12-08T09:00:00Z",
+  "updated_at": "2026-12-08T09:00:00Z"
+}
+''';
+
+const riskJson = '''
+{
+  "id": "risk-9",
+  "device": {"id": "d-1", "device_code": "ICU-VENT-001", "name": "ICU Ventilator 1", "department_id": "dep-1", "department_name": "ICU", "is_archived": false, "current_risk_level": "critical"},
+  "hospital_id": "h-1",
+  "risk_level": "critical",
+  "notes": "Single unit in the ward.",
+  "assessed_at": "2026-12-08T09:00:00Z",
+  "assessed_by": {"id": "u-3", "name": "Mona Adel", "role": "biomedical_engineer"},
+  "created_at": "2026-12-08T09:00:00Z"
+}
+''';

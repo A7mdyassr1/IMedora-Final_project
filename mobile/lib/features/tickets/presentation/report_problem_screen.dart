@@ -7,6 +7,8 @@ import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/errors/failures.dart';
+import '../../../core/storage/draft_store.dart';
+import '../../auth/presentation/auth_controller.dart';
 import '../../../core/routing/app_router.dart';
 import '../../../core/widgets/state_views.dart';
 import '../../devices/domain/device.dart';
@@ -51,6 +53,10 @@ class _ReportProblemScreenState extends State<ReportProblemScreen> {
   Ticket? _created;
   List<_PhotoUpload> _uploads = const [];
 
+  /// The unsent report is kept on the device until it is submitted.
+  DraftSaver? _draft;
+  bool _draftRestored = false;
+
   @override
   void initState() {
     super.initState();
@@ -62,10 +68,87 @@ class _ReportProblemScreenState extends State<ReportProblemScreen> {
       _loadingDevice = true;
       _fetchDevice(id);
     }
+    _initDraft();
+  }
+
+  Future<void> _initDraft() async {
+    DraftStore? store;
+    String? userId;
+    try {
+      store = context.read<DraftStore?>();
+      userId = context.read<AuthController>().user?.id;
+    } on ProviderNotFoundException {
+      return; // screen tests without drafts
+    }
+    if (store == null || userId == null) return;
+    final deviceKey = widget.deviceId ?? widget.initialDevice?.id ?? 'any';
+    final saver = DraftSaver(store, 'report.$userId.$deviceKey');
+    final d = await store.read(saver.key);
+    if (!mounted) return;
+    _draft = saver;
+    if (d == null || _descCtrl.text.isNotEmpty || _created != null) return;
+    setState(() {
+      _descCtrl.text = d['description'] as String? ?? '';
+      _category = ProblemCategory.values
+          .where((c) => c.name == d['category'])
+          .firstOrNull;
+      _priority = TicketPriority.values
+          .where((p) => p.name == d['priority'])
+          .firstOrNull;
+      _photos
+        ..clear()
+        ..addAll([
+          for (final p in (d['photos'] as List? ?? const []))
+            if (p is String && File(p).existsSync()) p,
+        ].take(_maxPhotos));
+      _draftRestored = true;
+    });
+    final draftDevice = d['device_id'];
+    if (_device == null && !_loadingDevice && draftDevice is String) {
+      setState(() => _loadingDevice = true);
+      _fetchDevice(draftDevice);
+    }
+  }
+
+  Map<String, dynamic>? _snapshot() {
+    final empty = _descCtrl.text.trim().isEmpty &&
+        _category == null &&
+        _priority == null &&
+        _photos.isEmpty;
+    if (empty || _created != null) return null;
+    return {
+      'device_id': _device?.id,
+      'description': _descCtrl.text,
+      'category': _category?.name,
+      'priority': _priority?.name,
+      'photos': List.of(_photos),
+    };
+  }
+
+  /// Every change of the form is saved shortly after (see [DraftSaver]).
+  @override
+  void setState(VoidCallback fn) {
+    super.setState(fn);
+    _draft?.schedule(_snapshot);
+  }
+
+  Future<void> _discardDraft() async {
+    await _draft?.discard();
+    if (!mounted) return;
+    setState(() {
+      _descCtrl.clear();
+      _category = null;
+      _priority = null;
+      _photos.clear();
+      _draftRestored = false;
+    });
+    _initDraft(); // a fresh, empty draft from now on
   }
 
   @override
   void dispose() {
+    if (_created == null) _draft?.flush(_snapshot);
+    _draft?.dispose();
     _descCtrl.dispose();
     super.dispose();
   }
@@ -178,6 +261,7 @@ class _ReportProblemScreenState extends State<ReportProblemScreen> {
         description: _descCtrl.text.trim(),
         priority: _priority,
       ));
+      await _draft?.discard(); // sent: the draft is no longer needed
       if (!mounted) return;
       context.read<TicketsController>().load(silent: true);
       context.read<NotificationsController>().load(silent: true);
@@ -266,6 +350,20 @@ class _ReportProblemScreenState extends State<ReportProblemScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
+                    if (_draftRestored)
+                      Card(
+                        color: scheme.secondaryContainer,
+                        child: ListTile(
+                          leading: const Icon(Icons.restore),
+                          title: const Text('Draft restored'),
+                          subtitle: const Text(
+                              'Your unsent report was kept on this device.'),
+                          trailing: TextButton(
+                            onPressed: _discardDraft,
+                            child: const Text('Discard'),
+                          ),
+                        ),
+                      ),
                     const _FieldLabel('Device'),
                     FormField<Device>(
                       validator: (_) =>
@@ -322,6 +420,7 @@ class _ReportProblemScreenState extends State<ReportProblemScreen> {
                     TextFormField(
                       controller: _descCtrl,
                       minLines: 4,
+                      onChanged: (_) => _draft?.schedule(_snapshot),
                       maxLines: 6,
                       maxLength: 500,
                       textCapitalization: TextCapitalization.sentences,

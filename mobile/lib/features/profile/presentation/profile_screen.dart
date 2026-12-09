@@ -1,9 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/constants/app_config.dart';
+import '../../../core/errors/failures.dart';
+import '../../../core/network/api_client.dart';
 import '../../../core/routing/app_router.dart';
+import '../../../core/widgets/authenticated_image.dart';
 import '../../auth/presentation/auth_controller.dart';
 import '../domain/app_settings.dart';
 import '../domain/role_label.dart';
@@ -73,15 +77,9 @@ class ProfileScreen extends StatelessWidget {
                       padding: const EdgeInsets.all(20),
                       child: Row(
                         children: [
-                          CircleAvatar(
-                            radius: 32,
-                            backgroundColor: scheme.primaryContainer,
-                            child: Text(
-                              _initials(user.fullName),
-                              style: theme.textTheme.titleLarge?.copyWith(
-                                  color: scheme.onPrimaryContainer,
-                                  fontWeight: FontWeight.w700),
-                            ),
+                          _Avatar(
+                            initials: _initials(user.fullName),
+                            avatarUrl: user.avatarUrl,
                           ),
                           const SizedBox(width: 16),
                           Expanded(
@@ -177,6 +175,13 @@ class ProfileScreen extends StatelessWidget {
                     child: Column(
                       children: [
                         ListTile(
+                          leading: const Icon(Icons.password_outlined),
+                          title: const Text('Change password'),
+                          trailing: const Icon(Icons.chevron_right),
+                          onTap: () => context.push(AppRoutes.changePassword),
+                        ),
+                        const Divider(height: 1),
+                        ListTile(
                           leading: const Icon(Icons.notifications_outlined),
                           title: const Text('Notification settings'),
                           trailing: const Icon(Icons.chevron_right),
@@ -208,6 +213,136 @@ class ProfileScreen extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// The profile picture (or initials) with a button to change or remove it.
+/// `avatar_url` changes with every new picture, so it is the image's key.
+class _Avatar extends StatefulWidget {
+  const _Avatar({required this.initials, required this.avatarUrl});
+  final String initials;
+  final String? avatarUrl;
+
+  @override
+  State<_Avatar> createState() => _AvatarState();
+}
+
+class _AvatarState extends State<_Avatar> {
+  bool _busy = false;
+
+  Future<void> _change() async {
+    final hasPicture = widget.avatarUrl != null;
+    final choice = await showModalBottomSheet<String>(
+      context: context,
+      builder: (c) => SafeArea(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          ListTile(
+            leading: const Icon(Icons.photo_camera_outlined),
+            title: const Text('Take a photo'),
+            onTap: () => Navigator.of(c).pop('camera'),
+          ),
+          ListTile(
+            leading: const Icon(Icons.photo_library_outlined),
+            title: const Text('Choose from gallery'),
+            onTap: () => Navigator.of(c).pop('gallery'),
+          ),
+          if (hasPicture)
+            ListTile(
+              leading: const Icon(Icons.delete_outline),
+              title: const Text('Remove picture'),
+              onTap: () => Navigator.of(c).pop('remove'),
+            ),
+        ]),
+      ),
+    );
+    if (choice == null || !mounted) return;
+    final auth = context.read<AuthController>();
+    final messenger = ScaffoldMessenger.of(context);
+    String? path;
+    if (choice != 'remove') {
+      try {
+        // Small JPEG: well under the 2 MB limit.
+        final file = await ImagePicker().pickImage(
+          source: choice == 'camera' ? ImageSource.camera : ImageSource.gallery,
+          maxWidth: 1024,
+          maxHeight: 1024,
+          imageQuality: 85,
+        );
+        path = file?.path;
+      } catch (_) {
+        messenger.showSnackBar(const SnackBar(
+            content: Text('Could not open the camera or gallery.')));
+        return;
+      }
+      if (path == null) return;
+    }
+    if (!mounted) return;
+    setState(() => _busy = true);
+    try {
+      if (path == null) {
+        await auth.removeAvatar();
+        messenger.showSnackBar(
+            const SnackBar(content: Text('Profile picture removed.')));
+      } else {
+        await auth.uploadAvatar(path);
+        messenger.showSnackBar(
+            const SnackBar(content: Text('Profile picture updated.')));
+      }
+    } on Failure catch (f) {
+      messenger.showSnackBar(SnackBar(content: Text(f.message)));
+    } catch (_) {
+      messenger.showSnackBar(const SnackBar(
+          content: Text('Something went wrong. Try again.')));
+    }
+    if (mounted) setState(() => _busy = false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final url = widget.avatarUrl;
+    final api = context.read<ApiClient?>();
+    final resolved = url == null ? null : (api?.resolveUrl(url) ?? url);
+    return Semantics(
+      label: 'Profile picture',
+      button: true,
+      child: Stack(clipBehavior: Clip.none, children: [
+        CircleAvatar(
+          radius: 32,
+          backgroundColor: scheme.primaryContainer,
+          child: resolved == null
+              ? Text(
+                  widget.initials,
+                  style: theme.textTheme.titleLarge?.copyWith(
+                      color: scheme.onPrimaryContainer,
+                      fontWeight: FontWeight.w700),
+                )
+              : ClipOval(
+                  child: SizedBox.square(
+                    dimension: 64,
+                    child: AuthenticatedImage(
+                        key: ValueKey(resolved),
+                        url: resolved,
+                        fit: BoxFit.cover),
+                  ),
+                ),
+        ),
+        if (_busy)
+          const Positioned.fill(
+            child: Center(child: CircularProgressIndicator()),
+          ),
+        Positioned(
+          right: -10,
+          bottom: -10,
+          child: IconButton.filledTonal(
+            tooltip: 'Change profile picture',
+            onPressed: _busy ? null : _change,
+            icon: const Icon(Icons.photo_camera_outlined, size: 18),
+          ),
+        ),
+      ]),
     );
   }
 }

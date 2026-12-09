@@ -183,17 +183,29 @@ class _DeviceTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    // With large text the status goes under the name (no room at the end).
+    final largeText = MediaQuery.textScalerOf(context).scale(1) > 1.3;
+    final details = Text(
+      [device.deviceCode, device.department, if (device.isArchived) 'Archived']
+          .where((s) => s.isNotEmpty)
+          .join(' - '),
+      style: theme.textTheme.bodySmall,
+    );
     return Card(
       child: ListTile(
         leading: const Icon(Icons.monitor_heart_outlined),
         title: Text(device.name),
-        subtitle: Text(
-          [device.deviceCode, device.department, if (device.isArchived) 'Archived']
-              .where((s) => s.isNotEmpty)
-              .join(' - '),
-          style: theme.textTheme.bodySmall,
-        ),
-        trailing: DeviceStatusChip(status: device.status),
+        subtitle: largeText
+            ? Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  details,
+                  const SizedBox(height: 6),
+                  DeviceStatusChip(status: device.status),
+                ],
+              )
+            : details,
+        trailing: largeText ? null : DeviceStatusChip(status: device.status),
         onTap: () =>
             context.push(AppRoutes.devicePath(device.id), extra: device),
       ),

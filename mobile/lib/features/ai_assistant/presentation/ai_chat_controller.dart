@@ -25,6 +25,21 @@ class AiChatController extends ChangeNotifier {
   bool get isLoading => _loading;
   String? get error => _error;
 
+  /// The assistant is off or failing (503 `ai_unavailable` / 502
+  /// `ai_bad_response`): the screen shows an "unavailable" state.
+  bool get unavailable => _unavailable;
+  bool _unavailable = false;
+
+  /// 429: sending is paused until then (`Retry-After`).
+  DateTime? get waitUntil => _waitUntil;
+  DateTime? _waitUntil;
+
+  bool get canSend =>
+      !_loading && (_waitUntil == null || DateTime.now().isAfter(_waitUntil!));
+
+  /// The welcome message is local: it is never sent as history.
+  String? _welcomeId;
+
   static const _deviceQuestions = [
     'What is the status of this device?',
     'When was this device last serviced?',
@@ -40,7 +55,7 @@ class AiChatController extends ChangeNotifier {
   ];
 
   ChatMessage _welcome() => ChatMessage(
-        id: 'm${++_counter}',
+        id: _welcomeId = 'm${++_counter}',
         role: ChatRole.assistant,
         text: deviceId != null
             ? 'Hi! Ask me about this device: its status, service history, or what to do if something goes wrong.'
@@ -51,7 +66,7 @@ class AiChatController extends ChangeNotifier {
 
   Future<void> ask(String text) async {
     final q = text.trim();
-    if (q.isEmpty || _loading) return;
+    if (q.isEmpty || !canSend) return;
     _messages.add(ChatMessage(
       id: 'm${++_counter}',
       role: ChatRole.user,
@@ -66,7 +81,7 @@ class AiChatController extends ChangeNotifier {
   /// Re-sends the question that failed (without adding it to the chat again).
   Future<void> retry() async {
     final q = _failedQuestion;
-    if (q == null || _loading) return;
+    if (q == null || !canSend) return;
     _error = null;
     _failedQuestion = null;
     await _send(q);
@@ -80,18 +95,36 @@ class AiChatController extends ChangeNotifier {
       final reply = await _service.ask(AiRequest(
         question: q,
         deviceId: deviceId,
-        history: List.unmodifiable(_messages),
+        history: [
+          for (final m in _messages)
+            if (m.id != _welcomeId) m,
+        ],
       ));
       if (_disposed || session != _session) return;
+      _unavailable = false;
       _messages.add(ChatMessage(
         id: 'm${++_counter}',
         role: ChatRole.assistant,
         text: reply.text,
         createdAt: DateTime.now(),
         followUps: reply.followUps,
+        notice: _noticeFor(reply),
       ));
+    } on RateLimitedFailure catch (f) {
+      if (_disposed || session != _session) return;
+      final wait = f.retryAfter ?? const Duration(seconds: 30);
+      _waitUntil = DateTime.now().add(wait);
+      _error = '${f.message} You can ask again in ${wait.inSeconds} s.';
+      _failedQuestion = q;
+      Future<void>.delayed(wait, () {
+        if (_disposed) return;
+        _waitUntil = null;
+        _notify();
+      });
     } on Failure catch (f) {
       if (_disposed || session != _session) return;
+      _unavailable =
+          f.code == 'ai_unavailable' || f.code == 'ai_bad_response';
       _error = f.message;
       _failedQuestion = q;
     } catch (_) {
@@ -101,6 +134,20 @@ class AiChatController extends ChangeNotifier {
     }
     _loading = false;
     _notify();
+  }
+
+  static String? _noticeFor(AiReply r) {
+    if (r.needsReview) {
+      return 'Not verified automatically: confirm with a colleague before '
+          'acting on it.';
+    }
+    if (!r.dataAvailable || r.source == AiSource.unavailable) {
+      return 'The needed data is not available in IMedora.';
+    }
+    if (r.source == AiSource.generalKnowledge) {
+      return 'General information, not from your hospital records.';
+    }
+    return null;
   }
 
   /// "New chat".

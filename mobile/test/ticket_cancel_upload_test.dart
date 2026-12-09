@@ -8,6 +8,10 @@ import 'package:imedora_mobile/features/devices/data/mock_device_repository.dart
 import 'package:imedora_mobile/features/tickets/data/mock_ticket_repository.dart';
 import 'package:imedora_mobile/features/tickets/domain/ticket.dart';
 import 'package:imedora_mobile/features/tickets/domain/ticket_repository.dart';
+import 'package:imedora_mobile/features/tickets/domain/ticket_workflow_repository.dart';
+import 'package:imedora_mobile/features/inventory/data/mock_inventory_repository.dart';
+import 'package:imedora_mobile/features/maintenance/data/mock_maintenance_repository.dart';
+import 'package:imedora_mobile/features/maintenance/domain/maintenance_repository.dart';
 import 'package:imedora_mobile/features/tickets/presentation/ticket_details_screen.dart';
 import 'package:provider/provider.dart';
 
@@ -89,6 +93,10 @@ void main() {
         providers: [
           ChangeNotifierProvider<AuthController>.value(value: auth),
           Provider<TicketRepository>.value(value: repo),
+          Provider<TicketWorkflowRepository>.value(value: repo),
+          Provider<MaintenanceRepository>.value(
+              value: MockMaintenanceRepository(
+                  MockDeviceRepository(), repo, MockInventoryRepository())),
         ],
         child: MaterialApp.router(routerConfig: router),
       ));

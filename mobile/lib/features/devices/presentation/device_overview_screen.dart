@@ -6,6 +6,7 @@ import '../../../core/errors/failures.dart';
 import '../../../core/routing/app_router.dart';
 import '../../../core/utils/date_format.dart';
 import '../../../core/widgets/state_views.dart';
+import '../../auth/presentation/auth_controller.dart';
 import '../domain/device.dart';
 import '../domain/device_repository.dart';
 import 'device_badges.dart';
@@ -67,7 +68,10 @@ class _DeviceOverviewScreenState extends State<DeviceOverviewScreen> {
               onRetry: () => setState(_load),
             );
           }
-          return _DeviceBody(device: snap.data!);
+          return _DeviceBody(
+            device: snap.data!,
+            onChanged: (d) => setState(() => _future = Future.value(d)),
+          );
         },
       ),
     );
@@ -75,8 +79,53 @@ class _DeviceOverviewScreenState extends State<DeviceOverviewScreen> {
 }
 
 class _DeviceBody extends StatelessWidget {
-  const _DeviceBody({required this.device});
+  const _DeviceBody({required this.device, required this.onChanged});
   final Device device;
+
+  /// The device as returned by a successful change (e.g. its status).
+  final ValueChanged<Device> onChanged;
+
+  /// `PATCH /devices/{id}` `{status}` (engineers, administrators). Sent
+  /// once; on 403 / 404 / 409 the server's message is shown.
+  Future<void> _changeStatus(BuildContext context) async {
+    final picked = await showDialog<DeviceStatus>(
+      context: context,
+      builder: (c) => SimpleDialog(
+        title: const Text('Device status'),
+        children: [
+          for (final s in const [
+            DeviceStatus.active,
+            DeviceStatus.underMaintenance,
+            DeviceStatus.outOfService,
+          ])
+            SimpleDialogOption(
+              onPressed: () => Navigator.of(c).pop(s),
+              child: Row(children: [
+                Icon(s == device.status
+                    ? Icons.radio_button_checked
+                    : Icons.radio_button_unchecked),
+                const SizedBox(width: 12),
+                Text(s.label),
+              ]),
+            ),
+        ],
+      ),
+    );
+    if (picked == null || picked == device.status || !context.mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final updated =
+          await context.read<DeviceRepository>().updateStatus(device.id, picked);
+      onChanged(updated);
+      messenger.showSnackBar(
+          SnackBar(content: Text('Status changed to ${updated.status.label}.')));
+    } on Failure catch (f) {
+      messenger.showSnackBar(SnackBar(content: Text(f.message)));
+    } catch (_) {
+      messenger.showSnackBar(
+          const SnackBar(content: Text('Something went wrong. Try again.')));
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -84,6 +133,10 @@ class _DeviceBody extends StatelessWidget {
     final warranty = device.warrantyStatus();
     final expiry = device.warrantyExpiry;
     final criticality = device.criticality;
+    final isStaff = context.select<AuthController, bool>(
+        (a) => a.user?.userRole.isTechnicalStaff ?? false);
+    final manages = context.select<AuthController, bool>(
+        (a) => a.user?.userRole.canManage ?? false);
 
     return ListView(
       padding: const EdgeInsets.all(16),
@@ -153,6 +206,12 @@ class _DeviceBody extends StatelessWidget {
                             DeviceStatusChip(status: device.status),
                             if (criticality != null)
                               CriticalityChip(criticality: criticality),
+                            if (manages && !device.isLimited && !device.isArchived)
+                              ActionChip(
+                                avatar: const Icon(Icons.edit_outlined, size: 18),
+                                label: const Text('Change status'),
+                                onPressed: () => _changeStatus(context),
+                              ),
                           ],
                         ),
                       ],
@@ -234,6 +293,25 @@ class _DeviceBody extends StatelessWidget {
                           AppRoutes.reportPath(deviceId: device.id),
                           extra: device),
                 ),
+                if (isStaff && !device.isLimited) ...[
+                  const SizedBox(height: 12),
+                  if (!device.isArchived)
+                    FilledButton.tonalIcon(
+                      icon: const Icon(Icons.build_outlined),
+                      label: const Text('Record Work'),
+                      onPressed: () => context.push(
+                          AppRoutes.recordWorkPath(deviceId: device.id)),
+                    ),
+                  const SizedBox(height: 12),
+                  OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                        minimumSize: const Size.fromHeight(52)),
+                    icon: const Icon(Icons.folder_open_outlined),
+                    label: const Text('Technical File'),
+                    onPressed: () => context
+                        .push(AppRoutes.deviceTechnicalPath(device.id)),
+                  ),
+                ],
                 // A limited-view device's ticket list is not available (404).
                 if (!device.isLimited) ...[
                   const SizedBox(height: 12),

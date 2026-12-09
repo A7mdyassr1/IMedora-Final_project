@@ -39,6 +39,22 @@ class AuthUser {
   final String? avatarUrl;
 
   UserRole get userRole => UserRole.fromApi(role);
+
+  /// The same user with another profile picture (null: initials).
+  AuthUser withAvatar(String? url) => AuthUser(
+        id: id,
+        fullName: fullName,
+        email: email,
+        hospitalName: hospitalName,
+        role: role,
+        departmentName: departmentName,
+        organizationId: organizationId,
+        hospitalId: hospitalId,
+        departmentId: departmentId,
+        isActive: isActive,
+        createdAt: createdAt,
+        avatarUrl: url,
+      );
 }
 
 class AuthSession {

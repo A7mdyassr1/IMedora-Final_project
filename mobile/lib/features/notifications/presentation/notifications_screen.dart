@@ -32,9 +32,11 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         title: const Text('Notifications'),
         actions: [
           if (canMarkAll)
-            TextButton(
+            // An icon: a text button does not fit the bar with large text.
+            IconButton(
+              tooltip: 'Mark all read',
               onPressed: c.markAllAsRead,
-              child: const Text('Mark all read'),
+              icon: const Icon(Icons.done_all),
             ),
         ],
       ),
@@ -57,12 +59,31 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                   constraints: const BoxConstraints(maxWidth: 720),
                   child: RefreshIndicator(
                     onRefresh: () => c.load(silent: true),
-                    child: ListView.separated(
-                      padding: const EdgeInsets.symmetric(vertical: 8),
-                      itemCount: c.items.length,
-                      separatorBuilder: (_, _) => const Divider(height: 1),
-                      itemBuilder: (context, i) =>
-                          NotificationTile(notification: c.items[i]),
+                    child: NotificationListener<ScrollNotification>(
+                      // Infinite scroll: the next page near the end.
+                      onNotification: (n) {
+                        if (n.metrics.extentAfter < 300) c.loadMore();
+                        return false;
+                      },
+                      child: ListView.separated(
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        padding: const EdgeInsets.symmetric(vertical: 8),
+                        itemCount: c.items.length + (c.hasMore ? 1 : 0),
+                        separatorBuilder: (_, _) => const Divider(height: 1),
+                        itemBuilder: (context, i) => i < c.items.length
+                            ? NotificationTile(notification: c.items[i])
+                            : Padding(
+                                padding: const EdgeInsets.all(16),
+                                child: Center(
+                                  child: c.loadingMore
+                                      ? const CircularProgressIndicator()
+                                      : TextButton(
+                                          onPressed: c.loadMore,
+                                          child: const Text('Load more'),
+                                        ),
+                                ),
+                              ),
+                      ),
                     ),
                   ),
                 ),

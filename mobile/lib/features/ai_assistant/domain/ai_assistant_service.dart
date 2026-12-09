@@ -16,16 +16,49 @@ class AiRequest {
   final List<ChatMessage> history;
 }
 
-class AiReply {
-  const AiReply({required this.text, this.followUps = const []});
-  final String text;
-  final List<String> followUps;
+/// Where an answer comes from (`source_type`).
+enum AiSource {
+  structuredData,
+  generalKnowledge,
+  ragDocument,
+  mixed,
+  unavailable,
+  unknown;
+
+  static AiSource fromApi(String? v) => switch (v) {
+        'structured_data' => structuredData,
+        'general_knowledge' => generalKnowledge,
+        'rag_document' => ragDocument,
+        'mixed' => mixed,
+        'unavailable' => unavailable,
+        _ => unknown,
+      };
 }
 
-/// UI depends on this interface only.
-/// MockAiAssistantService now -> BackendAiAssistantService later
-/// (the backend proxies to the separate `ai/` service; the app never talks
-/// to an AI provider directly and never holds an AI API key).
+class AiReply {
+  const AiReply({
+    required this.text,
+    this.followUps = const [],
+    this.source = AiSource.unknown,
+    this.dataAvailable = true,
+    this.needsReview = false,
+  });
+  final String text;
+  final List<String> followUps;
+  final AiSource source;
+
+  /// False when the answer had to say that the data is not available.
+  final bool dataAvailable;
+
+  /// The answer was not verified automatically (`verification.outcome` =
+  /// `REVIEW_REQUIRED`, an additive field of newer backends): a person must
+  /// confirm it.
+  final bool needsReview;
+}
+
+/// UI depends on this interface only: MockAiAssistantService (demo) or
+/// ApiAiAssistantService (`POST /ai/chat`; the backend proxies to the AI
+/// service: the app never talks to an AI provider and holds no AI key).
 abstract class AiAssistantService {
   /// Throws a [Failure] (e.g. NetworkFailure) if the assistant is unreachable.
   Future<AiReply> ask(AiRequest request);

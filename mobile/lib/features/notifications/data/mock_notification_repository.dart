@@ -76,17 +76,32 @@ class MockNotificationRepository implements NotificationRepository {
         body: '${ticket.number} for ${ticket.deviceName} was received. '
             'The biomedical team has been notified.',
         relatedTicketId: ticket.id,
+        ticketNumber: ticket.number,
         createdAt: DateTime.now(),
       ),
     );
   }
 
   @override
-  Future<List<AppNotification>> getNotifications() async {
+  Future<NotificationPage> getNotifications({
+    int page = 1,
+    int pageSize = 20,
+    bool unreadOnly = false,
+  }) async {
     await Future<void>.delayed(const Duration(milliseconds: 300));
-    final sorted = [..._items]
-      ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
-    return List.unmodifiable(sorted);
+    final sorted = [
+      for (final n in _items)
+        if (!unreadOnly || !n.isRead) n,
+    ]..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    final start = ((page - 1) * pageSize).clamp(0, sorted.length);
+    final end = (start + pageSize).clamp(0, sorted.length);
+    return NotificationPage(
+      items: List.unmodifiable(sorted.sublist(start, end)),
+      total: sorted.length,
+      page: page,
+      pageSize: pageSize,
+      unreadCount: _items.where((n) => !n.isRead).length,
+    );
   }
 
   @override
@@ -98,11 +113,16 @@ class MockNotificationRepository implements NotificationRepository {
   }
 
   @override
-  Future<void> markAllAsRead() async {
+  Future<int> markAllAsRead() async {
     await Future<void>.delayed(const Duration(milliseconds: 150));
     final now = DateTime.now();
+    var updated = 0;
     for (var i = 0; i < _items.length; i++) {
-      if (!_items[i].isRead) _items[i] = _items[i].markRead(now);
+      if (!_items[i].isRead) {
+        _items[i] = _items[i].markRead(now);
+        updated++;
+      }
     }
+    return updated;
   }
 }

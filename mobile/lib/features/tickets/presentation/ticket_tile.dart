@@ -24,12 +24,14 @@ class TicketTile extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
+              // Wraps to two lines with large text instead of overflowing.
+              Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                spacing: 8,
                 children: [
                   Text(ticket.number,
                       style: theme.textTheme.labelLarge?.copyWith(
                           color: scheme.primary, fontWeight: FontWeight.w700)),
-                  const Spacer(),
                   Text(formatDate(ticket.createdAt),
                       style: theme.textTheme.bodySmall
                           ?.copyWith(color: scheme.onSurfaceVariant)),

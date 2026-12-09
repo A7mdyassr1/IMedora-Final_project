@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../../devices/domain/device.dart';
@@ -67,7 +68,7 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
 
   void _send() {
     final text = _inputCtrl.text;
-    if (text.trim().isEmpty || _chat.isLoading) return;
+    if (text.trim().isEmpty || !_chat.canSend) return;
     _inputCtrl.clear();
     _chat.ask(text);
   }
@@ -117,8 +118,11 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
                         if (_chat.isLoading) const _TypingBubble(),
                         if (_chat.error != null)
                           _ErrorBubble(
+                            title: _chat.unavailable
+                                ? 'The assistant is unavailable right now'
+                                : null,
                             message: _chat.error!,
-                            onRetry: _chat.retry,
+                            onRetry: _chat.canSend ? _chat.retry : null,
                           ),
                       ],
                     ),
@@ -127,7 +131,7 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
               ),
               _InputBar(
                 controller: _inputCtrl,
-                busy: _chat.isLoading,
+                busy: !_chat.canSend,
                 onSend: _send,
               ),
             ],
@@ -216,7 +220,8 @@ class _MessageBubble extends StatelessWidget {
     final fg = isUser ? scheme.onPrimary : scheme.onSurface;
 
     return Semantics(
-      label: '${isUser ? 'You' : 'Assistant'}: ${message.text}',
+      label: '${isUser ? 'You' : 'Assistant'}: ${message.text}'
+          '${message.notice != null ? '. ${message.notice}' : ''}',
       child: ExcludeSemantics(
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 6),
@@ -241,7 +246,34 @@ class _MessageBubble extends StatelessWidget {
                         bottomRight: Radius.circular(isUser ? 4 : 16),
                       ),
                     ),
-                    child: Text(message.text, style: TextStyle(color: fg)),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(message.text, style: TextStyle(color: fg)),
+                        if (message.notice != null) ...[
+                          const SizedBox(height: 6),
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Icon(Icons.info_outline,
+                                  size: 14, color: scheme.onSurfaceVariant),
+                              const SizedBox(width: 4),
+                              Expanded(
+                                child: Text(
+                                  message.notice!,
+                                  style: Theme.of(context)
+                                      .textTheme
+                                      .bodySmall
+                                      ?.copyWith(
+                                          color: scheme.onSurfaceVariant,
+                                          fontStyle: FontStyle.italic),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -315,9 +347,12 @@ class _TypingBubble extends StatelessWidget {
 }
 
 class _ErrorBubble extends StatelessWidget {
-  const _ErrorBubble({required this.message, required this.onRetry});
+  const _ErrorBubble({this.title, required this.message, required this.onRetry});
+  final String? title;
   final String message;
-  final VoidCallback onRetry;
+
+  /// Null while sending is paused (429).
+  final VoidCallback? onRetry;
 
   @override
   Widget build(BuildContext context) {
@@ -333,6 +368,14 @@ class _ErrorBubble extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            if (title != null)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 4),
+                child: Text(title!,
+                    style: TextStyle(
+                        color: scheme.onErrorContainer,
+                        fontWeight: FontWeight.w700)),
+              ),
             Row(
               children: [
                 Icon(Icons.error_outline, color: scheme.onErrorContainer),
@@ -391,8 +434,11 @@ class _InputBar extends StatelessWidget {
                           textInputAction: TextInputAction.send,
                           textCapitalization: TextCapitalization.sentences,
                           onSubmitted: (_) => onSend(),
+                          maxLength: 2000, // backend AI_QUESTION_MAX_CHARS
+                          maxLengthEnforcement: MaxLengthEnforcement.enforced,
                           decoration: const InputDecoration(
                             hintText: 'Ask a question...',
+                            counterText: '',
                           ),
                         ),
                       ),

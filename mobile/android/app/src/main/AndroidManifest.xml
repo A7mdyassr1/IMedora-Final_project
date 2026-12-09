@@ -2,7 +2,7 @@
     <!-- Needed in release builds to reach the IMedora API. -->
     <uses-permission android:name="android.permission.INTERNET"/>
     <application
-        android:label="imedora_final_project_main"
+        android:label="IMedora"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity

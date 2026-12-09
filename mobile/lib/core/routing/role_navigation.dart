@@ -46,9 +46,8 @@ List<NavDestination> destinationsFor(UserRole role) => role.isTechnicalStaff
     ? const [_home, _scan, _tickets, _devices, _profile]
     : const [_home, _scan, _tickets, _ai, _profile];
 
-/// Route prefixes reserved for technical staff (their screens arrive in
-/// Checkpoint 3). Clinical staff are redirected away from them; the server
-/// answers 403 anyway.
+/// Route prefixes reserved for technical staff. Clinical staff are
+/// redirected away from them; the server answers 403 anyway.
 const staffOnlyPrefixes = <String>[
   '/work',
   '/triage',

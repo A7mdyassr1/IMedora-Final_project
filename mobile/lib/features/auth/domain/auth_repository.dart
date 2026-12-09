@@ -23,4 +23,12 @@ abstract class AuthRepository {
     required String currentPassword,
     required String newPassword,
   });
+
+  /// `POST /auth/me/avatar` (multipart `file`, JPEG/PNG, at most 2 MB by
+  /// default): returns the profile with the new `avatar_url`. 413 too large,
+  /// 415 not an image. Never retried.
+  Future<AuthUser> uploadAvatar(String filePath);
+
+  /// `DELETE /auth/me/avatar` (204): back to initials.
+  Future<void> removeAvatar();
 }

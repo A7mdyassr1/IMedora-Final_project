@@ -8,7 +8,12 @@ import '../../features/devices/domain/device.dart';
 import '../../features/devices/presentation/device_overview_screen.dart';
 import '../../features/devices/presentation/devices_screen.dart';
 import '../../features/home/presentation/home_screen.dart';
+import '../../features/maintenance/presentation/device_technical_screen.dart';
+import '../../features/maintenance/presentation/due_work_screen.dart';
+import '../../features/maintenance/presentation/maintenance_record_screen.dart';
+import '../../features/maintenance/presentation/record_work_screen.dart';
 import '../../features/notifications/presentation/notifications_screen.dart';
+import '../../features/profile/presentation/change_password_screen.dart';
 import '../../features/profile/presentation/notification_settings_screen.dart';
 import '../../features/profile/presentation/profile_screen.dart';
 import '../../features/qr_scanner/presentation/qr_scanner_screen.dart';
@@ -35,6 +40,7 @@ class AppRoutes {
   static const report = '/report';
   static const notifications = '/notifications';
   static const notificationSettings = '/settings/notifications';
+  static const changePassword = '/settings/password';
   static const assistant = '/assistant';
   static String assistantPath({String? deviceId}) =>
       deviceId == null ? assistant : '$assistant?deviceId=$deviceId';
@@ -48,6 +54,26 @@ class AppRoutes {
 
   static const ticket = '/ticket/:id';
   static String ticketPath(String id) => '/ticket/$id';
+
+  // Technical staff only (`/maintenance` is guarded in role_navigation.dart).
+  static const recordWork = '/maintenance/record';
+  static String recordWorkPath({
+    required String deviceId,
+    String? ticketId,
+    String? scheduleId,
+    String? typeId,
+  }) =>
+      Uri(path: recordWork, queryParameters: {
+        'deviceId': deviceId,
+        'ticketId': ?ticketId,
+        'scheduleId': ?scheduleId,
+        'typeId': ?typeId,
+      }).toString();
+  static const maintenanceRecord = '/maintenance/records/:id';
+  static String maintenanceRecordPath(String id) => '/maintenance/records/$id';
+  static const dueWork = '/maintenance/due';
+  static const deviceTechnical = '/maintenance/device/:id';
+  static String deviceTechnicalPath(String id) => '/maintenance/device/$id';
 }
 
 GoRouter buildRouter(AuthController auth) {
@@ -91,6 +117,10 @@ GoRouter buildRouter(AuthController auth) {
         builder: (_, _) => const NotificationSettingsScreen(),
       ),
       GoRoute(
+        path: AppRoutes.changePassword,
+        builder: (_, _) => const ChangePasswordScreen(),
+      ),
+      GoRoute(
         path: AppRoutes.assistant,
         builder: (_, state) => AiAssistantScreen(
           deviceId: state.uri.queryParameters['deviceId'],
@@ -104,6 +134,32 @@ GoRouter buildRouter(AuthController auth) {
         path: AppRoutes.deviceTickets,
         builder: (_, state) =>
             DeviceTicketsScreen(deviceId: state.pathParameters['id']!),
+      ),
+      GoRoute(
+        path: AppRoutes.recordWork,
+        builder: (_, state) {
+          final q = state.uri.queryParameters;
+          return RecordWorkScreen(
+            deviceId: q['deviceId'] ?? '',
+            ticketId: q['ticketId'],
+            scheduleId: q['scheduleId'],
+            typeId: q['typeId'],
+          );
+        },
+      ),
+      GoRoute(
+        path: AppRoutes.maintenanceRecord,
+        builder: (_, state) =>
+            MaintenanceRecordScreen(recordId: state.pathParameters['id']!),
+      ),
+      GoRoute(
+        path: AppRoutes.dueWork,
+        builder: (_, _) => const DueWorkScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.deviceTechnical,
+        builder: (_, state) =>
+            DeviceTechnicalScreen(deviceId: state.pathParameters['id']!),
       ),
       GoRoute(
         path: AppRoutes.ticket,

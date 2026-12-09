@@ -5,10 +5,12 @@ import 'package:provider/provider.dart';
 import '../../../core/routing/app_router.dart';
 import '../../../core/widgets/state_views.dart';
 import '../../auth/presentation/auth_controller.dart';
+import '../../tickets/domain/ticket.dart';
 import '../../tickets/presentation/ticket_tile.dart';
 import '../../notifications/presentation/notification_tile.dart';
 import '../../notifications/presentation/notifications_controller.dart';
 import '../../tickets/presentation/tickets_controller.dart';
+import 'staff_home_sections.dart';
 
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
@@ -24,6 +26,7 @@ class HomeScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final user = context.watch<AuthController>().user;
     final isStaff = user?.userRole.isTechnicalStaff ?? false;
+    final manages = user?.userRole.canManage ?? false;
     final theme = Theme.of(context);
     final columns = MediaQuery.sizeOf(context).width >= 720 ? 4 : 2;
 
@@ -89,7 +92,9 @@ class HomeScreen extends StatelessWidget {
                   crossAxisSpacing: 12,
                   // 1.3 (was 1.5): leaves room for a two-line label, so a
                   // card no longer overflows on narrow cards or large text.
-                  childAspectRatio: 1.3,
+                  // Taller cards when the text is larger.
+                  childAspectRatio: 1.3 /
+                      MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 2.0),
                   children: [
                     _QuickActionCard(
                       icon: Icons.qr_code_scanner,
@@ -101,12 +106,23 @@ class HomeScreen extends StatelessWidget {
                       label: 'Report Problem',
                       onTap: () => context.push(AppRoutes.report),
                     ),
-                    if (isStaff)
+                    if (isStaff) ...[
                       _QuickActionCard(
                         icon: Icons.medical_services_outlined,
                         label: 'Devices',
                         onTap: () => context.go(AppRoutes.devices),
-                      )
+                      ),
+                      _QuickActionCard(
+                        icon: Icons.event_note_outlined,
+                        label: 'Due Work',
+                        onTap: () => context.push(AppRoutes.dueWork),
+                      ),
+                      _QuickActionCard(
+                        icon: Icons.inbox_outlined,
+                        label: 'Ticket Queue',
+                        onTap: () => context.go(AppRoutes.tickets),
+                      ),
+                    ]
                     else
                       _QuickActionCard(
                         icon: Icons.confirmation_number_outlined,
@@ -121,8 +137,48 @@ class HomeScreen extends StatelessWidget {
                   ],
                 ),
                 const SizedBox(height: 24),
-                // Technical staff work lists (queue, assigned, due work,
-                // triage) are added above this section in Checkpoint 3.
+                if (manages) ...[
+                  _SectionHeader(
+                    title: 'Needs triage',
+                    actionLabel: 'Triage',
+                    onAction: () => context.go(AppRoutes.tickets),
+                  ),
+                  StaffTicketsPreview(
+                    load: (w) => w.getTriage(
+                        statuses: const [TicketStatus.open], pageSize: 3),
+                    emptyMessage: 'No open ticket waits for an assignee.',
+                  ),
+                  const SizedBox(height: 24),
+                ],
+                if (isStaff) ...[
+                  _SectionHeader(
+                    title: 'Assigned to me',
+                    actionLabel: 'See all',
+                    onAction: () => context.go(AppRoutes.tickets),
+                  ),
+                  StaffTicketsPreview(
+                    load: (w) => w.getAssignedToMe(pageSize: 3),
+                    emptyMessage: 'No tickets are assigned to you.',
+                  ),
+                  const SizedBox(height: 24),
+                  _SectionHeader(
+                    title: 'Ticket queue',
+                    actionLabel: 'See all',
+                    onAction: () => context.go(AppRoutes.tickets),
+                  ),
+                  StaffTicketsPreview(
+                    load: (w) => w.getQueue(pageSize: 3),
+                    emptyMessage: 'The queue is empty.',
+                  ),
+                  const SizedBox(height: 24),
+                  _SectionHeader(
+                    title: 'Due work',
+                    actionLabel: 'Open',
+                    onAction: () => context.push(AppRoutes.dueWork),
+                  ),
+                  const DueWorkSummary(),
+                  const SizedBox(height: 24),
+                ],
                 _SectionHeader(
                   title: isStaff ? 'Tickets I reported' : 'Recent tickets',
                   actionLabel: 'See all',
@@ -201,9 +257,13 @@ class _QuickActionCard extends StatelessWidget {
                 child: Icon(icon, color: scheme.onPrimaryContainer),
               ),
               const SizedBox(height: 8),
-              Text(label,
-                  textAlign: TextAlign.center,
-                  style: Theme.of(context).textTheme.titleSmall),
+              Flexible(
+                child: Text(label,
+                    textAlign: TextAlign.center,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.titleSmall),
+              ),
             ],
           ),
         ),

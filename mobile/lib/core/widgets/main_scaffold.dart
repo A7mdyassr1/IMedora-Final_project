@@ -88,7 +88,11 @@ class _BottomBar extends StatelessWidget {
       elevation: 3,
       child: SafeArea(
         top: false,
-        child: SizedBox(
+        // A fixed-height bar: labels grow with the text size only up to
+        // 1.2x (as Material's own navigation bar), the rest of the app fully.
+        child: MediaQuery.withClampedTextScaling(
+          maxScaleFactor: 1.2,
+          child: SizedBox(
           height: 72,
           child: Row(
             children: [
@@ -107,6 +111,7 @@ class _BottomBar extends StatelessWidget {
                 ),
             ],
           ),
+        ),
         ),
       ),
     );
@@ -135,6 +140,8 @@ class _NavItem extends StatelessWidget {
             Icon(selected ? dest.selectedIcon : dest.icon, color: color),
             const SizedBox(height: 4),
             Text(dest.label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
                 style: Theme.of(context)
                     .textTheme
                     .labelSmall
@@ -175,6 +182,8 @@ class _ScanButton extends StatelessWidget {
             ),
             const SizedBox(height: 4),
             Text(label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
                 style: Theme.of(context).textTheme.labelSmall?.copyWith(
                     color: scheme.primary, fontWeight: FontWeight.w600)),
           ],

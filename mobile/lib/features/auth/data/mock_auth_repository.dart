@@ -51,6 +51,12 @@ class MockAuthRepository implements AuthRepository {
 
   String _password = _demoPassword;
 
+  /// Demo profile pictures (local file paths), by user id.
+  final Map<String, String> _avatars = {};
+  String? _currentId;
+
+  AuthUser _withDemoAvatar(AuthUser u) => u.withAvatar(_avatars[u.id]);
+
   @override
   Future<AuthSession> login(String identifier, String password) async {
     await Future<void>.delayed(const Duration(milliseconds: 600));
@@ -58,7 +64,9 @@ class MockAuthRepository implements AuthRepository {
     if (email == 'demo') email = 'demo@imedora.local';
     for (final entry in _users.entries) {
       if (entry.value.email == email && password == _password) {
-        return AuthSession(user: entry.value, token: entry.key);
+        _currentId = entry.value.id;
+        return AuthSession(
+            user: _withDemoAvatar(entry.value), token: entry.key);
       }
     }
     throw const AuthFailure('Invalid email or password.');
@@ -67,7 +75,9 @@ class MockAuthRepository implements AuthRepository {
   @override
   Future<AuthUser?> restoreSession(String token) async {
     await Future<void>.delayed(const Duration(milliseconds: 150));
-    return _users[token];
+    final u = _users[token];
+    _currentId = u?.id;
+    return u == null ? null : _withDemoAvatar(u);
   }
 
   @override
@@ -102,5 +112,27 @@ class MockAuthRepository implements AuthRepository {
           ]);
     }
     _password = newPassword;
+  }
+
+  @override
+  Future<AuthUser> uploadAvatar(String filePath) async {
+    await Future<void>.delayed(const Duration(milliseconds: 500));
+    final lower = filePath.toLowerCase();
+    if (!(lower.endsWith('.jpg') ||
+        lower.endsWith('.jpeg') ||
+        lower.endsWith('.png'))) {
+      throw const Failure('Upload a JPEG or PNG image.',
+          statusCode: 415, code: 'unsupported_file');
+    }
+    final user = _users.values.firstWhere((u) => u.id == _currentId,
+        orElse: () => throw const AuthFailure('Not signed in.'));
+    _avatars[user.id] = filePath;
+    return _withDemoAvatar(user);
+  }
+
+  @override
+  Future<void> removeAvatar() async {
+    await Future<void>.delayed(const Duration(milliseconds: 300));
+    _avatars.remove(_currentId);
   }
 }
