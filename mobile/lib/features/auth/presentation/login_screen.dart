@@ -2,9 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
+import '../../../core/widgets/brand_logo.dart';
 import '../../../core/constants/app_config.dart';
 import '../../../core/routing/app_router.dart';
 import 'auth_controller.dart';
+import '../../../core/theme/app_tokens.dart';
+import '../../../l10n/l10n.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -42,7 +45,7 @@ class _LoginScreenState extends State<LoginScreen> {
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
+            padding: const EdgeInsets.all(AppSpacing.xl),
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 440),
               child: Form(
@@ -50,33 +53,30 @@ class _LoginScreenState extends State<LoginScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Icon(Icons.medical_services_outlined,
-                        size: 56, color: theme.colorScheme.primary),
-                    const SizedBox(height: 12),
-                    Text('IMedora',
-                        textAlign: TextAlign.center,
-                        style: theme.textTheme.headlineMedium
-                            ?.copyWith(fontWeight: FontWeight.w700)),
-                    const SizedBox(height: 4),
-                    Text('Sign in to report and track device issues',
-                        textAlign: TextAlign.center,
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                            color: theme.colorScheme.onSurfaceVariant)),
-                    const SizedBox(height: 32),
+                    const Center(child: BrandLogo(height: 120)),
+                    const SizedBox(height: AppSpacing.md),
+                    Text(
+                      context.l10n.loginSubtitle,
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.xxl),
                     TextFormField(
                       controller: _idCtrl,
                       keyboardType: TextInputType.emailAddress,
                       textInputAction: TextInputAction.next,
                       autofillHints: const [AutofillHints.email],
-                      decoration: const InputDecoration(
-                        labelText: 'Email',
+                      decoration: InputDecoration(
+                        labelText: context.l10n.email,
                         prefixIcon: Icon(Icons.email_outlined),
                       ),
                       validator: (v) => (v == null || v.trim().isEmpty)
-                          ? 'Please enter your email'
+                          ? context.l10n.enterEmail
                           : null,
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: AppSpacing.lg),
                     TextFormField(
                       controller: _pwCtrl,
                       obscureText: _obscure,
@@ -84,84 +84,97 @@ class _LoginScreenState extends State<LoginScreen> {
                       autofillHints: const [AutofillHints.password],
                       onFieldSubmitted: (_) => _submit(),
                       decoration: InputDecoration(
-                        labelText: 'Password',
+                        labelText: context.l10n.password,
                         prefixIcon: const Icon(Icons.lock_outline),
                         suffixIcon: IconButton(
-                          tooltip: _obscure ? 'Show password' : 'Hide password',
-                          icon: Icon(_obscure
-                              ? Icons.visibility_outlined
-                              : Icons.visibility_off_outlined),
+                          tooltip: _obscure
+                              ? context.l10n.showPassword
+                              : context.l10n.hidePassword,
+                          icon: Icon(
+                            _obscure
+                                ? Icons.visibility_outlined
+                                : Icons.visibility_off_outlined,
+                          ),
                           onPressed: () => setState(() => _obscure = !_obscure),
                         ),
                       ),
                       validator: (v) => (v == null || v.isEmpty)
-                          ? 'Please enter your password'
+                          ? context.l10n.enterPassword
                           : null,
                     ),
                     Align(
-                      alignment: Alignment.centerRight,
+                      alignment: AlignmentDirectional.centerEnd,
                       child: TextButton(
                         onPressed: () => context.push(AppRoutes.forgotPassword),
-                        child: const Text('Forgot password?'),
+                        child: Text(context.l10n.forgotPassword),
                       ),
                     ),
                     if (auth.notice != null) ...[
                       Container(
-                        padding: const EdgeInsets.all(12),
+                        padding: const EdgeInsets.all(AppSpacing.md),
                         decoration: BoxDecoration(
                           color: theme.colorScheme.secondaryContainer,
-                          borderRadius: BorderRadius.circular(12),
+                          borderRadius: BorderRadius.circular(AppRadius.input),
                         ),
                         child: Row(
                           children: [
-                            Icon(Icons.info_outline,
-                                color: theme.colorScheme.onSecondaryContainer),
-                            const SizedBox(width: 8),
+                            Icon(
+                              Icons.info_outline,
+                              color: theme.colorScheme.onSecondaryContainer,
+                            ),
+                            const SizedBox(width: AppSpacing.sm),
                             Expanded(
-                              child: Text(auth.notice!,
-                                  style: TextStyle(
-                                      color: theme
-                                          .colorScheme.onSecondaryContainer)),
+                              child: Text(
+                                context.l10n.msg(auth.notice!),
+                                style: TextStyle(
+                                  color: theme.colorScheme.onSecondaryContainer,
+                                ),
+                              ),
                             ),
                           ],
                         ),
                       ),
-                      const SizedBox(height: 16),
+                      const SizedBox(height: AppSpacing.lg),
                     ],
                     if (auth.error != null) ...[
                       Container(
-                        padding: const EdgeInsets.all(12),
+                        padding: const EdgeInsets.all(AppSpacing.md),
                         decoration: BoxDecoration(
                           color: theme.colorScheme.errorContainer,
-                          borderRadius: BorderRadius.circular(12),
+                          borderRadius: BorderRadius.circular(AppRadius.input),
                         ),
                         child: Row(
                           children: [
-                            Icon(Icons.error_outline,
-                                color: theme.colorScheme.onErrorContainer),
-                            const SizedBox(width: 8),
+                            Icon(
+                              Icons.error_outline,
+                              color: theme.colorScheme.onErrorContainer,
+                            ),
+                            const SizedBox(width: AppSpacing.sm),
                             Expanded(
-                              child: Text(auth.error!,
-                                  style: TextStyle(
-                                      color: theme.colorScheme.onErrorContainer)),
+                              child: Text(
+                                context.l10n.msg(auth.error!),
+                                style: TextStyle(
+                                  color: theme.colorScheme.onErrorContainer,
+                                ),
+                              ),
                             ),
                           ],
                         ),
                       ),
                       if (auth.restoreFailed)
                         Align(
-                          alignment: Alignment.centerRight,
+                          alignment: AlignmentDirectional.centerEnd,
                           child: TextButton.icon(
                             onPressed: auth.isLoading
                                 ? null
                                 : () => context
-                                    .read<AuthController>()
-                                    .restoreSession(),
+                                      .read<AuthController>()
+                                      .restoreSession(),
                             icon: const Icon(Icons.refresh),
-                            label: const Text('Try again'),
+                            label: Text(context.l10n.tryAgain),
                           ),
                         ),
-                      const SizedBox(height: 16),
+                      const SizedBox(height: AppSpacing.lg),
                     ],
                     FilledButton(
                       onPressed: auth.isLoading ? null : _submit,
@@ -169,21 +182,19 @@ class _LoginScreenState extends State<LoginScreen> {
                           ? const SizedBox(
                               width: 22,
                               height: 22,
-                              child: CircularProgressIndicator(strokeWidth: 2.5),
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2.5,
+                              ),
                             )
-                          : const Text('Sign in'),
+                          : Text(context.l10n.signIn),
                     ),
                     if (AppConfig.useMock) ...[
-                      const SizedBox(height: 24),
+                      const SizedBox(height: AppSpacing.xl),
                       Card(
                         child: Padding(
-                          padding: const EdgeInsets.all(12),
+                          padding: const EdgeInsets.all(AppSpacing.md),
                           child: Text(
-                            'Demo mode (password Demo123!)\n'
-                            'demo@imedora.local - hospital staff\n'
-                            'tech@imedora.local - technician\n'
-                            'engineer@imedora.local - biomedical engineer\n'
-                            'admin@imedora.local - administrator',
+                            context.l10n.demoAccounts,
                             textAlign: TextAlign.center,
                             style: theme.textTheme.bodySmall,
                           ),

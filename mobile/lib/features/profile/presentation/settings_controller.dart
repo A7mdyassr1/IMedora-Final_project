@@ -12,10 +12,17 @@ class SettingsController extends ChangeNotifier {
   AppSettings get settings => _settings;
 
   ThemeMode get themeMode => switch (_settings.themeMode) {
-        AppThemeMode.system => ThemeMode.system,
-        AppThemeMode.light => ThemeMode.light,
-        AppThemeMode.dark => ThemeMode.dark,
-      };
+    AppThemeMode.system => ThemeMode.system,
+    AppThemeMode.light => ThemeMode.light,
+    AppThemeMode.dark => ThemeMode.dark,
+  };
+
+  /// null = follow the phone language (English if it is not Arabic).
+  Locale? get locale => switch (_settings.language) {
+    AppLanguage.system => null,
+    AppLanguage.en => const Locale('en'),
+    AppLanguage.ar => const Locale('ar'),
+  };
 
   /// Called once at startup so the saved theme is used from the first frame.
   Future<void> load() async {
@@ -29,6 +36,9 @@ class SettingsController extends ChangeNotifier {
 
   Future<void> setThemeMode(AppThemeMode mode) =>
       _update(_settings.copyWith(themeMode: mode));
+
+  Future<void> setLanguage(AppLanguage language) =>
+      _update(_settings.copyWith(language: language));
 
   Future<void> setTicketUpdates(bool value) =>
       _update(_settings.copyWith(ticketUpdates: value));

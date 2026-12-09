@@ -6,6 +6,7 @@ import '../../quality/domain/quality.dart';
 import '../domain/maintenance.dart';
 import '../domain/maintenance_repository.dart';
 import 'work_tiles.dart';
+import '../../../l10n/l10n.dart';
 
 /// Due work (read only): maintenance schedules due in the next 30 days or
 /// overdue, and QA checks due in the next 30 days or overdue.
@@ -23,29 +24,38 @@ class DueWorkScreen extends StatelessWidget {
       length: 2,
       child: Scaffold(
         appBar: AppBar(
-          title: const Text('Due work'),
-          bottom: const TabBar(tabs: [
-            Tab(text: 'Maintenance'),
-            Tab(text: 'QA checks'),
-          ]),
+          title: Text(context.l10n.dueWork),
+          bottom: TabBar(
+            tabs: [
+              Tab(text: context.l10n.maintenance),
+              Tab(text: context.l10n.qaChecks),
+            ],
+          ),
         ),
-        body: TabBarView(children: [
-          PagedListView<MaintenanceSchedule>(
-            load: (page, size) => maintenance.getDueSchedules(
-                dueBefore: until, page: page, pageSize: size),
-            itemBuilder: (_, s) => ScheduleTile(schedule: s),
-            emptyIcon: Icons.event_available_outlined,
-            emptyMessage:
-                'No maintenance due in the next $windowDays days.',
-          ),
-          PagedListView<QaRecord>(
-            load: (page, size) => quality.getDueQa(
-                withinDays: windowDays, page: page, pageSize: size),
-            itemBuilder: (_, r) => QaTile(record: r),
-            emptyIcon: Icons.fact_check_outlined,
-            emptyMessage: 'No QA checks due in the next $windowDays days.',
-          ),
-        ]),
+        body: TabBarView(
+          children: [
+            PagedListView<MaintenanceSchedule>(
+              load: (page, size) => maintenance.getDueSchedules(
+                dueBefore: until,
+                page: page,
+                pageSize: size,
+              ),
+              itemBuilder: (_, s) => ScheduleTile(schedule: s),
+              emptyIcon: Icons.event_available_outlined,
+              emptyMessage: context.l10n.noMaintenanceDue('$windowDays'),
+            ),
+            PagedListView<QaRecord>(
+              load: (page, size) => quality.getDueQa(
+                withinDays: windowDays,
+                page: page,
+                pageSize: size,
+              ),
+              itemBuilder: (_, r) => QaTile(record: r),
+              emptyIcon: Icons.fact_check_outlined,
+              emptyMessage: context.l10n.noQaDue('$windowDays'),
+            ),
+          ],
+        ),
       ),
     );
   }

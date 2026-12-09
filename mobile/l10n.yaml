@@ -1,0 +1,9 @@
+# Translations (Arabic / English): edit lib/l10n/app_en.arb (template) and
+# lib/l10n/app_ar.arb; `flutter gen-l10n` (or any build) regenerates
+# lib/l10n/gen/.
+arb-dir: lib/l10n
+template-arb-file: app_en.arb
+output-dir: lib/l10n/gen
+output-localization-file: app_localizations.dart
+output-class: AppLocalizations
+nullable-getter: false

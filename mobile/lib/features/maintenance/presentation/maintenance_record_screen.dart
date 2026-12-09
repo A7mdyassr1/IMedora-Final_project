@@ -15,6 +15,8 @@ import '../../inventory/presentation/part_picker_sheet.dart';
 import '../../tickets/domain/ticket.dart';
 import '../domain/maintenance.dart';
 import '../domain/maintenance_repository.dart';
+import '../../../core/theme/app_tokens.dart';
+import '../../../l10n/l10n.dart';
 
 /// One maintenance record: parts used and documents (service reports,
 /// photos). The performer (or an engineer / admin) can add parts and
@@ -57,6 +59,7 @@ class _MaintenanceRecordScreenState extends State<MaintenanceRecordScreen> {
 
   Future<void> _write(Future<void> Function() action, String success) async {
     final messenger = ScaffoldMessenger.of(context);
+    final l10n = context.l10n;
     setState(() => _busy = true);
     try {
       await action();
@@ -64,11 +67,10 @@ class _MaintenanceRecordScreenState extends State<MaintenanceRecordScreen> {
       messenger.showSnackBar(SnackBar(content: Text(success)));
     } on Failure catch (f) {
       if (!mounted) return;
-      messenger.showSnackBar(SnackBar(content: Text(f.message)));
+      messenger.showSnackBar(SnackBar(content: Text(l10n.msg(f.message))));
     } catch (_) {
       if (!mounted) return;
-      messenger.showSnackBar(
-          const SnackBar(content: Text('Something went wrong. Try again.')));
+      messenger.showSnackBar(SnackBar(content: Text(l10n.somethingWrongShort)));
     }
     if (!mounted) return;
     setState(() => _busy = false);
@@ -79,8 +81,9 @@ class _MaintenanceRecordScreenState extends State<MaintenanceRecordScreen> {
     String? hospitalId = r.hospitalId;
     if (hospitalId == null) {
       try {
-        hospitalId =
-            (await context.read<DeviceRepository>().getById(r.device.id)).hospitalId;
+        hospitalId = (await context.read<DeviceRepository>().getById(
+          r.device.id,
+        )).hospitalId;
       } catch (_) {}
     }
     if (!mounted) return;
@@ -88,9 +91,10 @@ class _MaintenanceRecordScreenState extends State<MaintenanceRecordScreen> {
     if (p == null || !mounted) return;
     final repo = context.read<MaintenanceRepository>();
     await _write(
-        () => repo.addPart(
-            r.id, PartUse(partId: p.part.id, quantity: p.quantity)),
-        'Part added.');
+      () =>
+          repo.addPart(r.id, PartUse(partId: p.part.id, quantity: p.quantity)),
+      context.l10n.partAdded,
+    );
   }
 
   Future<void> _correct(MaintenanceRecord r) async {
@@ -104,10 +108,13 @@ class _MaintenanceRecordScreenState extends State<MaintenanceRecordScreen> {
     if (!changedText && performedAt == null) return;
     final repo = context.read<MaintenanceRepository>();
     await _write(
-        () => repo.correctRecord(r.id,
-            description: changedText ? description : null,
-            performedAt: performedAt),
-        'Record corrected.');
+      () => repo.correctRecord(
+        r.id,
+        description: changedText ? description : null,
+        performedAt: performedAt,
+      ),
+      context.l10n.recordCorrected,
+    );
   }
 
   Future<void> _changeQuantity(MaintenanceRecord r, UsedPart p) async {
@@ -115,7 +122,7 @@ class _MaintenanceRecordScreenState extends State<MaintenanceRecordScreen> {
     final qty = await showDialog<int>(
       context: context,
       builder: (c) => AlertDialog(
-        title: Text('Quantity of ${p.part.name}'),
+        title: Text(context.l10n.quantityOf(p.part.name)),
         content: TextField(
           controller: controller,
           autofocus: true,
@@ -124,14 +131,15 @@ class _MaintenanceRecordScreenState extends State<MaintenanceRecordScreen> {
         ),
         actions: [
           TextButton(
-              onPressed: () => Navigator.of(c).pop(),
-              child: const Text('Back')),
+            onPressed: () => Navigator.of(c).pop(),
+            child: Text(context.l10n.back),
+          ),
           FilledButton(
             onPressed: () {
               final v = int.tryParse(controller.text.trim());
               if (v != null && v >= 1) Navigator.of(c).pop(v);
             },
-            child: const Text('Save'),
+            child: Text(context.l10n.save),
           ),
         ],
       ),
@@ -139,44 +147,58 @@ class _MaintenanceRecordScreenState extends State<MaintenanceRecordScreen> {
     controller.dispose();
     if (qty == null || qty == p.quantity || !mounted) return;
     final repo = context.read<MaintenanceRepository>();
-    await _write(() => repo.changePartQuantity(r.id, p.part.id, qty),
-        'Quantity changed: the difference was taken from / returned to stock.');
+    await _write(
+      () => repo.changePartQuantity(r.id, p.part.id, qty),
+      context.l10n.quantityChanged,
+    );
   }
 
   Future<void> _removePart(MaintenanceRecord r, UsedPart p) async {
     final ok = await showDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(
-        title: Text('Remove ${p.part.name}?'),
-        content: Text('${p.quantity} ${p.part.unit} will go back to stock. '
-            'The change is kept in the stock history.'),
+        title: Text(context.l10n.removePartQuestion(p.part.name)),
+        content: Text(
+          context.l10n.removePartBody('${p.quantity}', p.part.unit),
+        ),
         actions: [
           TextButton(
-              onPressed: () => Navigator.of(c).pop(false),
-              child: const Text('Back')),
+            onPressed: () => Navigator.of(c).pop(false),
+            child: Text(context.l10n.back),
+          ),
           FilledButton(
-              onPressed: () => Navigator.of(c).pop(true),
-              child: const Text('Remove')),
+            onPressed: () => Navigator.of(c).pop(true),
+            child: Text(context.l10n.remove),
+          ),
         ],
       ),
     );
     if (ok != true || !mounted) return;
     final repo = context.read<MaintenanceRepository>();
-    await _write(() => repo.removePart(r.id, p.part.id), 'Part removed.');
+    await _write(
+      () => repo.removePart(r.id, p.part.id),
+      context.l10n.partRemoved,
+    );
   }
 
   Future<void> _addPhoto(MaintenanceRecord r, ImageSource source) async {
     final XFile? file;
     try {
-      file = await ImagePicker()
-          .pickImage(source: source, maxWidth: 1600, imageQuality: 80);
+      file = await ImagePicker().pickImage(
+        source: source,
+        maxWidth: 1600,
+        imageQuality: 80,
+      );
     } catch (_) {
       return;
     }
     if (file == null || !mounted) return;
     final repo = context.read<MaintenanceRepository>();
     final path = file.path;
-    await _write(() => repo.uploadRecordDocument(r.id, path), 'Photo added.');
+    await _write(
+      () => repo.uploadRecordDocument(r.id, path),
+      context.l10n.photoAdded,
+    );
   }
 
   @override
@@ -184,7 +206,7 @@ class _MaintenanceRecordScreenState extends State<MaintenanceRecordScreen> {
     final user = context.watch<AuthController>().user;
     final role = user?.userRole ?? UserRole.unknown;
     return Scaffold(
-      appBar: AppBar(title: const Text('Work record')),
+      appBar: AppBar(title: Text(context.l10n.workRecord)),
       body: FutureBuilder<(MaintenanceRecord, List<TicketAttachment>)>(
         future: _future,
         builder: (context, snap) {
@@ -194,18 +216,19 @@ class _MaintenanceRecordScreenState extends State<MaintenanceRecordScreen> {
           if (snap.hasError) {
             final e = snap.error;
             if (e is NotFoundFailure) {
-              return const EmptyView(
-                  message: 'This record was not found or is not available to you.');
+              return EmptyView(message: context.l10n.recordNotFound);
             }
             if (e is ForbiddenFailure) {
               return EmptyView(icon: Icons.lock_outline, message: e.message);
             }
             return ErrorView(
-                message: e is Failure ? e.message : 'Unable to load the record.',
-                onRetry: _reload);
+              message: e is Failure ? e.message : context.l10n.loadRecordFailed,
+              onRetry: _reload,
+            );
           }
           final (r, docs) = snap.data!;
-          final canEdit = role == UserRole.admin ||
+          final canEdit =
+              role == UserRole.admin ||
               role == UserRole.biomedicalEngineer ||
               (user != null && r.performedBy.id == user.id);
           return _body(r, docs, canEdit, role.canManage);
@@ -214,13 +237,18 @@ class _MaintenanceRecordScreenState extends State<MaintenanceRecordScreen> {
     );
   }
 
-  Widget _body(MaintenanceRecord r, List<TicketAttachment> docs, bool canEdit,
-      bool manages) {
+  Widget _body(
+    MaintenanceRecord r,
+    List<TicketAttachment> docs,
+    bool canEdit,
+    bool manages,
+  ) {
     final theme = Theme.of(context);
-    final muted = theme.textTheme.bodyMedium
-        ?.copyWith(color: theme.colorScheme.onSurfaceVariant);
+    final muted = theme.textTheme.bodyMedium?.copyWith(
+      color: theme.colorScheme.onSurfaceVariant,
+    );
     return ListView(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(AppSpacing.lg),
       children: [
         Center(
           child: ConstrainedBox(
@@ -230,94 +258,118 @@ class _MaintenanceRecordScreenState extends State<MaintenanceRecordScreen> {
               children: [
                 Card(
                   child: Padding(
-                    padding: const EdgeInsets.all(16),
+                    padding: const EdgeInsets.all(AppSpacing.lg),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Row(children: [
-                          Expanded(
-                            child: Text('${r.type.label} maintenance',
-                                style: theme.textTheme.titleLarge
-                                    ?.copyWith(fontWeight: FontWeight.w700)),
-                          ),
-                          if (manages)
-                            IconButton(
-                              tooltip: 'Correct the record',
-                              onPressed: _busy ? null : () => _correct(r),
-                              icon: const Icon(Icons.edit_outlined),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                context.l10n.typeMaintenance(
+                                  r.type.labelOf(context),
+                                ),
+                                style: theme.textTheme.titleLarge?.copyWith(
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
                             ),
-                        ]),
-                        const SizedBox(height: 4),
+                            if (manages)
+                              IconButton(
+                                tooltip: context.l10n.correctRecord,
+                                onPressed: _busy ? null : () => _correct(r),
+                                icon: const Icon(Icons.edit_outlined),
+                              ),
+                          ],
+                        ),
+                        const SizedBox(height: AppSpacing.xs),
                         Text(
-                            '${formatDateTime(r.performedAt)} - ${r.performedBy.name}',
-                            style: muted),
-                        const SizedBox(height: 12),
+                          '${formatDateTime(r.performedAt)} - ${r.performedBy.name}',
+                          style: muted,
+                        ),
+                        const SizedBox(height: AppSpacing.md),
                         Text(r.description, style: theme.textTheme.bodyLarge),
                       ],
                     ),
                   ),
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: AppSpacing.md),
                 Card(
-                  child: Column(children: [
-                    ListTile(
-                      leading: const Icon(Icons.monitor_heart_outlined),
-                      title: Text(r.device.name),
-                      subtitle: Text(r.device.deviceCode),
-                      trailing: const Icon(Icons.chevron_right),
-                      onTap: () => context.push(AppRoutes.devicePath(r.device.id)),
-                    ),
-                    if (r.ticketId case final id?) ...[
-                      const Divider(height: 1),
+                  child: Column(
+                    children: [
                       ListTile(
-                        leading: const Icon(Icons.confirmation_number_outlined),
-                        title: Text(r.ticketNumber ?? 'Ticket'),
+                        leading: const Icon(Icons.monitor_heart_outlined),
+                        title: Text(r.device.name),
+                        subtitle: Text(r.device.deviceCode),
                         trailing: const Icon(Icons.chevron_right),
-                        onTap: () => context.push(AppRoutes.ticketPath(id)),
+                        onTap: () =>
+                            context.push(AppRoutes.devicePath(r.device.id)),
                       ),
+                      if (r.ticketId case final id?) ...[
+                        const Divider(height: 1),
+                        ListTile(
+                          leading: const Icon(
+                            Icons.confirmation_number_outlined,
+                          ),
+                          title: Text(r.ticketNumber ?? context.l10n.ticket),
+                          trailing: const Icon(Icons.chevron_right),
+                          onTap: () => context.push(AppRoutes.ticketPath(id)),
+                        ),
+                      ],
                     ],
-                  ]),
+                  ),
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: AppSpacing.md),
                 Card(
                   child: Padding(
-                    padding: const EdgeInsets.all(16),
+                    padding: const EdgeInsets.all(AppSpacing.lg),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Row(children: [
-                          Expanded(
-                              child: Text('Spare parts',
-                                  style: theme.textTheme.titleSmall)),
-                          if (canEdit && !r.device.isArchived)
-                            TextButton.icon(
-                              onPressed: _busy ? null : () => _addPart(r),
-                              icon: const Icon(Icons.add),
-                              label: const Text('Add part'),
+                        Wrap(
+                          alignment: WrapAlignment.spaceBetween,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            Text(
+                              context.l10n.spareParts,
+                              style: theme.textTheme.titleSmall,
                             ),
-                        ]),
-                        if (r.parts.isEmpty) Text('None', style: muted),
+                            if (canEdit && !r.device.isArchived)
+                              TextButton.icon(
+                                onPressed: _busy ? null : () => _addPart(r),
+                                icon: const Icon(Icons.add),
+                                label: Text(context.l10n.addPart),
+                              ),
+                          ],
+                        ),
+                        if (r.parts.isEmpty)
+                          Text(context.l10n.none, style: muted),
                         for (final p in r.parts)
                           ListTile(
                             contentPadding: EdgeInsets.zero,
                             leading: const Icon(Icons.inventory_2_outlined),
                             title: Text(p.part.name),
                             subtitle: Text(
-                                '${p.part.partNumber} - ${p.quantity} ${p.part.unit}'),
+                              '${p.part.partNumber} - ${p.quantity} ${p.part.unit}',
+                            ),
                             trailing: manages
                                 ? PopupMenuButton<String>(
-                                    tooltip: 'Correct this part',
+                                    tooltip: context.l10n.correctPart,
                                     enabled: !_busy,
                                     onSelected: (v) => v == 'qty'
                                         ? _changeQuantity(r, p)
                                         : _removePart(r, p),
-                                    itemBuilder: (_) => const [
+                                    itemBuilder: (_) => [
                                       PopupMenuItem(
-                                          value: 'qty',
-                                          child: Text('Change quantity')),
+                                        value: 'qty',
+                                        child: Text(
+                                          context.l10n.changeQuantity,
+                                        ),
+                                      ),
                                       PopupMenuItem(
-                                          value: 'remove',
-                                          child: Text('Remove part')),
+                                        value: 'remove',
+                                        child: Text(context.l10n.removePart),
+                                      ),
                                     ],
                                   )
                                 : null,
@@ -326,40 +378,48 @@ class _MaintenanceRecordScreenState extends State<MaintenanceRecordScreen> {
                     ),
                   ),
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: AppSpacing.md),
                 Card(
                   child: Padding(
-                    padding: const EdgeInsets.all(16),
+                    padding: const EdgeInsets.all(AppSpacing.lg),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Row(children: [
-                          Expanded(
-                            child: Text('Photos and documents',
-                                style: theme.textTheme.titleSmall),
-                          ),
-                          if (canEdit) ...[
-                            IconButton(
-                              tooltip: 'Take a photo',
-                              onPressed: _busy
-                                  ? null
-                                  : () => _addPhoto(r, ImageSource.camera),
-                              icon: const Icon(Icons.photo_camera_outlined),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                context.l10n.photosAndDocuments,
+                                style: theme.textTheme.titleSmall,
+                              ),
                             ),
-                            IconButton(
-                              tooltip: 'Choose a photo',
-                              onPressed: _busy
-                                  ? null
-                                  : () => _addPhoto(r, ImageSource.gallery),
-                              icon: const Icon(Icons.photo_library_outlined),
-                            ),
+                            if (canEdit) ...[
+                              IconButton(
+                                tooltip: context.l10n.takePhoto,
+                                onPressed: _busy
+                                    ? null
+                                    : () => _addPhoto(r, ImageSource.camera),
+                                icon: const Icon(Icons.photo_camera_outlined),
+                              ),
+                              IconButton(
+                                tooltip: context.l10n.choosePhoto,
+                                onPressed: _busy
+                                    ? null
+                                    : () => _addPhoto(r, ImageSource.gallery),
+                                icon: const Icon(Icons.photo_library_outlined),
+                              ),
+                            ],
                           ],
-                        ]),
+                        ),
                         if (_busy) const LinearProgressIndicator(),
-                        if (docs.isEmpty) Text('None', style: muted),
-                        Wrap(spacing: 8, runSpacing: 8, children: [
-                          for (final d in docs) DocumentThumb(document: d),
-                        ]),
+                        if (docs.isEmpty) Text(context.l10n.none, style: muted),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [
+                            for (final d in docs) DocumentThumb(document: d),
+                          ],
+                        ),
                       ],
                     ),
                   ),
@@ -402,7 +462,9 @@ class _CorrectRecordDialogState extends State<_CorrectRecordDialog> {
     );
     if (day == null || !mounted) return;
     final time = await showTimePicker(
-        context: context, initialTime: TimeOfDay.fromDateTime(initial));
+      context: context,
+      initialTime: TimeOfDay.fromDateTime(initial),
+    );
     if (!mounted) return;
     final t = time ?? TimeOfDay.fromDateTime(initial);
     var picked = DateTime(day.year, day.month, day.day, t.hour, t.minute);
@@ -414,40 +476,49 @@ class _CorrectRecordDialogState extends State<_CorrectRecordDialog> {
   Widget build(BuildContext context) {
     final scheduled = widget.record.scheduleId != null;
     return AlertDialog(
-      title: const Text('Correct the record'),
+      title: Text(context.l10n.correctRecord),
       content: SingleChildScrollView(
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          TextField(
-            controller: _text,
-            minLines: 3,
-            maxLines: 6,
-            maxLength: 4000,
-            decoration: const InputDecoration(labelText: 'What was done'),
-          ),
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            title: const Text('Performed at'),
-            subtitle: Text(scheduled
-                ? '${formatDateTime(widget.record.performedAt)}\n'
-                    'Scheduled work: the date cannot change.'
-                : formatDateTime(_performedAt ?? widget.record.performedAt)),
-            trailing: scheduled
-                ? null
-                : TextButton(
-                    onPressed: _pickDate, child: const Text('Change')),
-          ),
-        ]),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: _text,
+              minLines: 3,
+              maxLines: 6,
+              maxLength: 4000,
+              decoration: InputDecoration(labelText: context.l10n.whatWasDone),
+            ),
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(context.l10n.performedAt),
+              subtitle: Text(
+                scheduled
+                    ? context.l10n.scheduledDateFixed(
+                        formatDateTime(widget.record.performedAt),
+                      )
+                    : formatDateTime(_performedAt ?? widget.record.performedAt),
+              ),
+              trailing: scheduled
+                  ? null
+                  : TextButton(
+                      onPressed: _pickDate,
+                      child: Text(context.l10n.change),
+                    ),
+            ),
+          ],
+        ),
       ),
       actions: [
         TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Back')),
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(context.l10n.back),
+        ),
         FilledButton(
           onPressed: () {
             if (_text.text.trim().isEmpty) return;
             Navigator.of(context).pop((_text.text, _performedAt));
           },
-          child: const Text('Save'),
+          child: Text(context.l10n.save),
         ),
       ],
     );
@@ -475,40 +546,46 @@ class DocumentThumb extends StatelessWidget {
         avatar: const Icon(Icons.picture_as_pdf_outlined, size: 18),
         label: Text(document.fileName),
         onDeleted: onDelete,
-        deleteButtonTooltipMessage: 'Delete',
+        deleteButtonTooltipMessage: context.l10n.delete,
       );
     }
     final thumb = _thumb(context);
     if (onDelete == null) return thumb;
-    return Stack(clipBehavior: Clip.none, children: [
-      thumb,
-      Positioned(
-        top: -8,
-        right: -8,
-        child: IconButton.filledTonal(
-          tooltip: 'Delete',
-          iconSize: 16,
-          visualDensity: VisualDensity.compact,
-          onPressed: onDelete,
-          icon: const Icon(Icons.delete_outline),
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        thumb,
+        PositionedDirectional(
+          top: -8,
+          end: -8,
+          child: IconButton.filledTonal(
+            tooltip: context.l10n.delete,
+            iconSize: 16,
+            visualDensity: VisualDensity.compact,
+            onPressed: onDelete,
+            icon: const Icon(Icons.delete_outline),
+          ),
         ),
-      ),
-    ]);
+      ],
+    );
   }
 
   Widget _thumb(BuildContext context) {
     return InkWell(
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: BorderRadius.circular(AppRadius.input),
       onTap: () => showDialog<void>(
         context: context,
         builder: (c) => Dialog(
           child: InteractiveViewer(
-            child: AuthenticatedImage(url: document.fileUrl, fit: BoxFit.contain),
+            child: AuthenticatedImage(
+              url: document.fileUrl,
+              fit: BoxFit.contain,
+            ),
           ),
         ),
       ),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(AppRadius.input),
         child: SizedBox(
           width: 84,
           height: 84,

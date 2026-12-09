@@ -12,6 +12,8 @@ import '../domain/ticket.dart';
 import '../domain/ticket_workflow_repository.dart';
 import 'ticket_tile.dart';
 import 'tickets_controller.dart';
+import '../../../core/theme/app_tokens.dart';
+import '../../../l10n/l10n.dart';
 
 /// Clinical staff: the tickets they reported. Technical staff: assigned to
 /// me / queue (open and assigned) / reported by me. Engineers and
@@ -22,17 +24,19 @@ class TicketsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isStaff = context.select<AuthController, bool>(
-        (a) => a.user?.userRole.isTechnicalStaff ?? false);
+      (a) => a.user?.userRole.isTechnicalStaff ?? false,
+    );
     final manages = context.select<AuthController, bool>(
-        (a) => a.user?.userRole.canManage ?? false);
+      (a) => a.user?.userRole.canManage ?? false,
+    );
     final fab = FloatingActionButton.extended(
       onPressed: () => context.push(AppRoutes.report),
       icon: const Icon(Icons.add),
-      label: const Text('Report problem'),
+      label: Text(context.l10n.reportProblem),
     );
     if (!isStaff) {
       return Scaffold(
-        appBar: AppBar(title: const Text('My Tickets')),
+        appBar: AppBar(title: Text(context.l10n.myTickets)),
         floatingActionButton: fab,
         body: const ReportedTicketsList(),
       );
@@ -42,37 +46,41 @@ class TicketsScreen extends StatelessWidget {
       length: manages ? 4 : 3,
       child: Scaffold(
         appBar: AppBar(
-          title: const Text('Tickets'),
-          bottom: TabBar(isScrollable: manages, tabs: [
-            if (manages) const Tab(text: 'Triage'),
-            const Tab(text: 'Assigned to me'),
-            const Tab(text: 'Queue'),
-            const Tab(text: 'Reported'),
-          ]),
+          title: Text(context.l10n.tickets),
+          bottom: TabBar(
+            isScrollable: manages,
+            tabs: [
+              if (manages) Tab(text: context.l10n.triage),
+              Tab(text: context.l10n.assignedToMe),
+              Tab(text: context.l10n.queue),
+              Tab(text: context.l10n.reported),
+            ],
+          ),
         ),
-        body: TabBarView(children: [
-          if (manages) const TriageList(),
-          _CenteredList(
-            child: PagedListView<Ticket>(
-              load: (page, size) =>
-                  workflow.getAssignedToMe(page: page, pageSize: size),
-              itemBuilder: (_, t) => TicketTile(ticket: t),
-              emptyIcon: Icons.assignment_turned_in_outlined,
-              emptyMessage: 'No tickets are assigned to you.\n'
-                  'Take one from the queue.',
+        body: TabBarView(
+          children: [
+            if (manages) const TriageList(),
+            _CenteredList(
+              child: PagedListView<Ticket>(
+                load: (page, size) =>
+                    workflow.getAssignedToMe(page: page, pageSize: size),
+                itemBuilder: (_, t) => TicketTile(ticket: t),
+                emptyIcon: Icons.assignment_turned_in_outlined,
+                emptyMessage: context.l10n.noAssignedTakeOne,
+              ),
             ),
-          ),
-          _CenteredList(
-            child: PagedListView<Ticket>(
-              load: (page, size) =>
-                  workflow.getQueue(page: page, pageSize: size),
-              itemBuilder: (_, t) => TicketTile(ticket: t),
-              emptyIcon: Icons.inbox_outlined,
-              emptyMessage: 'The queue is empty: no open or assigned tickets.',
+            _CenteredList(
+              child: PagedListView<Ticket>(
+                load: (page, size) =>
+                    workflow.getQueue(page: page, pageSize: size),
+                itemBuilder: (_, t) => TicketTile(ticket: t),
+                emptyIcon: Icons.inbox_outlined,
+                emptyMessage: context.l10n.queueEmptyLong,
+              ),
             ),
-          ),
-          const ReportedTicketsList(),
-        ]),
+            const ReportedTicketsList(),
+          ],
+        ),
       ),
     );
   }
@@ -116,17 +124,23 @@ class _TriageListState extends State<TriageList> {
     final workflow = context.read<TicketWorkflowRepository>();
     final statuses = TicketStatus.values.toList();
     final key = ValueKey(
-        '${_statuses.map((s) => s.index).toList()..sort()}|'
-        '${_priorities.map((p) => p.index).toList()..sort()}|$_query');
+      '${_statuses.map((s) => s.index).toList()..sort()}|'
+      '${_priorities.map((p) => p.index).toList()..sort()}|$_query',
+    );
     return _CenteredList(
       child: Column(
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.md,
+              AppSpacing.md,
+              AppSpacing.md,
+              0,
+            ),
             child: TextField(
-              decoration: const InputDecoration(
+              decoration: InputDecoration(
                 prefixIcon: Icon(Icons.search),
-                hintText: 'Search description or device',
+                hintText: context.l10n.searchTickets,
                 isDense: true,
               ),
               onChanged: (v) {
@@ -141,13 +155,18 @@ class _TriageListState extends State<TriageList> {
             height: chipRow,
             child: ListView(
               scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.md,
+                vertical: AppSpacing.xs,
+              ),
               children: [
                 for (final s in statuses)
                   Padding(
-                    padding: const EdgeInsets.only(right: 6),
+                    padding: const EdgeInsetsDirectional.only(
+                      end: AppSpacing.sm,
+                    ),
                     child: FilterChip(
-                      label: Text(s.label),
+                      label: Text(s.labelOf(context)),
                       selected: _statuses.contains(s),
                       onSelected: (_) => _toggle(_statuses, s),
                     ),
@@ -159,13 +178,18 @@ class _TriageListState extends State<TriageList> {
             height: chipRow,
             child: ListView(
               scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.md,
+                vertical: AppSpacing.xs,
+              ),
               children: [
                 for (final p in TicketPriority.values.reversed)
                   Padding(
-                    padding: const EdgeInsets.only(right: 6),
+                    padding: const EdgeInsetsDirectional.only(
+                      end: AppSpacing.sm,
+                    ),
                     child: FilterChip(
-                      label: Text(p.label),
+                      label: Text(p.labelOf(context)),
                       selected: _priorities.contains(p),
                       onSelected: (_) => _toggle(_priorities, p),
                     ),
@@ -185,7 +209,7 @@ class _TriageListState extends State<TriageList> {
               ),
               itemBuilder: (_, t) => TicketTile(ticket: t),
               emptyIcon: Icons.filter_alt_off_outlined,
-              emptyMessage: 'No ticket matches these filters.',
+              emptyMessage: context.l10n.noTicketMatches,
             ),
           ),
         ],
@@ -200,12 +224,12 @@ class _CenteredList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Align(
-        alignment: Alignment.topCenter,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 720),
-          child: child,
-        ),
-      );
+    alignment: Alignment.topCenter,
+    child: ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 720),
+      child: child,
+    ),
+  );
 }
 
 /// Tickets the signed-in user reported (shared [TicketsController]).
@@ -230,28 +254,33 @@ class _ReportedTicketsListState extends State<ReportedTicketsList> {
     final c = context.watch<TicketsController>();
     return switch (c.status) {
       LoadStatus.idle ||
-      LoadStatus.loading =>
-        const LoadingView(message: 'Loading tickets...'),
+      LoadStatus.loading => LoadingView(message: context.l10n.loadingTickets),
       LoadStatus.error => ErrorView(
-          message: c.error ?? 'Unable to load tickets.',
-          onRetry: () => c.load(),
-        ),
-      LoadStatus.loaded => c.tickets.isEmpty
-          ? const EmptyView(
-              icon: Icons.confirmation_number_outlined,
-              message: 'No tickets found.\nProblems you report will appear here.',
-            )
-          : _CenteredList(
-              child: RefreshIndicator(
-                onRefresh: () => c.load(silent: true),
-                child: ListView.builder(
-                  padding: const EdgeInsets.fromLTRB(12, 8, 12, 96),
-                  itemCount: c.tickets.length,
-                  itemBuilder: (context, i) =>
-                      TicketTile(ticket: c.tickets[i]),
+        message: c.error ?? context.l10n.msgLoadTickets,
+        onRetry: () => c.load(),
+      ),
+      LoadStatus.loaded =>
+        c.tickets.isEmpty
+            ? EmptyView(
+                icon: Icons.confirmation_number_outlined,
+                message: context.l10n.noTicketsFound,
+              )
+            : _CenteredList(
+                child: RefreshIndicator(
+                  onRefresh: () => c.load(silent: true),
+                  child: ListView.builder(
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSpacing.md,
+                      AppSpacing.sm,
+                      AppSpacing.md,
+                      96,
+                    ),
+                    itemCount: c.tickets.length,
+                    itemBuilder: (context, i) =>
+                        TicketTile(ticket: c.tickets[i]),
+                  ),
                 ),
               ),
-            ),
     };
   }
 }

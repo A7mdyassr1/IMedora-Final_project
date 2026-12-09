@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:imedora_mobile/l10n/l10n.dart';
 import 'package:imedora_mobile/features/auth/data/mock_auth_repository.dart';
 import 'package:imedora_mobile/features/auth/presentation/auth_controller.dart';
 import 'package:imedora_mobile/features/devices/data/mock_device_repository.dart';
@@ -21,44 +22,67 @@ const _dev1 = '22222222-2222-2222-2222-000000000001';
 void main() {
   late MockTicketRepository repo;
 
-  Future<Ticket> reportAsSara() => repo.createTicket(const NewTicketRequest(
+  Future<Ticket> reportAsSara() => repo.createTicket(
+    const NewTicketRequest(
       deviceId: _dev1,
       category: ProblemCategory.notWorking,
-      description: 'Will not turn on'));
+      description: 'Will not turn on',
+    ),
+  );
 
-  Future<void> pumpAs(WidgetTester tester, String email, String ticketId) async {
+  Future<void> pumpAs(
+    WidgetTester tester,
+    String email,
+    String ticketId,
+  ) async {
     tester.view.physicalSize = const Size(412, 1600);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     final auth = AuthController(MockAuthRepository(), MemoryTokenStorage());
     await tester.runAsync(() => auth.login(email, 'Demo123!'));
     final u = auth.user!;
-    repo.currentReporter =
-        () => TicketPerson(id: u.id, name: u.fullName, role: u.role);
+    repo.currentReporter = () =>
+        TicketPerson(id: u.id, name: u.fullName, role: u.role);
     final devices = MockDeviceRepository();
-    final router = GoRouter(initialLocation: '/t', routes: [
-      GoRoute(
-          path: '/t', builder: (_, _) => TicketDetailsScreen(ticketId: ticketId)),
-    ]);
-    await tester.pumpWidget(MultiProvider(
-      providers: [
-        ChangeNotifierProvider<AuthController>.value(value: auth),
-        Provider<TicketRepository>.value(value: repo),
-        Provider<TicketWorkflowRepository>.value(value: repo),
-        Provider<MaintenanceRepository>.value(
-            value: MockMaintenanceRepository(
-                devices, repo, MockInventoryRepository())),
+    final router = GoRouter(
+      initialLocation: '/t',
+      routes: [
+        GoRoute(
+          path: '/t',
+          builder: (_, _) => TicketDetailsScreen(ticketId: ticketId),
+        ),
       ],
-      child: MaterialApp.router(routerConfig: router),
-    ));
+    );
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider<AuthController>.value(value: auth),
+          Provider<TicketRepository>.value(value: repo),
+          Provider<TicketWorkflowRepository>.value(value: repo),
+          Provider<MaintenanceRepository>.value(
+            value: MockMaintenanceRepository(
+              devices,
+              repo,
+              MockInventoryRepository(),
+            ),
+          ),
+        ],
+        child: MaterialApp.router(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          routerConfig: router,
+        ),
+      ),
+    );
     await tester.pump(const Duration(seconds: 1));
     await tester.pump(const Duration(seconds: 1));
   }
 
   setUp(() => repo = MockTicketRepository(MockDeviceRepository()));
 
-  testWidgets('technician takes an open ticket, then can start work',
-      (tester) async {
+  testWidgets('technician takes an open ticket, then can start work', (
+    tester,
+  ) async {
     final t = (await tester.runAsync(reportAsSara))!;
     await pumpAs(tester, 'tech@imedora.local', t.id);
 
@@ -80,13 +104,15 @@ void main() {
     await tester.pump(const Duration(seconds: 5)); // snackbar timer
   });
 
-  testWidgets('resolve without a work record offers to record it',
-      (tester) async {
+  testWidgets('resolve without a work record offers to record it', (
+    tester,
+  ) async {
     final t = (await tester.runAsync(reportAsSara))!;
     repo.currentReporter = () => const TicketPerson(
-        id: '11111111-1111-1111-1111-111111111112',
-        name: 'Omar Hassan',
-        role: 'technician');
+      id: '11111111-1111-1111-1111-111111111112',
+      name: 'Omar Hassan',
+      role: 'technician',
+    );
     await tester.runAsync(() async {
       await repo.assign(t.id, '11111111-1111-1111-1111-111111111112');
       await repo.changeStatus(t.id, TicketStatus.inProgress);
@@ -99,8 +125,9 @@ void main() {
     expect(find.text('Record the work first'), findsOneWidget);
   });
 
-  testWidgets('department user sees no work actions on their ticket',
-      (tester) async {
+  testWidgets('department user sees no work actions on their ticket', (
+    tester,
+  ) async {
     final t = (await tester.runAsync(reportAsSara))!;
     await pumpAs(tester, 'demo@imedora.local', t.id);
     expect(find.text('Take ticket'), findsNothing);
@@ -115,8 +142,9 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
   }
 
-  testWidgets('engineer assigns a technician from the staff picker',
-      (tester) async {
+  testWidgets('engineer assigns a technician from the staff picker', (
+    tester,
+  ) async {
     final t = (await tester.runAsync(reportAsSara))!;
     await pumpAs(tester, 'engineer@imedora.local', t.id);
 

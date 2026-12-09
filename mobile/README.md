@@ -125,7 +125,9 @@ lib/
     network/           ApiClient (Bearer, JSON, error envelope, GET retries)
     routing/           go_router, role-based navigation and guards
     storage/           secure token storage, unsent-form drafts
-    theme/, utils/, widgets/
+    theme/             design tokens (app_tokens.dart) and light / dark themes
+    utils/, widgets/
+  l10n/                English / Arabic texts (app_en.arb, app_ar.arb) and labels
   features/<name>/
     domain/            entities + abstract repositories
     data/              Api* (backend) and Mock* (demo / tests) implementations
@@ -136,3 +138,12 @@ Features: auth, home, devices, qr_scanner, tickets (report, details,
 workflow, triage), maintenance (record work, due work, technical file),
 inventory (part picker), quality (QA, risk), notifications, ai_assistant,
 profile (settings, avatar, password).
+
+## Design and languages
+
+Colors, spacing, radii, sizes and type scale come from
+`lib/core/theme/app_tokens.dart` (IMedora Design System v1.0); do not put
+raw colors or sizes in screens. Texts live in `lib/l10n/app_en.arb` and
+`lib/l10n/app_ar.arb`: add every new text to both files, then
+`flutter gen-l10n` (any build also regenerates `lib/l10n/gen/`). Use them
+with `context.l10n.<key>`. The user picks the language in Profile.

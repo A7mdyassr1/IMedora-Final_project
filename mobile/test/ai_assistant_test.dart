@@ -33,13 +33,19 @@ void main() {
 
   group('MockAiAssistantService', () {
     test('status with device context', () async {
-      final t = await reply('What is the status of this device?', deviceId: _dev1);
+      final t = await reply(
+        'What is the status of this device?',
+        deviceId: _dev1,
+      );
       expect(t, contains('Philips Ventilator'));
       expect(t, contains('operational'));
     });
 
     test('last service comes from resolved tickets', () async {
-      final t = await reply('When was this device last serviced?', deviceId: _dev1);
+      final t = await reply(
+        'When was this device last serviced?',
+        deviceId: _dev1,
+      );
       expect(t, contains('TKT-1001'));
       expect(t, contains('Pressure sensor recalibrated'));
     });
@@ -56,7 +62,10 @@ void main() {
     });
 
     test('how to report a problem', () async {
-      expect(await reply('How can I report a problem?'), contains('Report Problem'));
+      expect(
+        await reply('How can I report a problem?'),
+        contains('Report problem'),
+      );
     });
 
     test('device stops working: safety first, backup device', () async {
@@ -65,7 +74,10 @@ void main() {
     });
 
     test('clinical questions are declined', () async {
-      expect(await reply('What dose should I give?'), contains("can't help with clinical"));
+      expect(
+        await reply('What dose should I give?'),
+        contains("can't help with clinical"),
+      );
     });
 
     test('"test error" throws NetworkFailure', () async {
@@ -74,31 +86,37 @@ void main() {
   });
 
   group('AiChatController', () {
-    test('starts with a welcome message, then adds question and answer', () async {
-      final c = AiChatController(service);
-      expect(c.messages.length, 1);
-      expect(c.messages.first.followUps, isNotEmpty);
-      final future = c.ask('hello');
-      expect(c.isLoading, isTrue);
-      await future;
-      expect(c.isLoading, isFalse);
-      expect(c.messages.length, 3);
-      expect(c.messages[1].role, ChatRole.user);
-      expect(c.messages[2].role, ChatRole.assistant);
-      c.dispose();
-    });
+    test(
+      'starts with a welcome message, then adds question and answer',
+      () async {
+        final c = AiChatController(service);
+        expect(c.messages.length, 1);
+        expect(c.messages.first.followUps, isNotEmpty);
+        final future = c.ask('hello');
+        expect(c.isLoading, isTrue);
+        await future;
+        expect(c.isLoading, isFalse);
+        expect(c.messages.length, 3);
+        expect(c.messages[1].role, ChatRole.user);
+        expect(c.messages[2].role, ChatRole.assistant);
+        c.dispose();
+      },
+    );
 
-    test('an error is kept and retry re-sends without duplicating the question', () async {
-      final c = AiChatController(_FlakyService());
-      await c.ask('hi');
-      expect(c.error, isNotNull);
-      expect(c.messages.length, 2);
-      await c.retry();
-      expect(c.error, isNull);
-      expect(c.messages.length, 3);
-      expect(c.messages.last.text, 'ok');
-      c.dispose();
-    });
+    test(
+      'an error is kept and retry re-sends without duplicating the question',
+      () async {
+        final c = AiChatController(_FlakyService());
+        await c.ask('hi');
+        expect(c.error, isNotNull);
+        expect(c.messages.length, 2);
+        await c.retry();
+        expect(c.error, isNull);
+        expect(c.messages.length, 3);
+        expect(c.messages.last.text, 'ok');
+        c.dispose();
+      },
+    );
 
     test('reset starts a new chat', () async {
       final c = AiChatController(service);
@@ -142,10 +160,13 @@ void _checkpoint4Tests() {
     });
 
     test('503 ai_unavailable -> unavailable state, retry clears it', () async {
-      final s = _ScriptedService((_) async => throw const Failure(
+      final s = _ScriptedService(
+        (_) async => throw const Failure(
           'The AI assistant is not available right now.',
           statusCode: 503,
-          code: 'ai_unavailable'));
+          code: 'ai_unavailable',
+        ),
+      );
       final c = AiChatController(s);
       await c.ask('q');
       expect(c.unavailable, isTrue);
@@ -158,9 +179,12 @@ void _checkpoint4Tests() {
     });
 
     test('429 pauses sending until Retry-After', () async {
-      final s = _ScriptedService((_) async => throw const RateLimitedFailure(
+      final s = _ScriptedService(
+        (_) async => throw const RateLimitedFailure(
           'Too many requests.',
-          retryAfter: Duration(milliseconds: 50)));
+          retryAfter: Duration(milliseconds: 50),
+        ),
+      );
       final c = AiChatController(s);
       await c.ask('q');
       expect(c.canSend, isFalse);
@@ -176,7 +200,10 @@ void _checkpoint4Tests() {
         const AiReply(text: 'a', source: AiSource.generalKnowledge),
         const AiReply(text: 'b', dataAvailable: false),
         const AiReply(
-            text: 'c', source: AiSource.structuredData, needsReview: true),
+          text: 'c',
+          source: AiSource.structuredData,
+          needsReview: true,
+        ),
         const AiReply(text: 'd', source: AiSource.structuredData),
       ];
       var i = 0;

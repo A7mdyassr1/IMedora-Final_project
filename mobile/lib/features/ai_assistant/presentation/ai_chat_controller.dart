@@ -1,17 +1,21 @@
 import 'package:flutter/foundation.dart';
 
 import '../../../core/errors/failures.dart';
+import '../../../l10n/gen/app_localizations.dart';
+import '../../../l10n/messages.dart';
 import '../domain/ai_assistant_service.dart';
 import '../domain/chat_message.dart';
 
 /// State of ONE chat (the AI tab has one; "Ask AI" from a device opens another).
 class AiChatController extends ChangeNotifier {
-  AiChatController(this._service, {this.deviceId}) {
+  /// [l10n]: texts in the app language (English when null, as in tests).
+  AiChatController(this._service, {this.deviceId, this.l10n}) {
     _messages.add(_welcome());
   }
 
   final AiAssistantService _service;
   final String? deviceId;
+  final AppLocalizations? l10n;
 
   final List<ChatMessage> _messages = [];
   bool _loading = false;
@@ -40,14 +44,27 @@ class AiChatController extends ChangeNotifier {
   /// The welcome message is local: it is never sent as history.
   String? _welcomeId;
 
-  static const _deviceQuestions = [
+  List<String> get _deviceQuestions => l10n == null
+      ? _deviceQuestionsEn
+      : [
+          l10n!.aiQDeviceStatus,
+          l10n!.aiQLastService,
+          l10n!.aiQReport,
+          l10n!.aiQStops,
+        ];
+
+  List<String> get _generalQuestions => l10n == null
+      ? _generalQuestionsEn
+      : [l10n!.aiQReport, l10n!.aiQStops, l10n!.aiQDev001, l10n!.aiQMyTickets];
+
+  static const _deviceQuestionsEn = [
     'What is the status of this device?',
     'When was this device last serviced?',
     'How can I report a problem?',
     'What should I do if the device stops working?',
   ];
 
-  static const _generalQuestions = [
+  static const _generalQuestionsEn = [
     'How can I report a problem?',
     'What should I do if the device stops working?',
     'What is the status of DEV-001?',
@@ -55,24 +72,26 @@ class AiChatController extends ChangeNotifier {
   ];
 
   ChatMessage _welcome() => ChatMessage(
-        id: _welcomeId = 'm${++_counter}',
-        role: ChatRole.assistant,
-        text: deviceId != null
-            ? 'Hi! Ask me about this device: its status, service history, or what to do if something goes wrong.'
-            : "Hi! I'm the IMedora assistant. I can answer simple questions about devices, tickets and how to use this app.",
-        createdAt: DateTime.now(),
-        followUps: deviceId != null ? _deviceQuestions : _generalQuestions,
-      );
+    id: _welcomeId = 'm${++_counter}',
+    role: ChatRole.assistant,
+    text: deviceId != null
+        ? l10n?.aiWelcomeDevice ?? 'Hi! Ask me about this device: its status, service history, or what to do if something goes wrong.'
+        : l10n?.aiWelcome ?? "Hi! I'm the IMedora assistant. I can answer simple questions about devices, tickets and how to use this app.",
+    createdAt: DateTime.now(),
+    followUps: deviceId != null ? _deviceQuestions : _generalQuestions,
+  );
 
   Future<void> ask(String text) async {
     final q = text.trim();
     if (q.isEmpty || !canSend) return;
-    _messages.add(ChatMessage(
-      id: 'm${++_counter}',
-      role: ChatRole.user,
-      text: q,
-      createdAt: DateTime.now(),
-    ));
+    _messages.add(
+      ChatMessage(
+        id: 'm${++_counter}',
+        role: ChatRole.user,
+        text: q,
+        createdAt: DateTime.now(),
+      ),
+    );
     _error = null;
     _failedQuestion = null;
     await _send(q);
@@ -92,29 +111,35 @@ class AiChatController extends ChangeNotifier {
     _loading = true;
     _notify();
     try {
-      final reply = await _service.ask(AiRequest(
-        question: q,
-        deviceId: deviceId,
-        history: [
-          for (final m in _messages)
-            if (m.id != _welcomeId) m,
-        ],
-      ));
+      final reply = await _service.ask(
+        AiRequest(
+          question: q,
+          deviceId: deviceId,
+          history: [
+            for (final m in _messages)
+              if (m.id != _welcomeId) m,
+          ],
+        ),
+      );
       if (_disposed || session != _session) return;
       _unavailable = false;
-      _messages.add(ChatMessage(
-        id: 'm${++_counter}',
-        role: ChatRole.assistant,
-        text: reply.text,
-        createdAt: DateTime.now(),
-        followUps: reply.followUps,
-        notice: _noticeFor(reply),
-      ));
+      _messages.add(
+        ChatMessage(
+          id: 'm${++_counter}',
+          role: ChatRole.assistant,
+          text: reply.text,
+          createdAt: DateTime.now(),
+          followUps: reply.followUps,
+          notice: _noticeFor(reply),
+        ),
+      );
     } on RateLimitedFailure catch (f) {
       if (_disposed || session != _session) return;
       final wait = f.retryAfter ?? const Duration(seconds: 30);
       _waitUntil = DateTime.now().add(wait);
-      _error = '${f.message} You can ask again in ${wait.inSeconds} s.';
+      _error =
+          l10n?.aiWait(l10n!.msg(f.message), '${wait.inSeconds}') ??
+          '${f.message} You can ask again in ${wait.inSeconds} s.';
       _failedQuestion = q;
       Future<void>.delayed(wait, () {
         if (_disposed) return;
@@ -123,29 +148,32 @@ class AiChatController extends ChangeNotifier {
       });
     } on Failure catch (f) {
       if (_disposed || session != _session) return;
-      _unavailable =
-          f.code == 'ai_unavailable' || f.code == 'ai_bad_response';
+      _unavailable = f.code == 'ai_unavailable' || f.code == 'ai_bad_response';
       _error = f.message;
       _failedQuestion = q;
     } catch (_) {
       if (_disposed || session != _session) return;
-      _error = 'Something went wrong. Please try again.';
+      _error = l10n?.msgGeneric ?? 'Something went wrong. Please try again.';
       _failedQuestion = q;
     }
     _loading = false;
     _notify();
   }
 
-  static String? _noticeFor(AiReply r) {
+  String? _noticeFor(AiReply r) {
+    final l = l10n;
     if (r.needsReview) {
-      return 'Not verified automatically: confirm with a colleague before '
-          'acting on it.';
+      return l?.aiNoticeReview ??
+          'Not verified automatically: confirm with a colleague before '
+              'acting on it.';
     }
     if (!r.dataAvailable || r.source == AiSource.unavailable) {
-      return 'The needed data is not available in IMedora.';
+      return l?.aiNoticeNoData ??
+          'The needed data is not available in IMedora.';
     }
     if (r.source == AiSource.generalKnowledge) {
-      return 'General information, not from your hospital records.';
+      return l?.aiNoticeGeneral ??
+          'General information, not from your hospital records.';
     }
     return null;
   }

@@ -9,6 +9,7 @@ import 'package:imedora_mobile/features/devices/data/mock_device_repository.dart
 import 'package:imedora_mobile/features/inventory/data/mock_inventory_repository.dart';
 import 'package:imedora_mobile/features/maintenance/data/mock_maintenance_repository.dart';
 import 'package:imedora_mobile/features/notifications/data/mock_notification_repository.dart';
+import 'package:imedora_mobile/features/profile/domain/app_settings.dart';
 import 'package:imedora_mobile/features/profile/presentation/settings_controller.dart';
 import 'package:imedora_mobile/features/quality/data/mock_quality_repository.dart';
 import 'package:imedora_mobile/features/tickets/data/mock_ticket_repository.dart';
@@ -51,77 +52,109 @@ void main() {
   ];
 
   // Accessibility: the same screens with a large text size (200 %) on a
-  // small phone must not overflow.
-  for (final (email, screens, scale) in [
-    ('demo@imedora.local', clinicalScreens, 1.0),
-    ('tech@imedora.local', staffScreens, 1.0),
-    ('engineer@imedora.local', staffScreens, 1.0),
-    ('admin@imedora.local', staffScreens, 1.0),
-    ('demo@imedora.local', clinicalScreens, 2.0),
-    ('engineer@imedora.local', staffScreens, 2.0),
+  // small phone must not overflow. Also in Arabic (right to left) and in
+  // the dark theme.
+  const en = AppLanguage.en, ar = AppLanguage.ar;
+  const light = AppThemeMode.light, dark = AppThemeMode.dark;
+  for (final (email, screens, scale, lang, theme) in [
+    ('demo@imedora.local', clinicalScreens, 1.0, en, light),
+    ('tech@imedora.local', staffScreens, 1.0, en, light),
+    ('engineer@imedora.local', staffScreens, 1.0, en, light),
+    ('admin@imedora.local', staffScreens, 1.0, en, light),
+    ('demo@imedora.local', clinicalScreens, 2.0, en, light),
+    ('engineer@imedora.local', staffScreens, 2.0, en, light),
+    ('demo@imedora.local', clinicalScreens, 1.0, ar, light),
+    ('engineer@imedora.local', staffScreens, 1.0, ar, light),
+    ('engineer@imedora.local', staffScreens, 2.0, ar, light),
+    ('demo@imedora.local', clinicalScreens, 1.0, en, dark),
+    ('engineer@imedora.local', staffScreens, 1.0, ar, dark),
   ]) {
-    testWidgets('every screen opens for $email at text x$scale',
-        (tester) async {
-      tester.view.physicalSize =
-          scale > 1 ? const Size(360, 780) : const Size(412, 915);
-      tester.view.devicePixelRatio = 1.0;
-      tester.platformDispatcher.textScaleFactorTestValue = scale;
-      addTearDown(tester.view.reset);
-      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    testWidgets(
+      'every screen opens for $email at text x$scale, ${lang.name}, ${theme.name}',
+      (tester) async {
+        tester.view.physicalSize = scale > 1
+            ? const Size(360, 780)
+            : const Size(412, 915);
+        tester.view.devicePixelRatio = 1.0;
+        tester.platformDispatcher.textScaleFactorTestValue = scale;
+        addTearDown(tester.view.reset);
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
 
-      final auth = AuthController(MockAuthRepository(), MemoryTokenStorage());
-      final devices = MockDeviceRepository();
-      final tickets = MockTicketRepository(devices);
-      tickets.currentReporter = () {
-        final u = auth.user;
-        return u == null
-            ? const TicketPerson(name: 'Unknown', role: '')
-            : TicketPerson(id: u.id, name: u.fullName, role: u.role);
-      };
-      devices.currentRole = () => auth.user?.role ?? '';
-      final inventory = MockInventoryRepository();
-      await tester.pumpWidget(ImedoraApp(
-        authController: auth,
-        deviceRepository: devices,
-        ticketRepository: tickets,
-        notificationRepository: MockNotificationRepository(),
-        aiAssistantService: MockAiAssistantService(devices, tickets),
-        settingsController: SettingsController(MemorySettingsRepository()),
-        ticketWorkflowRepository: tickets,
-        maintenanceRepository:
-            MockMaintenanceRepository(devices, tickets, inventory),
-        inventoryRepository: inventory,
-        qualityRepository: MockQualityRepository(),
-      ));
-      await tester.pump();
-      await tester.runAsync(() => auth.login(email, 'Demo123!'));
+        final auth = AuthController(MockAuthRepository(), MemoryTokenStorage());
+        final devices = MockDeviceRepository();
+        final tickets = MockTicketRepository(devices);
+        tickets.currentReporter = () {
+          final u = auth.user;
+          return u == null
+              ? const TicketPerson(name: 'Unknown', role: '')
+              : TicketPerson(id: u.id, name: u.fullName, role: u.role);
+        };
+        devices.currentRole = () => auth.user?.role ?? '';
+        final inventory = MockInventoryRepository();
+        final settings = SettingsController(MemorySettingsRepository());
+        await settings.setLanguage(lang);
+        await settings.setThemeMode(theme);
+        await tester.pumpWidget(
+          ImedoraApp(
+            authController: auth,
+            deviceRepository: devices,
+            ticketRepository: tickets,
+            notificationRepository: MockNotificationRepository(),
+            aiAssistantService: MockAiAssistantService(devices, tickets),
+            settingsController: settings,
+            ticketWorkflowRepository: tickets,
+            maintenanceRepository: MockMaintenanceRepository(
+              devices,
+              tickets,
+              inventory,
+            ),
+            inventoryRepository: inventory,
+            qualityRepository: MockQualityRepository(),
+          ),
+        );
+        await tester.pump();
+        await tester.runAsync(() => auth.login(email, 'Demo123!'));
 
-      Future<void> settle() async {
-        for (var i = 0; i < 3; i++) {
-          await tester.pump(const Duration(seconds: 1));
+        Future<void> settle() async {
+          for (var i = 0; i < 3; i++) {
+            await tester.pump(const Duration(seconds: 1));
+          }
         }
-      }
 
-      await settle();
-      for (final loc in screens) {
-        GoRouter.of(tester.element(find.byType(Scaffold).first)).go(loc);
         await settle();
-        expect(tester.takeException(), isNull, reason: 'while opening $loc');
-        // Accessibility guidelines: 48 dp touch targets, labelled buttons,
-        // readable text contrast.
-        for (final g in [
-          androidTapTargetGuideline,
-          labeledTapTargetGuideline,
-          textContrastGuideline,
-        ]) {
-          final r = await g.evaluate(tester);
-          expect(r.passed, isTrue, reason: '$loc: ${g.description}\n${r.reason}');
+        for (final loc in screens) {
+          GoRouter.of(tester.element(find.byType(Scaffold).first)).go(loc);
+          await settle();
+          expect(tester.takeException(), isNull, reason: 'while opening $loc');
+          // Accessibility guidelines: 48 dp touch targets, labelled buttons,
+          // readable text contrast.
+          for (final g in [
+            androidTapTargetGuideline,
+            labeledTapTargetGuideline,
+            textContrastGuideline,
+          ]) {
+            final r = await g.evaluate(tester);
+            expect(
+              r.passed,
+              isTrue,
+              reason: '$loc: ${g.description}\n${r.reason}',
+            );
+          }
         }
-      }
-      await tester.runAsync(() => auth.logout());
-      await settle();
-      expect(tester.takeException(), isNull, reason: 'after signing out');
-      expect(find.text('Sign in'), findsWidgets);
-    });
+        await tester.runAsync(() => auth.logout());
+        await settle();
+        expect(tester.takeException(), isNull, reason: 'after signing out');
+        expect(
+          find.text(lang == ar ? 'تسجيل الدخول' : 'Sign in'),
+          findsWidgets,
+        );
+        if (lang == ar) {
+          expect(
+            Directionality.of(tester.element(find.byType(Scaffold).first)),
+            TextDirection.rtl,
+          );
+        }
+      },
+    );
   }
 }

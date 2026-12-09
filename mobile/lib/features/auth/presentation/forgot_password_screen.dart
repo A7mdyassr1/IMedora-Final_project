@@ -3,6 +3,8 @@ import 'package:provider/provider.dart';
 
 import '../../../core/errors/failures.dart';
 import 'auth_controller.dart';
+import '../../../core/theme/app_tokens.dart';
+import '../../../l10n/l10n.dart';
 
 /// POST /auth/forgot-password. IMedora sends no e-mail: an administrator is
 /// notified in the app and gives the user a new password.
@@ -34,9 +36,9 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
       _error = null;
     });
     try {
-      final message = await context
-          .read<AuthController>()
-          .requestPasswordReset(_emailCtrl.text);
+      final message = await context.read<AuthController>().requestPasswordReset(
+        _emailCtrl.text,
+      );
       if (!mounted) return;
       setState(() => _message = message);
     } on Failure catch (f) {
@@ -44,7 +46,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
       setState(() => _error = f.message);
     } catch (_) {
       if (!mounted) return;
-      setState(() => _error = 'Something went wrong. Please try again.');
+      setState(() => _error = context.l10n.msgGeneric);
     }
     if (mounted) setState(() => _sending = false);
   }
@@ -54,26 +56,31 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
     final theme = Theme.of(context);
     final message = _message;
     return Scaffold(
-      appBar: AppBar(title: const Text('Reset password')),
+      appBar: AppBar(title: Text(context.l10n.resetPassword)),
       body: Center(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
+          padding: const EdgeInsets.all(AppSpacing.xl),
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 440),
             child: message != null
                 ? Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(Icons.admin_panel_settings_outlined,
-                          size: 56, color: theme.colorScheme.primary),
-                      const SizedBox(height: 16),
-                      Text(message,
-                          textAlign: TextAlign.center,
-                          style: theme.textTheme.bodyMedium),
-                      const SizedBox(height: 24),
+                      Icon(
+                        Icons.admin_panel_settings_outlined,
+                        size: 56,
+                        color: theme.colorScheme.primary,
+                      ),
+                      const SizedBox(height: AppSpacing.lg),
+                      Text(
+                        message,
+                        textAlign: TextAlign.center,
+                        style: theme.textTheme.bodyMedium,
+                      ),
+                      const SizedBox(height: AppSpacing.xl),
                       FilledButton(
                         onPressed: () => Navigator.of(context).maybePop(),
-                        child: const Text('Back to sign in'),
+                        child: Text(context.l10n.backToSignIn),
                       ),
                     ],
                   )
@@ -83,29 +90,30 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         Text(
-                            'Enter your email and we will ask your administrator '
-                            'to reset your password.',
-                            style: theme.textTheme.bodyMedium),
-                        const SizedBox(height: 16),
+                          context.l10n.resetIntro,
+                          style: theme.textTheme.bodyMedium,
+                        ),
+                        const SizedBox(height: AppSpacing.lg),
                         TextFormField(
                           controller: _emailCtrl,
                           keyboardType: TextInputType.emailAddress,
                           autofillHints: const [AutofillHints.email],
-                          decoration: const InputDecoration(
-                            labelText: 'Email',
+                          decoration: InputDecoration(
+                            labelText: context.l10n.email,
                             prefixIcon: Icon(Icons.email_outlined),
                           ),
                           validator: (v) => (v == null || !v.contains('@'))
-                              ? 'Enter a valid email'
+                              ? context.l10n.enterValidEmail
                               : null,
                         ),
                         if (_error != null) ...[
-                          const SizedBox(height: 12),
-                          Text(_error!,
-                              style:
-                                  TextStyle(color: theme.colorScheme.error)),
+                          const SizedBox(height: AppSpacing.md),
+                          Text(
+                            context.l10n.msg(_error!),
+                            style: TextStyle(color: theme.colorScheme.error),
+                          ),
                         ],
-                        const SizedBox(height: 24),
+                        const SizedBox(height: AppSpacing.xl),
                         FilledButton(
                           onPressed: _sending ? null : _submit,
                           child: _sending
@@ -113,9 +121,10 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                                   width: 22,
                                   height: 22,
                                   child: CircularProgressIndicator(
-                                      strokeWidth: 2.5),
+                                    strokeWidth: 2.5,
+                                  ),
                                 )
-                              : const Text('Request reset'),
+                              : Text(context.l10n.requestReset),
                         ),
                       ],
                     ),

@@ -3,6 +3,8 @@ import 'package:provider/provider.dart';
 
 import '../../../core/errors/failures.dart';
 import '../../auth/presentation/auth_controller.dart';
+import '../../../core/theme/app_tokens.dart';
+import '../../../l10n/l10n.dart';
 
 /// `POST /auth/change-password`. On success EVERY session of the user ends,
 /// this one included: the app signs out and the sign-in screen explains why.
@@ -45,7 +47,9 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
     try {
       // On success the controller signs out; the router leaves this screen.
       await context.read<AuthController>().changePassword(
-          currentPassword: _current.text, newPassword: _new.text);
+        currentPassword: _current.text,
+        newPassword: _new.text,
+      );
     } on Failure catch (f) {
       if (!mounted) return;
       setState(() {
@@ -57,7 +61,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
       if (!mounted) return;
       setState(() {
         _saving = false;
-        _error = 'Unable to change the password. Please try again.';
+        _error = context.l10n.changePasswordFailed;
       });
     }
   }
@@ -66,16 +70,16 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     InputDecoration deco(String label, String field) => InputDecoration(
-          labelText: label,
-          errorText: _fieldErrors[field],
-          errorMaxLines: 3,
-        );
+      labelText: label,
+      errorText: _fieldErrors[field],
+      errorMaxLines: 3,
+    );
     return Scaffold(
-      appBar: AppBar(title: const Text('Change password')),
+      appBar: AppBar(title: Text(context.l10n.changePassword)),
       body: Form(
         key: _formKey,
         child: ListView(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(AppSpacing.lg),
           children: [
             Center(
               child: ConstrainedBox(
@@ -84,77 +88,97 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Text(
-                      'After the change you will be signed out on every '
-                      'device and must sign in again with the new password.',
+                      context.l10n.changePasswordIntro,
                       style: theme.textTheme.bodyMedium?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant),
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: AppSpacing.lg),
                     TextFormField(
                       controller: _current,
                       enabled: !_saving,
                       obscureText: !_show,
                       autofillHints: const [AutofillHints.password],
-                      decoration: deco('Current password', 'current_password'),
+                      decoration: deco(
+                        context.l10n.currentPassword,
+                        'current_password',
+                      ),
                       validator: (v) => (v == null || v.isEmpty)
-                          ? 'Enter your current password'
+                          ? context.l10n.enterCurrentPassword
                           : null,
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: AppSpacing.md),
                     TextFormField(
                       controller: _new,
                       enabled: !_saving,
                       obscureText: !_show,
                       autofillHints: const [AutofillHints.newPassword],
-                      decoration: deco('New password', 'new_password')
-                          .copyWith(helperText: '$_min to $_max characters'),
+                      decoration: deco(context.l10n.newPassword, 'new_password')
+                          .copyWith(
+                            helperText: context.l10n.passwordLengthHint(
+                              '$_min',
+                              '$_max',
+                            ),
+                          ),
                       validator: (v) {
                         final s = v ?? '';
                         if (s.length < _min) {
-                          return 'At least $_min characters';
+                          return context.l10n.atLeastChars('$_min');
                         }
-                        if (s.length > _max) return 'At most $_max characters';
+                        if (s.length > _max) {
+                          return context.l10n.atMostChars('$_max');
+                        }
                         if (s == _current.text) {
-                          return 'Must be different from the current password';
+                          return context.l10n.mustDiffer;
                         }
                         return null;
                       },
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: AppSpacing.md),
                     TextFormField(
                       controller: _confirm,
                       enabled: !_saving,
                       obscureText: !_show,
-                      decoration: const InputDecoration(
-                          labelText: 'Repeat the new password'),
-                      validator: (v) =>
-                          v != _new.text ? 'The passwords do not match' : null,
+                      decoration: InputDecoration(
+                        labelText: context.l10n.repeatPassword,
+                      ),
+                      validator: (v) => v != _new.text
+                          ? context.l10n.passwordsDontMatch
+                          : null,
                     ),
                     CheckboxListTile(
                       contentPadding: EdgeInsets.zero,
                       value: _show,
                       onChanged: (v) => setState(() => _show = v ?? false),
-                      title: const Text('Show passwords'),
+                      title: Text(context.l10n.showPasswords),
                       controlAffinity: ListTileControlAffinity.leading,
                     ),
                     if (_error != null) ...[
                       Container(
-                        padding: const EdgeInsets.all(12),
+                        padding: const EdgeInsets.all(AppSpacing.md),
                         decoration: BoxDecoration(
                           color: theme.colorScheme.errorContainer,
-                          borderRadius: BorderRadius.circular(12),
+                          borderRadius: BorderRadius.circular(AppRadius.input),
                         ),
-                        child: Text(_error!,
-                            style: TextStyle(
-                                color: theme.colorScheme.onErrorContainer)),
+                        child: Text(
+                          context.l10n.msg(_error!),
+                          style: TextStyle(
+                            color: theme.colorScheme.onErrorContainer,
+                          ),
+                        ),
                       ),
-                      const SizedBox(height: 12),
+                      const SizedBox(height: AppSpacing.md),
                     ],
                     FilledButton(
                       onPressed: _saving ? null : _submit,
                       style: FilledButton.styleFrom(
-                          minimumSize: const Size.fromHeight(48)),
-                      child: Text(_saving ? 'Changing...' : 'Change password'),
+                        minimumSize: const Size.fromHeight(48),
+                      ),
+                      child: Text(
+                        _saving
+                            ? context.l10n.changing
+                            : context.l10n.changePassword,
+                      ),
                     ),
                   ],
                 ),

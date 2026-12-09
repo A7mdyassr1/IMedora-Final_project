@@ -11,6 +11,8 @@ import '../../tickets/domain/ticket.dart';
 import '../../tickets/domain/ticket_workflow_repository.dart';
 import '../../tickets/presentation/ticket_tile.dart';
 import '../../tickets/presentation/tickets_controller.dart';
+import '../../../core/theme/app_tokens.dart';
+import '../../../l10n/l10n.dart';
 
 /// The first few tickets of a technical staff list (assigned / queue).
 class StaffTicketsPreview extends StatefulWidget {
@@ -46,7 +48,7 @@ class _StaffTicketsPreviewState extends State<StaffTicketsPreview> {
       builder: (context, snap) {
         if (snap.connectionState != ConnectionState.done) {
           return const Padding(
-            padding: EdgeInsets.symmetric(vertical: 16),
+            padding: EdgeInsets.symmetric(vertical: AppSpacing.lg),
             child: Center(child: CircularProgressIndicator()),
           );
         }
@@ -54,10 +56,10 @@ class _StaffTicketsPreviewState extends State<StaffTicketsPreview> {
           final e = snap.error;
           return _Line(
             icon: Icons.error_outline,
-            text: e is Failure ? e.message : 'Unable to load tickets.',
+            text: e is Failure ? e.message : context.l10n.msgLoadTickets,
             action: TextButton(
               onPressed: () => setState(() => _future = _fetch()),
-              child: const Text('Retry'),
+              child: Text(context.l10n.retry),
             ),
           );
         }
@@ -65,15 +67,19 @@ class _StaffTicketsPreviewState extends State<StaffTicketsPreview> {
         if (page.items.isEmpty) {
           return _Line(icon: Icons.check, text: widget.emptyMessage);
         }
-        return Column(children: [
-          for (final t in page.items) TicketTile(ticket: t),
-          if (page.total > page.items.length)
-            Align(
-              alignment: Alignment.centerRight,
-              child: Text('${page.total} in total',
-                  style: Theme.of(context).textTheme.bodySmall),
-            ),
-        ]);
+        return Column(
+          children: [
+            for (final t in page.items) TicketTile(ticket: t),
+            if (page.total > page.items.length)
+              Align(
+                alignment: AlignmentDirectional.centerEnd,
+                child: Text(
+                  context.l10n.inTotal('${page.total}'),
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              ),
+          ],
+        );
       },
     );
   }
@@ -111,20 +117,36 @@ class _DueWorkSummaryState extends State<DueWorkSummary> {
         if (snap.hasError) {
           final e = snap.error;
           return _Line(
-              icon: Icons.error_outline,
-              text: e is Failure ? e.message : 'Unable to load due work.');
+            icon: Icons.error_outline,
+            text: e is Failure ? e.message : context.l10n.loadDueWorkFailed,
+          );
         }
         final (overdue, maintenance, qa) = snap.data!;
         return Card(
           child: InkWell(
             onTap: () => context.push(AppRoutes.dueWork),
             child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Row(children: [
-                Expanded(child: _Count(value: overdue, label: 'Overdue\nmaintenance', alert: overdue > 0)),
-                Expanded(child: _Count(value: maintenance, label: 'Maintenance\ndue (30 d)')),
-                Expanded(child: _Count(value: qa, label: 'QA checks\ndue (30 d)')),
-              ]),
+              padding: const EdgeInsets.all(AppSpacing.lg),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: _Count(
+                      value: overdue,
+                      label: context.l10n.overdueMaintenance,
+                      alert: overdue > 0,
+                    ),
+                  ),
+                  Expanded(
+                    child: _Count(
+                      value: maintenance,
+                      label: context.l10n.maintenanceDue30,
+                    ),
+                  ),
+                  Expanded(
+                    child: _Count(value: qa, label: context.l10n.qaDue30),
+                  ),
+                ],
+              ),
             ),
           ),
         );
@@ -142,13 +164,22 @@ class _Count extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Column(children: [
-      Text('$value',
+    return Column(
+      children: [
+        Text(
+          '$value',
           style: theme.textTheme.headlineSmall?.copyWith(
-              fontWeight: FontWeight.w700,
-              color: alert ? theme.colorScheme.error : null)),
-      Text(label, textAlign: TextAlign.center, style: theme.textTheme.bodySmall),
-    ]);
+            fontWeight: FontWeight.w700,
+            color: alert ? theme.colorScheme.error : null,
+          ),
+        ),
+        Text(
+          label,
+          textAlign: TextAlign.center,
+          style: theme.textTheme.bodySmall,
+        ),
+      ],
+    );
   }
 }
 

@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import 'settings_controller.dart';
+import '../../../core/theme/app_tokens.dart';
+import '../../../l10n/l10n.dart';
 
 class NotificationSettingsScreen extends StatelessWidget {
   const NotificationSettingsScreen({super.key});
@@ -13,9 +15,9 @@ class NotificationSettingsScreen extends StatelessWidget {
     final theme = Theme.of(context);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Notification settings')),
+      appBar: AppBar(title: Text(context.l10n.notificationSettings)),
       body: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(AppSpacing.lg),
         children: [
           Center(
             child: ConstrainedBox(
@@ -27,30 +29,31 @@ class NotificationSettingsScreen extends StatelessWidget {
                     child: Column(
                       children: [
                         SwitchListTile(
-                          secondary: const Icon(Icons.confirmation_number_outlined),
-                          title: const Text('Ticket updates'),
-                          subtitle: const Text(
-                              'When your tickets are received, assigned, updated or resolved.'),
+                          secondary: const Icon(
+                            Icons.confirmation_number_outlined,
+                          ),
+                          title: Text(context.l10n.ticketUpdates),
+                          subtitle: Text(context.l10n.ticketUpdatesHint),
                           value: s.ticketUpdates,
                           onChanged: c.setTicketUpdates,
                         ),
                         const Divider(height: 1),
                         SwitchListTile(
                           secondary: const Icon(Icons.warning_amber_outlined),
-                          title: const Text('Device alerts'),
-                          subtitle: const Text(
-                              'Important notices about devices in your department.'),
+                          title: Text(context.l10n.deviceAlerts),
+                          subtitle: Text(context.l10n.deviceAlertsHint),
                           value: s.deviceAlerts,
                           onChanged: c.setDeviceAlerts,
                         ),
                       ],
                     ),
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: AppSpacing.md),
                   Text(
-                    'Saved on this device. They will control push alerts once the app is connected to the hospital server.',
-                    style: theme.textTheme.bodySmall
-                        ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                    context.l10n.notificationSettingsNote,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
                   ),
                 ],
               ),

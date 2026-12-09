@@ -10,6 +10,8 @@ import '../../../core/widgets/state_views.dart';
 import '../domain/device.dart';
 import '../domain/device_repository.dart';
 import 'device_badges.dart';
+import '../../../core/theme/app_tokens.dart';
+import '../../../l10n/l10n.dart';
 
 /// Browse and search the devices the user can see (department users: their
 /// department; staff: their hospital; admins: the organization).
@@ -82,10 +84,10 @@ class _DevicesScreenState extends State<DevicesScreen> {
     });
     try {
       final result = await context.read<DeviceRepository>().searchDevices(
-            query: _query,
-            page: _page + 1,
-            pageSize: _pageSize,
-          );
+        query: _query,
+        page: _page + 1,
+        pageSize: _pageSize,
+      );
       if (!mounted || id != _requestId) return;
       setState(() {
         _items.addAll(result.items);
@@ -102,7 +104,7 @@ class _DevicesScreenState extends State<DevicesScreen> {
     } catch (_) {
       if (!mounted || id != _requestId) return;
       setState(() {
-        _error = const Failure('Unable to load devices.');
+        _error = Failure(context.l10n.loadDevicesFailed);
         _loading = false;
       });
     }
@@ -111,16 +113,21 @@ class _DevicesScreenState extends State<DevicesScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Devices')),
+      appBar: AppBar(title: Text(context.l10n.navDevices)),
       body: Column(
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.lg,
+              AppSpacing.sm,
+              AppSpacing.lg,
+              AppSpacing.sm,
+            ),
             child: TextField(
               onChanged: _onQueryChanged,
               textInputAction: TextInputAction.search,
-              decoration: const InputDecoration(
-                hintText: 'Search name, code, serial or department',
+              decoration: InputDecoration(
+                hintText: context.l10n.searchDevices,
                 prefixIcon: Icon(Icons.search),
               ),
             ),
@@ -134,15 +141,15 @@ class _DevicesScreenState extends State<DevicesScreen> {
   Widget _body() {
     final error = _error;
     if (_items.isEmpty) {
-      if (_loading) return const LoadingView(message: 'Loading devices...');
+      if (_loading) return LoadingView(message: context.l10n.loadingDevices);
       if (error != null) {
         return ErrorView(message: error.message, onRetry: _reload);
       }
       return EmptyView(
         icon: Icons.medical_services_outlined,
         message: _query.isEmpty
-            ? 'No devices are available to you.'
-            : 'No devices match "$_query".',
+            ? context.l10n.noDevices
+            : context.l10n.noDevicesMatch(_query),
       );
     }
     return RefreshIndicator(
@@ -150,13 +157,18 @@ class _DevicesScreenState extends State<DevicesScreen> {
       child: ListView.builder(
         controller: _scroll,
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.fromLTRB(12, 0, 12, 24),
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.md,
+          0,
+          AppSpacing.md,
+          AppSpacing.xl,
+        ),
         itemCount: _items.length + 1,
         itemBuilder: (context, i) {
           if (i < _items.length) return _DeviceTile(device: _items[i]);
           if (_loading) {
             return const Padding(
-              padding: EdgeInsets.all(16),
+              padding: EdgeInsets.all(AppSpacing.lg),
               child: Center(child: CircularProgressIndicator()),
             );
           }
@@ -165,11 +177,13 @@ class _DevicesScreenState extends State<DevicesScreen> {
               child: TextButton.icon(
                 onPressed: _loadNext,
                 icon: const Icon(Icons.refresh),
-                label: Text('${error.message} Try again'),
+                label: Text(
+                  context.l10n.errorTryAgain(context.l10n.msg(error.message)),
+                ),
               ),
             );
           }
-          return const SizedBox(height: 8);
+          return const SizedBox(height: AppSpacing.sm);
         },
       ),
     );
@@ -186,9 +200,11 @@ class _DeviceTile extends StatelessWidget {
     // With large text the status goes under the name (no room at the end).
     final largeText = MediaQuery.textScalerOf(context).scale(1) > 1.3;
     final details = Text(
-      [device.deviceCode, device.department, if (device.isArchived) 'Archived']
-          .where((s) => s.isNotEmpty)
-          .join(' - '),
+      [
+        device.deviceCode,
+        device.department,
+        if (device.isArchived) context.l10n.archived,
+      ].where((s) => s.isNotEmpty).join(' - '),
       style: theme.textTheme.bodySmall,
     );
     return Card(
@@ -200,7 +216,7 @@ class _DeviceTile extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   details,
-                  const SizedBox(height: 6),
+                  const SizedBox(height: AppSpacing.sm),
                   DeviceStatusChip(status: device.status),
                 ],
               )

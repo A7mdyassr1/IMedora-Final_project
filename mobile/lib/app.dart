@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
-
+import 'l10n/l10n.dart';
 import 'core/network/api_client.dart';
 import 'core/storage/draft_store.dart';
 import 'core/routing/app_router.dart';
@@ -66,40 +66,54 @@ class _ImedoraAppState extends State<ImedoraApp> {
   Widget build(BuildContext context) {
     return MultiProvider(
       providers: [
-        ChangeNotifierProvider<AuthController>.value(value: widget.authController),
+        ChangeNotifierProvider<AuthController>.value(
+          value: widget.authController,
+        ),
         ChangeNotifierProvider<SettingsController>.value(
-            value: widget.settingsController),
+          value: widget.settingsController,
+        ),
         Provider<ApiClient?>.value(value: widget.apiClient),
         Provider<DraftStore?>(
-            create: (_) => widget.draftStore ?? MemoryDraftStore()),
+          create: (_) => widget.draftStore ?? MemoryDraftStore(),
+        ),
         Provider<DeviceRepository>.value(value: widget.deviceRepository),
         Provider<TicketRepository>.value(value: widget.ticketRepository),
         Provider<AiAssistantService>.value(value: widget.aiAssistantService),
         Provider<TicketWorkflowRepository>.value(
-            value: widget.ticketWorkflowRepository),
+          value: widget.ticketWorkflowRepository,
+        ),
         Provider<MaintenanceRepository>.value(
-            value: widget.maintenanceRepository),
+          value: widget.maintenanceRepository,
+        ),
         Provider<InventoryRepository>.value(value: widget.inventoryRepository),
         Provider<QualityRepository>.value(value: widget.qualityRepository),
         ChangeNotifierProvider<TicketsController>(
-          create: (_) => TicketsController(
-              widget.ticketRepository, widget.authController),
+          create: (_) =>
+              TicketsController(widget.ticketRepository, widget.authController),
         ),
         ChangeNotifierProvider<NotificationsController>(
           create: (_) => NotificationsController(
-              widget.notificationRepository, widget.authController),
+            widget.notificationRepository,
+            widget.authController,
+          ),
         ),
       ],
       child: _LifecycleHooks(
         child: Consumer<SettingsController>(
-          builder: (context, settings, _) => MaterialApp.router(
-            title: 'IMedora',
-            debugShowCheckedModeBanner: false,
-            theme: AppTheme.light(),
-            darkTheme: AppTheme.dark(),
-            themeMode: settings.themeMode,
-            routerConfig: _router,
-          ),
+          builder: (context, settings, _) {
+            final language = resolveLanguage(settings.locale);
+            return MaterialApp.router(
+              onGenerateTitle: (c) => AppLocalizations.of(c).appName,
+              debugShowCheckedModeBanner: false,
+              theme: AppTheme.light(languageCode: language),
+              darkTheme: AppTheme.dark(languageCode: language),
+              themeMode: settings.themeMode,
+              locale: Locale(language),
+              supportedLocales: AppLocalizations.supportedLocales,
+              localizationsDelegates: AppLocalizations.localizationsDelegates,
+              routerConfig: _router,
+            );
+          },
         ),
       ),
     );

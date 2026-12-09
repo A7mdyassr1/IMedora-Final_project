@@ -8,6 +8,8 @@ import '../../../core/network/paged_result.dart';
 import '../../../core/widgets/state_views.dart';
 import '../domain/staff_member.dart';
 import '../domain/ticket_workflow_repository.dart';
+import '../../../core/theme/app_tokens.dart';
+import '../../../l10n/l10n.dart';
 
 /// Pick a technician or engineer of [hospitalId] to assign to a ticket
 /// (`GET /staff?sort=workload`: least busy first). People in [exclude]
@@ -16,16 +18,15 @@ Future<StaffMember?> showStaffPicker(
   BuildContext context, {
   required String? hospitalId,
   Set<String> exclude = const {},
-}) =>
-    showModalBottomSheet<StaffMember>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      builder: (_) => FractionallySizedBox(
-        heightFactor: 0.85,
-        child: _StaffPicker(hospitalId: hospitalId, exclude: exclude),
-      ),
-    );
+}) => showModalBottomSheet<StaffMember>(
+  context: context,
+  isScrollControlled: true,
+  useSafeArea: true,
+  builder: (_) => FractionallySizedBox(
+    heightFactor: 0.85,
+    child: _StaffPicker(hospitalId: hospitalId, exclude: exclude),
+  ),
+);
 
 class _StaffPicker extends StatefulWidget {
   const _StaffPicker({required this.hospitalId, required this.exclude});
@@ -55,7 +56,10 @@ class _StaffPickerState extends State<_StaffPicker> {
 
   void _load() {
     _future = context.read<TicketWorkflowRepository>().getStaff(
-        hospitalId: widget.hospitalId, query: _query, pageSize: 50);
+      hospitalId: widget.hospitalId,
+      query: _query,
+      pageSize: 50,
+    );
   }
 
   void _onSearch(String v) {
@@ -74,15 +78,22 @@ class _StaffPickerState extends State<_StaffPicker> {
     return Column(
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.lg,
+            AppSpacing.lg,
+            AppSpacing.lg,
+            AppSpacing.sm,
+          ),
           child: Row(
             children: [
               Expanded(
-                child: Text('Assign to',
-                    style: Theme.of(context).textTheme.titleLarge),
+                child: Text(
+                  context.l10n.assignTo,
+                  style: Theme.of(context).textTheme.titleLarge,
+                ),
               ),
               IconButton(
-                tooltip: 'Close',
+                tooltip: context.l10n.close,
                 icon: const Icon(Icons.close),
                 onPressed: () => Navigator.of(context).pop(),
               ),
@@ -90,16 +101,16 @@ class _StaffPickerState extends State<_StaffPicker> {
           ),
         ),
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
           child: TextField(
-            decoration: const InputDecoration(
+            decoration: InputDecoration(
               prefixIcon: Icon(Icons.search),
-              hintText: 'Search name or e-mail',
+              hintText: context.l10n.searchStaff,
             ),
             onChanged: _onSearch,
           ),
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: AppSpacing.sm),
         Expanded(
           child: FutureBuilder<PagedResult<StaffMember>>(
             future: _future,
@@ -110,18 +121,24 @@ class _StaffPickerState extends State<_StaffPicker> {
               if (snap.hasError) {
                 final e = snap.error;
                 if (e is ForbiddenFailure) {
-                  return EmptyView(icon: Icons.lock_outline, message: e.message);
+                  return EmptyView(
+                    icon: Icons.lock_outline,
+                    message: e.message,
+                  );
                 }
                 return ErrorView(
-                  message: e is Failure ? e.message : 'Unable to load staff.',
+                  message: e is Failure
+                      ? e.message
+                      : context.l10n.loadStaffFailed,
                   onRetry: () => setState(_load),
                 );
               }
               final people = snap.data!.items;
               if (people.isEmpty) {
-                return const EmptyView(
-                    icon: Icons.person_search_outlined,
-                    message: 'No technician or engineer matches.');
+                return EmptyView(
+                  icon: Icons.person_search_outlined,
+                  message: context.l10n.noStaffMatches,
+                );
               }
               return ListView.builder(
                 itemCount: people.length,
@@ -131,14 +148,23 @@ class _StaffPickerState extends State<_StaffPicker> {
                   return ListTile(
                     enabled: !taken,
                     leading: CircleAvatar(
-                        child: Text(p.fullName.isEmpty
+                      child: Text(
+                        p.fullName.isEmpty
                             ? '?'
-                            : p.fullName.characters.first.toUpperCase())),
+                            : p.fullName.characters.first.toUpperCase(),
+                      ),
+                    ),
                     title: Text(p.fullName),
-                    subtitle: Text(taken
-                        ? '${p.roleLabel} - already assigned'
-                        : '${p.roleLabel} - ${p.openAssignments} open '
-                            '${p.openAssignments == 1 ? 'ticket' : 'tickets'}'),
+                    subtitle: Text(
+                      taken
+                          ? context.l10n.alreadyAssigned(
+                              roleLabelOf(context, p.role),
+                            )
+                          : context.l10n.openAssignments(
+                              roleLabelOf(context, p.role),
+                              '${p.openAssignments}',
+                            ),
+                    ),
                     onTap: taken ? null : () => Navigator.of(context).pop(p),
                   );
                 },

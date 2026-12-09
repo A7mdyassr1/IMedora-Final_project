@@ -1,0 +1,949 @@
+{
+  "@@locale": "en",
+  "appName": "IMedora",
+  "email": "Email",
+  "password": "Password",
+  "showPassword": "Show password",
+  "hidePassword": "Hide password",
+  "tryAgain": "Try again",
+  "cancel": "Cancel",
+  "loginSubtitle": "Sign in to report and track device issues",
+  "enterEmail": "Please enter your email",
+  "enterPassword": "Please enter your password",
+  "forgotPassword": "Forgot password?",
+  "signIn": "Sign in",
+  "demoAccounts": "Demo mode (password Demo123!)\ndemo@imedora.local - hospital staff\ntech@imedora.local - technician\nengineer@imedora.local - biomedical engineer\nadmin@imedora.local - administrator",
+  "resetPassword": "Reset password",
+  "backToSignIn": "Back to sign in",
+  "resetIntro": "Enter your email and we will ask your administrator to reset your password.",
+  "enterValidEmail": "Enter a valid email",
+  "requestReset": "Request reset",
+  "changePassword": "Change password",
+  "changePasswordFailed": "Unable to change the password. Please try again.",
+  "changePasswordIntro": "After the change you will be signed out on every device and must sign in again with the new password.",
+  "currentPassword": "Current password",
+  "enterCurrentPassword": "Enter your current password",
+  "newPassword": "New password",
+  "passwordLengthHint": "{min} to {max} characters",
+  "@passwordLengthHint": {
+    "placeholders": {
+      "min": {
+        "type": "String"
+      },
+      "max": {
+        "type": "String"
+      }
+    }
+  },
+  "atLeastChars": "At least {min} characters",
+  "@atLeastChars": {
+    "placeholders": {
+      "min": {
+        "type": "String"
+      }
+    }
+  },
+  "atMostChars": "At most {max} characters",
+  "@atMostChars": {
+    "placeholders": {
+      "max": {
+        "type": "String"
+      }
+    }
+  },
+  "mustDiffer": "Must be different from the current password",
+  "repeatPassword": "Repeat the new password",
+  "passwordsDontMatch": "The passwords do not match",
+  "showPasswords": "Show passwords",
+  "changing": "Changing...",
+  "notificationSettings": "Notification settings",
+  "ticketUpdates": "Ticket updates",
+  "ticketUpdatesHint": "When your tickets are received, assigned, updated or resolved.",
+  "deviceAlerts": "Device alerts",
+  "deviceAlertsHint": "Important notices about devices in your department.",
+  "notificationSettingsNote": "Saved on this device. They will control push alerts once the app is connected to the hospital server.",
+  "logOutQuestion": "Log out?",
+  "logOut": "Log out",
+  "profile": "Profile",
+  "hospital": "Hospital",
+  "department": "Department",
+  "appearance": "Appearance",
+  "themeSystem": "System",
+  "themeLight": "Light",
+  "themeDark": "Dark",
+  "language": "Language",
+  "languageSystem": "Phone language",
+  "settings": "Settings",
+  "appVersion": "IMedora Mobile v{version}",
+  "@appVersion": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "demoData": " (demo data)",
+  "takePhoto": "Take a photo",
+  "chooseFromGallery": "Choose from gallery",
+  "removePicture": "Remove picture",
+  "cameraFailed": "Could not open the camera or gallery.",
+  "pictureRemoved": "Profile picture removed.",
+  "pictureUpdated": "Profile picture updated.",
+  "somethingWrongShort": "Something went wrong. Try again.",
+  "profilePicture": "Profile picture",
+  "changeProfilePicture": "Change profile picture",
+  "scanDevice": "Scan device",
+  "loadListFailed": "Unable to load this list.",
+  "errorTryAgain": "{message} Try again",
+  "@errorTryAgain": {
+    "placeholders": {
+      "message": {
+        "type": "String"
+      }
+    }
+  },
+  "loading": "Loading...",
+  "comingIn": "Coming in {phase}",
+  "@comingIn": {
+    "placeholders": {
+      "phase": {
+        "type": "String"
+      }
+    }
+  },
+  "justNow": "Just now",
+  "minutesAgo": "{n} min ago",
+  "@minutesAgo": {
+    "placeholders": {
+      "n": {
+        "type": "String"
+      }
+    }
+  },
+  "hoursAgo": "{n} h ago",
+  "@hoursAgo": {
+    "placeholders": {
+      "n": {
+        "type": "String"
+      }
+    }
+  },
+  "daysAgo": "{n} d ago",
+  "@daysAgo": {
+    "placeholders": {
+      "n": {
+        "type": "String"
+      }
+    }
+  },
+  "navHome": "Home",
+  "navScan": "Scan",
+  "navTickets": "Tickets",
+  "navDevices": "Devices",
+  "navAi": "AI",
+  "navProfile": "Profile",
+  "roleAdmin": "Administrator",
+  "roleEngineer": "Biomedical Engineer",
+  "roleTechnician": "Technician",
+  "roleStaff": "Hospital staff",
+  "statusOpen": "Open",
+  "statusAssigned": "Assigned",
+  "statusInProgress": "In Progress",
+  "statusWaitingForParts": "Waiting for Parts",
+  "statusResolved": "Resolved",
+  "statusClosed": "Closed",
+  "statusCancelled": "Cancelled",
+  "levelLow": "Low",
+  "levelMedium": "Medium",
+  "levelHigh": "High",
+  "levelCritical": "Critical",
+  "categoryNotWorking": "Device not working",
+  "categoryAbnormalReading": "Abnormal reading",
+  "categoryPhysicalDamage": "Physical damage",
+  "categoryAlarm": "Alarm/problem",
+  "categoryPowerIssue": "Power issue",
+  "categoryOther": "Other",
+  "deviceOperational": "Operational",
+  "deviceUnderMaintenance": "Under maintenance",
+  "deviceOutOfService": "Out of service",
+  "deviceDecommissioned": "Decommissioned",
+  "warrantyActive": "Under warranty",
+  "warrantyExpiringSoon": "Expires soon",
+  "warrantyExpired": "Expired",
+  "warrantyUnknown": "Unknown",
+  "qaInspection": "Inspection",
+  "qaCalibration": "Calibration",
+  "qaCompliance": "Compliance",
+  "qaPending": "Pending",
+  "qaPass": "Pass",
+  "qaFail": "Fail",
+  "maintenancePreventive": "Preventive",
+  "maintenanceCorrective": "Corrective",
+  "criticalityBadge": "{level} criticality",
+  "@criticalityBadge": {
+    "placeholders": {
+      "level": {
+        "type": "String"
+      }
+    }
+  },
+  "priorityBadge": "{level} priority",
+  "@priorityBadge": {
+    "placeholders": {
+      "level": {
+        "type": "String"
+      }
+    }
+  },
+  "msgSessionEnded": "Your session has ended. Please sign in again.",
+  "msgNoServer": "Unable to reach the server.",
+  "msgNotFound": "Not found.",
+  "msgNotAvailable": "Not found or not available to you.",
+  "msgUploadTimeout": "The upload took too long. Please try again.",
+  "msgFileUnreadable": "The file could not be read from this device.",
+  "msgServerTimeout": "The server took too long to answer.",
+  "msgTlsFailed": "Secure connection to the server failed.",
+  "msgBadAnswer": "The server sent an unexpected answer.",
+  "msgBadRequest": "The request could not be completed.",
+  "msgForbidden": "You are not allowed to do this.",
+  "msgConflict": "This item was changed by someone else. Please reload.",
+  "msgFileTooLarge": "The file is too large.",
+  "msgFileType": "This file type is not supported.",
+  "msgCheckFields": "Please check the highlighted fields.",
+  "msgTooMany": "Too many requests. Please wait a moment.",
+  "msgUnavailable": "The service is temporarily unavailable.",
+  "msgGeneric": "Something went wrong. Please try again.",
+  "msgPasswordChanged": "Your password was changed. Please sign in again.",
+  "msgLoadTickets": "Unable to load tickets.",
+  "msgLoadNotifications": "Unable to load notifications.",
+  "goodMorning": "Good morning",
+  "goodAfternoon": "Good afternoon",
+  "goodEvening": "Good evening",
+  "browseDevices": "Browse devices",
+  "quickActions": "Quick actions",
+  "reportProblem": "Report problem",
+  "dueWork": "Due work",
+  "ticketQueue": "Ticket queue",
+  "myTickets": "My tickets",
+  "aiAssistant": "AI Assistant",
+  "needsTriage": "Needs triage",
+  "triage": "Triage",
+  "noTriage": "No open ticket waits for an assignee.",
+  "assignedToMe": "Assigned to me",
+  "seeAll": "See all",
+  "noAssigned": "No tickets are assigned to you.",
+  "queueEmpty": "The queue is empty.",
+  "open": "Open",
+  "ticketsIReported": "Tickets I reported",
+  "recentTickets": "Recent tickets",
+  "notifications": "Notifications",
+  "loadingTickets": "Loading tickets...",
+  "noTicketsYet": "No tickets yet. Problems you report will appear here.",
+  "notificationsUnread": "Notifications, {count} unread",
+  "@notificationsUnread": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "loadingNotifications": "Loading notifications...",
+  "retry": "Retry",
+  "inTotal": "{count} in total",
+  "@inTotal": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "loadDueWorkFailed": "Unable to load due work.",
+  "overdueMaintenance": "Overdue\nmaintenance",
+  "maintenanceDue30": "Maintenance\ndue (30 d)",
+  "qaDue30": "QA checks\ndue (30 d)",
+  "tickets": "Tickets",
+  "queue": "Queue",
+  "reported": "Reported",
+  "noAssignedTakeOne": "No tickets are assigned to you.\nTake one from the queue.",
+  "queueEmptyLong": "The queue is empty: no open or assigned tickets.",
+  "searchTickets": "Search description or device",
+  "noTicketMatches": "No ticket matches these filters.",
+  "noTicketsFound": "No tickets found.\nProblems you report will appear here.",
+  "ticketHistory": "Ticket history",
+  "noTicketsForDevice": "No tickets for this device.",
+  "assignTo": "Assign to",
+  "close": "Close",
+  "searchStaff": "Search name or e-mail",
+  "loadStaffFailed": "Unable to load staff.",
+  "noStaffMatches": "No technician or engineer matches.",
+  "alreadyAssigned": "{role} - already assigned",
+  "@alreadyAssigned": {
+    "placeholders": {
+      "role": {
+        "type": "String"
+      }
+    }
+  },
+  "openAssignments": "{role} - {count} open tickets",
+  "@openAssignments": {
+    "placeholders": {
+      "role": {
+        "type": "String"
+      },
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "markAllRead": "Mark all read",
+  "noNotifications": "No notifications yet.",
+  "loadMore": "Load more",
+  "unread": "Unread",
+  "loadDevicesFailed": "Unable to load devices.",
+  "searchDevices": "Search name, code, serial or department",
+  "loadingDevices": "Loading devices...",
+  "noDevices": "No devices are available to you.",
+  "noDevicesMatch": "No devices match \"{query}\".",
+  "@noDevicesMatch": {
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
+    }
+  },
+  "archived": "Archived",
+  "loadDeviceFailed": "Unable to load device information.",
+  "flashlight": "Flashlight",
+  "pointCamera": "Point the camera at the device QR code",
+  "lookingUpDevice": "Looking up device...",
+  "orEnterCode": "Or enter the device code",
+  "deviceCodeExample": "e.g. IMEDORA-DEV-001",
+  "findDevice": "Find device",
+  "quantityUnit": "Quantity ({unit})",
+  "@quantityUnit": {
+    "placeholders": {
+      "unit": {
+        "type": "String"
+      }
+    }
+  },
+  "inStock": "{count} in stock",
+  "@inStock": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "back": "Back",
+  "add": "Add",
+  "searchParts": "Search part name or number",
+  "noParts": "No stocked parts found at this hospital.",
+  "partStockLine": "{number} - {count} {unit} in stock",
+  "@partStockLine": {
+    "placeholders": {
+      "number": {
+        "type": "String"
+      },
+      "count": {
+        "type": "String"
+      },
+      "unit": {
+        "type": "String"
+      }
+    }
+  },
+  "lowStock": " (low)",
+  "recordWork": "Record work",
+  "cancelTicketQuestion": "Cancel this ticket?",
+  "cancelTicketBody": "{number} will be closed as cancelled. This cannot be undone.",
+  "@cancelTicketBody": {
+    "placeholders": {
+      "number": {
+        "type": "String"
+      }
+    }
+  },
+  "cancelTicket": "Cancel ticket",
+  "ticketCancelled": "Ticket cancelled.",
+  "youTook": "You took {number}.",
+  "@youTook": {
+    "placeholders": {
+      "number": {
+        "type": "String"
+      }
+    }
+  },
+  "leaveTicketQuestion": "Leave this ticket?",
+  "leaveTicketBody": "You will no longer be assigned to {number}.",
+  "@leaveTicketBody": {
+    "placeholders": {
+      "number": {
+        "type": "String"
+      }
+    }
+  },
+  "leave": "Leave",
+  "youLeft": "You left {number}.",
+  "@youLeft": {
+    "placeholders": {
+      "number": {
+        "type": "String"
+      }
+    }
+  },
+  "personAssigned": "{name} assigned to {number}.",
+  "@personAssigned": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "number": {
+        "type": "String"
+      }
+    }
+  },
+  "removeFromTicket": "Remove from the ticket",
+  "unassignQuestion": "Unassign {name}?",
+  "@unassignQuestion": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "unassignBody": "{name} will no longer be assigned to {number}.",
+  "@unassignBody": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "number": {
+        "type": "String"
+      }
+    }
+  },
+  "unassign": "Unassign",
+  "personUnassigned": "{name} unassigned.",
+  "@personUnassigned": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "priority": "Priority",
+  "priorityChanged": "Priority changed to {value}.",
+  "@priorityChanged": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "closeTicketQuestion": "Close this ticket?",
+  "closeTicketBody": "{number} will be closed. Closed tickets cannot change.",
+  "@closeTicketBody": {
+    "placeholders": {
+      "number": {
+        "type": "String"
+      }
+    }
+  },
+  "reopenQuestion": "Reopen this ticket?",
+  "reopenBody": "{number} goes back to In progress for its assignees.",
+  "@reopenBody": {
+    "placeholders": {
+      "number": {
+        "type": "String"
+      }
+    }
+  },
+  "reopen": "Reopen",
+  "statusChanged": "Status changed to {value}.",
+  "@statusChanged": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "recordWorkFirst": "Record the work first",
+  "recordWorkFirstBody": "A ticket can be resolved only after the maintenance work is recorded on it.",
+  "resolveQuestion": "Resolve this ticket?",
+  "resolveBody": "{number} will be marked as resolved.",
+  "@resolveBody": {
+    "placeholders": {
+      "number": {
+        "type": "String"
+      }
+    }
+  },
+  "resolve": "Resolve",
+  "photoAdded": "Photo added.",
+  "ticket": "Ticket",
+  "loadingTicket": "Loading ticket...",
+  "ticketNotFound": "This ticket was not found or is not available to you.",
+  "loadTicketFailed": "Unable to load ticket.",
+  "takeTicket": "Take ticket",
+  "startWork": "Start work",
+  "resumeWork": "Resume work",
+  "waitingForParts": "Waiting for parts",
+  "addPhoto": "Add photo",
+  "closeTicket": "Close ticket",
+  "assignStaff": "Assign staff",
+  "leaveTicket": "Leave ticket",
+  "workRecords": "Work records",
+  "loadRecordsFailed": "Unable to load records.",
+  "noWorkYet": "No work recorded yet.",
+  "partsCount": " - {count} part(s)",
+  "@partsCount": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "reportedAt": "Reported {date}",
+  "@reportedAt": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "resolvedAt": "Resolved {date}",
+  "@resolvedAt": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "reportedBy": "Reported by {name}",
+  "@reportedBy": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "assignedToNames": "Assigned to {names}",
+  "@assignedToNames": {
+    "placeholders": {
+      "names": {
+        "type": "String"
+      }
+    }
+  },
+  "deviceCodeLine": "Device code: {code}",
+  "@deviceCodeLine": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "problem": "Problem",
+  "attachments": "Attachments",
+  "updates": "Updates",
+  "noUpdates": "No updates yet.",
+  "followTicket": "You can follow this ticket here. The biomedical team will update its status.",
+  "openPhoto": "Open photo {name}",
+  "@openPhoto": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "maxPhotos": "You can attach up to {count} photos.",
+  "@maxPhotos": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "cameraFailedReport": "Unable to open the camera or gallery.",
+  "deviceArchived": "This device is archived. New problems cannot be reported.",
+  "sendReportFailed": "Could not send your report. Please try again.",
+  "uploadFailedDot": "Upload failed.",
+  "draftRestored": "Draft restored",
+  "draftRestoredBody": "Your unsent report was kept on this device.",
+  "discard": "Discard",
+  "device": "Device",
+  "selectDeviceError": "Please select the device",
+  "whatProblem": "What is the problem?",
+  "chooseCategory": "Please choose a category",
+  "description": "Description",
+  "descriptionHint": "What happened? Mention any alarm or error message.",
+  "descriptionError": "Please describe the problem (at least 10 characters)",
+  "priorityOptional": "Priority (optional)",
+  "priorityHint": "Not sure? Leave it empty - the biomedical team will decide.",
+  "photosOptional": "Photos (optional)",
+  "sending": "Sending...",
+  "submitReport": "Submit report",
+  "loadingDevice": "Loading device...",
+  "change": "Change",
+  "selectDevice": "Select a device",
+  "chooseDeviceHint": "Choose the device that has a problem",
+  "removePhoto": "Remove photo",
+  "searchNameOrCode": "Search by name or code",
+  "noDevicesSearch": "No devices match your search.",
+  "problemReported": "Problem reported",
+  "ticketCreated": "Ticket {number} was created for {device} ({code}).\nThe biomedical team has been notified.",
+  "@ticketCreated": {
+    "placeholders": {
+      "number": {
+        "type": "String"
+      },
+      "device": {
+        "type": "String"
+      },
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "retryFailedPhotos": "Retry failed photos",
+  "uploadingKeepOpen": "Uploading photos... please keep this screen open.",
+  "backToHome": "Back to Home",
+  "viewMyTickets": "View my tickets",
+  "waiting": "Waiting",
+  "uploading": "Uploading...",
+  "uploaded": "Uploaded",
+  "uploadFailed": "Upload failed",
+  "photoN": "Photo {n}",
+  "@photoN": {
+    "placeholders": {
+      "n": {
+        "type": "String"
+      }
+    }
+  },
+  "deviceNotFound": "This device was not found or is not available to you.",
+  "deviceStatus": "Device status",
+  "otherDepartmentNotice": "This device belongs to another department. Only basic information is shown. You can still report a problem.",
+  "archivedNotice": "This device is archived. Its history can be read, but new problems cannot be reported.",
+  "changeStatus": "Change status",
+  "manufacturer": "Manufacturer",
+  "model": "Model",
+  "location": "Location",
+  "notSpecified": "Not specified",
+  "serialNumber": "Serial number",
+  "riskLevel": "Risk level",
+  "nextMaintenance": "Next maintenance",
+  "warranty": "Warranty",
+  "untilDate": "until {date}",
+  "@untilDate": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "technicalFile": "Technical file",
+  "viewTicketHistory": "View ticket history",
+  "askAi": "Ask AI",
+  "riskSaved": "Risk assessment saved: {level}.",
+  "@riskSaved": {
+    "placeholders": {
+      "level": {
+        "type": "String"
+      }
+    }
+  },
+  "riskCorrected": "Risk assessment corrected.",
+  "qaSaved": "{type} check saved: {result}.",
+  "@qaSaved": {
+    "placeholders": {
+      "type": {
+        "type": "String"
+      },
+      "result": {
+        "type": "String"
+      }
+    }
+  },
+  "qaUpdated": "QA record updated: {result}.",
+  "@qaUpdated": {
+    "placeholders": {
+      "result": {
+        "type": "String"
+      }
+    }
+  },
+  "history": "History",
+  "maintenance": "Maintenance",
+  "schedules": "Schedules",
+  "risk": "Risk",
+  "qa": "QA",
+  "documents": "Documents",
+  "noHistory": "No history yet.",
+  "noMaintenance": "No maintenance recorded.",
+  "noSchedules": "No maintenance schedules.",
+  "newRiskAssessment": "New risk assessment",
+  "riskLine": "Risk: {level}",
+  "@riskLine": {
+    "placeholders": {
+      "level": {
+        "type": "String"
+      }
+    }
+  },
+  "noRisk": "No risk assessments.",
+  "newQaCheck": "New QA check",
+  "noQa": "No QA checks.",
+  "documentAdded": "Document added.",
+  "deleteDocumentQuestion": "Delete this document?",
+  "deleteDocumentBody": "{name} will be removed from the device. This cannot be undone.",
+  "@deleteDocumentBody": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "delete": "Delete",
+  "documentDeleted": "Document deleted.",
+  "loadDocumentsFailed": "Unable to load documents.",
+  "choosePhoto": "Choose a photo",
+  "noDocuments": "No documents.",
+  "partAdded": "Part added.",
+  "recordCorrected": "Record corrected.",
+  "quantityOf": "Quantity of {name}",
+  "@quantityOf": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "save": "Save",
+  "quantityChanged": "Quantity changed: the difference was taken from / returned to stock.",
+  "removePartQuestion": "Remove {name}?",
+  "@removePartQuestion": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "removePartBody": "{qty} {unit} will go back to stock. The change is kept in the stock history.",
+  "@removePartBody": {
+    "placeholders": {
+      "qty": {
+        "type": "String"
+      },
+      "unit": {
+        "type": "String"
+      }
+    }
+  },
+  "remove": "Remove",
+  "partRemoved": "Part removed.",
+  "workRecord": "Work record",
+  "recordNotFound": "This record was not found or is not available to you.",
+  "loadRecordFailed": "Unable to load the record.",
+  "typeMaintenance": "{type} maintenance",
+  "@typeMaintenance": {
+    "placeholders": {
+      "type": {
+        "type": "String"
+      }
+    }
+  },
+  "correctRecord": "Correct the record",
+  "spareParts": "Spare parts",
+  "addPart": "Add part",
+  "none": "None",
+  "correctPart": "Correct this part",
+  "changeQuantity": "Change quantity",
+  "removePart": "Remove part",
+  "photosAndDocuments": "Photos and documents",
+  "whatWasDone": "What was done",
+  "performedAt": "Performed at",
+  "scheduledDateFixed": "{date}\nScheduled work: the date cannot change.",
+  "@scheduledDateFixed": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "saveRecordFailed": "Unable to save the work record.",
+  "unableToLoad": "Unable to load.",
+  "noMaintenanceTypes": "No maintenance types exist yet. Ask an administrator to add them.",
+  "archivedNoWork": "This device is archived: work cannot be recorded.",
+  "partsNotKept": "Spare parts are not kept: add them again.",
+  "forTicket": "for a ticket",
+  "scheduledMaintenance": "scheduled maintenance",
+  "typeOfWork": "Type of work",
+  "chooseTypeOfWork": "Choose the type of work",
+  "describeWork": "Describe the work",
+  "now": "Now",
+  "sparePartsUsed": "Spare parts used",
+  "saving": "Saving...",
+  "saveWorkRecord": "Save work record",
+  "workRecorded": "Work recorded",
+  "workOnDevice": "{type} work on {device}",
+  "@workOnDevice": {
+    "placeholders": {
+      "type": {
+        "type": "String"
+      },
+      "device": {
+        "type": "String"
+      }
+    }
+  },
+  "withParts": " with {count} part(s)",
+  "@withParts": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "addPhotosOrOpen": "Add photos or open the record",
+  "done": "Done",
+  "overdueSince": "Overdue since {date}",
+  "@overdueSince": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "dueOn": "Due {date}",
+  "@dueOn": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "everyDays": "every {count} days",
+  "@everyDays": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "overdueByDays": "Overdue by {count} day(s)",
+  "@overdueByDays": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "dueToday": "Due today",
+  "dueInDays": "Due in {count} day(s)",
+  "@dueInDays": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "nextDue": "Next due {date}",
+  "@nextDue": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "lastResult": "{type} - last result {result}",
+  "@lastResult": {
+    "placeholders": {
+      "type": {
+        "type": "String"
+      },
+      "result": {
+        "type": "String"
+      }
+    }
+  },
+  "partCount": "{count} part(s)",
+  "@partCount": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "qaChecks": "QA checks",
+  "noMaintenanceDue": "No maintenance due in the next {days} days.",
+  "@noMaintenanceDue": {
+    "placeholders": {
+      "days": {
+        "type": "String"
+      }
+    }
+  },
+  "noQaDue": "No QA checks due in the next {days} days.",
+  "@noQaDue": {
+    "placeholders": {
+      "days": {
+        "type": "String"
+      }
+    }
+  },
+  "saveQaFailed": "Unable to save the QA check.",
+  "qaResult": "QA result",
+  "typeOfCheck": "Type of check",
+  "result": "Result",
+  "finalResultFixed": "A final result cannot change.",
+  "passFailFinal": "Pass and fail are final.",
+  "findings": "Findings",
+  "nextDueDate": "Next due date",
+  "saveRiskFailed": "Unable to save the risk assessment.",
+  "correctAssessment": "Correct the assessment",
+  "notes": "Notes",
+  "newChat": "New chat",
+  "aiUnavailable": "The assistant is unavailable right now",
+  "aboutDevice": "About: {name} ({code})",
+  "@aboutDevice": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "you": "You",
+  "assistant": "Assistant",
+  "assistantTyping": "Assistant is typing",
+  "thinking": "Thinking...",
+  "askQuestion": "Ask a question...",
+  "send": "Send",
+  "aiDisclaimer": "Informational only. Not a replacement for biomedical engineers.",
+  "aiQDeviceStatus": "What is the status of this device?",
+  "aiQLastService": "When was this device last serviced?",
+  "aiQReport": "How can I report a problem?",
+  "aiQStops": "What should I do if the device stops working?",
+  "aiQDev001": "What is the status of DEV-001?",
+  "aiQMyTickets": "What is the status of my tickets?",
+  "aiWelcomeDevice": "Hi! Ask me about this device: its status, service history, or what to do if something goes wrong.",
+  "aiWelcome": "Hi! I'm the IMedora assistant. I can answer simple questions about devices, tickets and how to use this app.",
+  "aiWait": "{message} You can ask again in {seconds} s.",
+  "@aiWait": {
+    "placeholders": {
+      "message": {
+        "type": "String"
+      },
+      "seconds": {
+        "type": "String"
+      }
+    }
+  },
+  "aiNoticeReview": "Not verified automatically: confirm with a colleague before acting on it.",
+  "aiNoticeNoData": "The needed data is not available in IMedora.",
+  "aiNoticeGeneral": "General information, not from your hospital records."
+}

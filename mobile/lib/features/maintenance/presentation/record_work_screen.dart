@@ -13,6 +13,8 @@ import '../../devices/domain/device_repository.dart';
 import '../../inventory/presentation/part_picker_sheet.dart';
 import '../domain/maintenance.dart';
 import '../domain/maintenance_repository.dart';
+import '../../../core/theme/app_tokens.dart';
+import '../../../l10n/l10n.dart';
 
 /// Record maintenance work on a device, optionally for a ticket (corrective)
 /// or a schedule (preventive), with the spare parts used.
@@ -158,7 +160,9 @@ class _RecordWorkScreenState extends State<RecordWorkScreen> {
     );
     if (day == null || !mounted) return;
     final time = await showTimePicker(
-        context: context, initialTime: TimeOfDay.fromDateTime(initial));
+      context: context,
+      initialTime: TimeOfDay.fromDateTime(initial),
+    );
     if (!mounted) return;
     final t = time ?? TimeOfDay.fromDateTime(initial);
     var picked = DateTime(day.year, day.month, day.day, t.hour, t.minute);
@@ -175,7 +179,9 @@ class _RecordWorkScreenState extends State<RecordWorkScreen> {
         _parts.add(p);
       } else {
         _parts[i] = PickedPart(
-            stock: p.stock, quantity: _parts[i].quantity + p.quantity);
+          stock: p.stock,
+          quantity: _parts[i].quantity + p.quantity,
+        );
       }
     });
   }
@@ -190,19 +196,19 @@ class _RecordWorkScreenState extends State<RecordWorkScreen> {
     });
     try {
       final record = await context.read<MaintenanceRepository>().createRecord(
-            NewMaintenanceRecord(
-              deviceId: device.id,
-              maintenanceTypeId: _typeId!,
-              description: _description.text,
-              performedAt: _performedAt,
-              ticketId: widget.ticketId,
-              scheduleId: widget.scheduleId,
-              parts: [
-                for (final p in _parts)
-                  PartUse(partId: p.part.id, quantity: p.quantity),
-              ],
-            ),
-          );
+        NewMaintenanceRecord(
+          deviceId: device.id,
+          maintenanceTypeId: _typeId!,
+          description: _description.text,
+          performedAt: _performedAt,
+          ticketId: widget.ticketId,
+          scheduleId: widget.scheduleId,
+          parts: [
+            for (final p in _parts)
+              PartUse(partId: p.part.id, quantity: p.quantity),
+          ],
+        ),
+      );
       await _draft?.discard(); // saved: the draft is no longer needed
       if (!mounted) return;
       setState(() {
@@ -221,7 +227,7 @@ class _RecordWorkScreenState extends State<RecordWorkScreen> {
       if (!mounted) return;
       setState(() {
         _submitting = false;
-        _error = 'Unable to save the work record.';
+        _error = context.l10n.saveRecordFailed;
       });
     }
   }
@@ -230,7 +236,7 @@ class _RecordWorkScreenState extends State<RecordWorkScreen> {
   Widget build(BuildContext context) {
     final created = _created;
     return Scaffold(
-      appBar: AppBar(title: const Text('Record work')),
+      appBar: AppBar(title: Text(context.l10n.recordWork)),
       body: created != null
           ? _Saved(record: created)
           : FutureBuilder<(Device, List<MaintenanceType>)>(
@@ -242,27 +248,26 @@ class _RecordWorkScreenState extends State<RecordWorkScreen> {
                 if (snap.hasError) {
                   final e = snap.error;
                   if (e is NotFoundFailure) {
-                    return const EmptyView(
-                        message:
-                            'This device was not found or is not available to you.');
+                    return EmptyView(message: context.l10n.deviceNotFound);
                   }
                   return ErrorView(
-                    message: e is Failure ? e.message : 'Unable to load.',
+                    message: e is Failure
+                        ? e.message
+                        : context.l10n.unableToLoad,
                     onRetry: () => setState(_load),
                   );
                 }
                 final (device, types) = snap.data!;
                 if (types.isEmpty) {
-                  return const EmptyView(
+                  return EmptyView(
                     icon: Icons.build_outlined,
-                    message: 'No maintenance types exist yet. '
-                        'Ask an administrator to add them.',
+                    message: context.l10n.noMaintenanceTypes,
                   );
                 }
                 if (device.isArchived) {
-                  return const EmptyView(
+                  return EmptyView(
                     icon: Icons.archive_outlined,
-                    message: 'This device is archived: work cannot be recorded.',
+                    message: context.l10n.archivedNoWork,
                   );
                 }
                 return _form(device, types);
@@ -276,7 +281,7 @@ class _RecordWorkScreenState extends State<RecordWorkScreen> {
     return Form(
       key: _formKey,
       child: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(AppSpacing.lg),
         children: [
           Center(
             child: ConstrainedBox(
@@ -289,12 +294,11 @@ class _RecordWorkScreenState extends State<RecordWorkScreen> {
                       color: theme.colorScheme.secondaryContainer,
                       child: ListTile(
                         leading: const Icon(Icons.restore),
-                        title: const Text('Draft restored'),
-                        subtitle: const Text(
-                            'Spare parts are not kept: add them again.'),
+                        title: Text(context.l10n.draftRestored),
+                        subtitle: Text(context.l10n.partsNotKept),
                         trailing: TextButton(
                           onPressed: _discardDraft,
-                          child: const Text('Discard'),
+                          child: Text(context.l10n.discard),
                         ),
                       ),
                     ),
@@ -302,28 +306,37 @@ class _RecordWorkScreenState extends State<RecordWorkScreen> {
                     child: ListTile(
                       leading: const Icon(Icons.monitor_heart_outlined),
                       title: Text(device.name),
-                      subtitle: Text([
-                        device.deviceCode,
-                        if (widget.ticketId != null) 'for a ticket',
-                        if (widget.scheduleId != null) 'scheduled maintenance',
-                      ].join(' - ')),
+                      subtitle: Text(
+                        [
+                          device.deviceCode,
+                          if (widget.ticketId != null) context.l10n.forTicket,
+                          if (widget.scheduleId != null)
+                            context.l10n.scheduledMaintenance,
+                        ].join(' - '),
+                      ),
                     ),
                   ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: AppSpacing.lg),
                   DropdownButtonFormField<String>(
                     isExpanded: true,
                     initialValue: _typeId,
-                    decoration: const InputDecoration(labelText: 'Type of work'),
+                    decoration: InputDecoration(
+                      labelText: context.l10n.typeOfWork,
+                    ),
                     items: [
                       for (final t in types)
-                        DropdownMenuItem(value: t.id, child: Text(t.label)),
+                        DropdownMenuItem(
+                          value: t.id,
+                          child: Text(t.labelOf(context)),
+                        ),
                     ],
                     onChanged: _submitting
                         ? null
                         : (v) => setState(() => _typeId = v),
-                    validator: (v) => v == null ? 'Choose the type of work' : null,
+                    validator: (v) =>
+                        v == null ? context.l10n.chooseTypeOfWork : null,
                   ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: AppSpacing.lg),
                   TextFormField(
                     controller: _description,
                     enabled: !_submitting,
@@ -332,55 +345,64 @@ class _RecordWorkScreenState extends State<RecordWorkScreen> {
                     maxLines: 8,
                     maxLength: 4000,
                     decoration: InputDecoration(
-                      labelText: 'What was done',
+                      labelText: context.l10n.whatWasDone,
                       alignLabelWithHint: true,
                       errorText: _fieldErrors['description'],
                     ),
                     validator: (v) => (v == null || v.trim().isEmpty)
-                        ? 'Describe the work'
+                        ? context.l10n.describeWork
                         : null,
                   ),
                   ListTile(
                     contentPadding: EdgeInsets.zero,
                     leading: const Icon(Icons.schedule),
-                    title: const Text('Performed at'),
-                    subtitle: Text(_performedAt == null
-                        ? 'Now'
-                        : formatDateTime(_performedAt!)),
+                    title: Text(context.l10n.performedAt),
+                    subtitle: Text(
+                      _performedAt == null
+                          ? context.l10n.now
+                          : formatDateTime(_performedAt!),
+                    ),
                     trailing: TextButton(
                       onPressed: _submitting ? null : _pickDate,
-                      child: const Text('Change'),
+                      child: Text(context.l10n.change),
                     ),
                   ),
                   if (_fieldErrors['performed_at'] case final e?)
                     Text(e, style: TextStyle(color: theme.colorScheme.error)),
                   const Divider(),
-                  Row(
+                  // Wraps (button under the title) with long text / Arabic.
+                  Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
-                      Expanded(
-                        child: Text('Spare parts used',
-                            style: theme.textTheme.titleSmall),
+                      Text(
+                        context.l10n.sparePartsUsed,
+                        style: theme.textTheme.titleSmall,
                       ),
                       TextButton.icon(
                         onPressed: _submitting ? null : () => _addPart(device),
                         icon: const Icon(Icons.add),
-                        label: const Text('Add part'),
+                        label: Text(context.l10n.addPart),
                       ),
                     ],
                   ),
                   if (_parts.isEmpty)
-                    Text('None',
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                            color: theme.colorScheme.onSurfaceVariant)),
+                    Text(
+                      context.l10n.none,
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
                   for (final p in _parts)
                     ListTile(
                       contentPadding: EdgeInsets.zero,
                       leading: const Icon(Icons.inventory_2_outlined),
                       title: Text(p.part.name),
                       subtitle: Text(
-                          '${p.part.partNumber} - ${p.quantity} ${p.part.unit}'),
+                        '${p.part.partNumber} - ${p.quantity} ${p.part.unit}',
+                      ),
                       trailing: IconButton(
-                        tooltip: 'Remove',
+                        tooltip: context.l10n.remove,
                         icon: const Icon(Icons.close),
                         onPressed: _submitting
                             ? null
@@ -388,16 +410,19 @@ class _RecordWorkScreenState extends State<RecordWorkScreen> {
                       ),
                     ),
                   if (_error != null) ...[
-                    const SizedBox(height: 12),
+                    const SizedBox(height: AppSpacing.md),
                     Container(
-                      padding: const EdgeInsets.all(12),
+                      padding: const EdgeInsets.all(AppSpacing.md),
                       decoration: BoxDecoration(
                         color: theme.colorScheme.errorContainer,
-                        borderRadius: BorderRadius.circular(12),
+                        borderRadius: BorderRadius.circular(AppRadius.input),
                       ),
-                      child: Text(_error!,
-                          style: TextStyle(
-                              color: theme.colorScheme.onErrorContainer)),
+                      child: Text(
+                        _error!,
+                        style: TextStyle(
+                          color: theme.colorScheme.onErrorContainer,
+                        ),
+                      ),
                     ),
                   ],
                   const SizedBox(height: 20),
@@ -407,9 +432,14 @@ class _RecordWorkScreenState extends State<RecordWorkScreen> {
                         ? const SizedBox(
                             width: 18,
                             height: 18,
-                            child: CircularProgressIndicator(strokeWidth: 2))
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
                         : const Icon(Icons.save_outlined),
-                    label: Text(_submitting ? 'Saving...' : 'Save work record'),
+                    label: Text(
+                      _submitting
+                          ? context.l10n.saving
+                          : context.l10n.saveWorkRecord,
+                    ),
                   ),
                 ],
               ),
@@ -430,35 +460,46 @@ class _Saved extends StatelessWidget {
     final theme = Theme.of(context);
     return Center(
       child: Padding(
-        padding: const EdgeInsets.all(24),
+        padding: const EdgeInsets.all(AppSpacing.xl),
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 440),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Icon(Icons.check_circle, size: 72, color: theme.colorScheme.primary),
-              const SizedBox(height: 16),
-              Text('Work recorded',
-                  textAlign: TextAlign.center,
-                  style: theme.textTheme.headlineSmall),
-              const SizedBox(height: 8),
+              Icon(
+                Icons.check_circle,
+                size: 72,
+                color: theme.colorScheme.primary,
+              ),
+              const SizedBox(height: AppSpacing.lg),
               Text(
-                '${record.type.label} work on ${record.device.name}'
-                '${record.parts.isEmpty ? '' : ' with ${record.parts.length} part(s)'}.',
+                context.l10n.workRecorded,
+                textAlign: TextAlign.center,
+                style: theme.textTheme.headlineSmall,
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              Text(
+                context.l10n.workOnDevice(
+                      record.type.labelOf(context),
+                      record.device.name,
+                    ) +
+                    (record.parts.isEmpty
+                        ? ''
+                        : context.l10n.withParts('${record.parts.length}')),
                 textAlign: TextAlign.center,
               ),
-              const SizedBox(height: 24),
+              const SizedBox(height: AppSpacing.xl),
               FilledButton.icon(
                 onPressed: () =>
                     context.push(AppRoutes.maintenanceRecordPath(record.id)),
                 icon: const Icon(Icons.add_a_photo_outlined),
-                label: const Text('Add photos or open the record'),
+                label: Text(context.l10n.addPhotosOrOpen),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: AppSpacing.md),
               OutlinedButton(
                 onPressed: () => context.pop(true),
-                child: const Text('Done'),
+                child: Text(context.l10n.done),
               ),
             ],
           ),

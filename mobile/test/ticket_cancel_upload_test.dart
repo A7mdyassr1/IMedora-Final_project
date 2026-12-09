@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:imedora_mobile/l10n/l10n.dart';
 import 'package:imedora_mobile/core/errors/failures.dart';
 import 'package:imedora_mobile/features/auth/data/mock_auth_repository.dart';
 import 'package:imedora_mobile/features/auth/presentation/auth_controller.dart';
@@ -20,12 +21,13 @@ import 'test_fakes.dart';
 const _dev1 = '22222222-2222-2222-2222-000000000001';
 const _demoUserId = '11111111-1111-1111-1111-111111111111';
 
-Future<Ticket> _newTicket(MockTicketRepository repo) =>
-    repo.createTicket(const NewTicketRequest(
-      deviceId: _dev1,
-      category: ProblemCategory.notWorking,
-      description: 'Will not turn on at all',
-    ));
+Future<Ticket> _newTicket(MockTicketRepository repo) => repo.createTicket(
+  const NewTicketRequest(
+    deviceId: _dev1,
+    category: ProblemCategory.notWorking,
+    description: 'Will not turn on at all',
+  ),
+);
 
 void main() {
   group('mock repository', () {
@@ -43,9 +45,10 @@ void main() {
 
     test('an assigned ticket cannot be cancelled', () async {
       final repo = MockTicketRepository(MockDeviceRepository());
-      final assigned = (await repo.getMyTickets())
-          .firstWhere((t) => t.assignees.isNotEmpty && t.status != TicketStatus.resolved,
-              orElse: () => throw StateError('seed has no open assigned ticket'));
+      final assigned = (await repo.getMyTickets()).firstWhere(
+        (t) => t.assignees.isNotEmpty && t.status != TicketStatus.resolved,
+        orElse: () => throw StateError('seed has no open assigned ticket'),
+      );
       expect(assigned.canBeCancelledByReporter(_demoUserId), isFalse);
     });
 
@@ -57,8 +60,13 @@ void main() {
       }
       await expectLater(
         repo.uploadTicketPhoto(t.id, '/tmp/p3.jpg'),
-        throwsA(isA<ConflictFailure>()
-            .having((f) => f.code, 'code', 'attachment_limit_reached')),
+        throwsA(
+          isA<ConflictFailure>().having(
+            (f) => f.code,
+            'code',
+            'attachment_limit_reached',
+          ),
+        ),
       );
       expect((await repo.getTicketById(t.id)).attachments, hasLength(3));
     });
@@ -74,8 +82,11 @@ void main() {
 
   group('ticket details cancel button', () {
     Future<void> pumpDetails(
-        WidgetTester tester, String email, String ticketId,
-        MockTicketRepository repo) async {
+      WidgetTester tester,
+      String email,
+      String ticketId,
+      MockTicketRepository repo,
+    ) async {
       tester.view.physicalSize = const Size(412, 1600);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
@@ -85,27 +96,39 @@ void main() {
         initialLocation: '/t',
         routes: [
           GoRoute(
-              path: '/t',
-              builder: (_, _) => TicketDetailsScreen(ticketId: ticketId)),
+            path: '/t',
+            builder: (_, _) => TicketDetailsScreen(ticketId: ticketId),
+          ),
         ],
       );
-      await tester.pumpWidget(MultiProvider(
-        providers: [
-          ChangeNotifierProvider<AuthController>.value(value: auth),
-          Provider<TicketRepository>.value(value: repo),
-          Provider<TicketWorkflowRepository>.value(value: repo),
-          Provider<MaintenanceRepository>.value(
+      await tester.pumpWidget(
+        MultiProvider(
+          providers: [
+            ChangeNotifierProvider<AuthController>.value(value: auth),
+            Provider<TicketRepository>.value(value: repo),
+            Provider<TicketWorkflowRepository>.value(value: repo),
+            Provider<MaintenanceRepository>.value(
               value: MockMaintenanceRepository(
-                  MockDeviceRepository(), repo, MockInventoryRepository())),
-        ],
-        child: MaterialApp.router(routerConfig: router),
-      ));
+                MockDeviceRepository(),
+                repo,
+                MockInventoryRepository(),
+              ),
+            ),
+          ],
+          child: MaterialApp.router(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            routerConfig: router,
+          ),
+        ),
+      );
       await tester.pump(const Duration(seconds: 1));
       await tester.pump(const Duration(seconds: 1));
     }
 
-    testWidgets('shown to the reporter of an open unassigned ticket',
-        (tester) async {
+    testWidgets('shown to the reporter of an open unassigned ticket', (
+      tester,
+    ) async {
       final repo = MockTicketRepository(MockDeviceRepository());
       final t = (await tester.runAsync(() => _newTicket(repo)))!;
       await pumpDetails(tester, 'demo@imedora.local', t.id, repo);
@@ -132,7 +155,10 @@ void main() {
       await tester.pump(const Duration(seconds: 1));
 
       expect(find.text('Ticket cancelled.'), findsOneWidget);
-      expect(find.widgetWithText(OutlinedButton, 'Cancel ticket'), findsNothing);
+      expect(
+        find.widgetWithText(OutlinedButton, 'Cancel ticket'),
+        findsNothing,
+      );
     });
   });
 }

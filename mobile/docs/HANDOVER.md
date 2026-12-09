@@ -90,7 +90,18 @@ Everything a technician has, plus:
 | L6 | `maintenance_due` / `qa_due` notifications appear only when the backend's reminders job runs | Backend deployment |
 | L7 | A work-record draft does not keep spare parts (stock changes; they are picked again) | None (by design) |
 | L8 | Drafts stay on the device after sign-out (encrypted, per user, never shown to another user) | Decide if sign-out should delete them |
-| L9 | Accessibility guidelines are checked automatically in the light theme only | Manual check in dark theme |
+| L9 | The launcher (home-screen) icon is still the Flutter default | Use `docs/brand/imedora_icon_1024.png` (e.g. with `flutter_launcher_icons`) once the team approves |
+| L10 | Messages written by the backend (`error.message`, field errors, notification texts, AI answers) stay in the language the backend sends (English) | Backend localisation, if wanted |
+| L11 | Inter / Cairo are downloaded by `google_fonts` on first use and cached; until then (or offline on first start) the system font is shown. The package adds about 8 MB per CPU type to the APK | Bundle the font files as assets if the team prefers offline fonts |
+| L12 | "Pending inspection" from the design system has no backend device status (`active`, `under_maintenance`, `out_of_service`, `decommissioned`); its color token exists for later | Backend decision |
+
+## 3b. Design system v1.0 and Arabic
+
+- **Tokens** in `lib/core/theme/app_tokens.dart` (`AppColors`, `AppDarkColors`, `AppSemantic`, `StatusColors`, `AppSpacing`, `AppRadius`, `AppSizes`, `AppTypeScale`, `AppDurations`, `AppShadows`); `AppTheme` builds the light and dark `ThemeData` only from them (ColorScheme, TextTheme, inputs, all buttons, cards, dialogs, bottom sheets, app bar, navigation, chips, snack bars...). Screens use the tokens instead of raw numbers and colors.
+- **Contrast (§14):** white text on `color.primary` #149978 is 3.6:1, below WCAG AA. Filled buttons and teal text use `color.primaryHover` #0E7560 (5.6:1); #149978 stays for icons, focus rings and indicators. Secondary text and placeholders use #5B6B80 (`textSecondaryAccessible`, 5.0–5.4:1) because #64748B is 4.45:1 on the off-white background and #94A3B8 is 2.6:1.
+- **Status badges** (`StatusBadge`) always show an icon and a text, colors from `StatusColors` / `AppSemantic`.
+- **Languages:** English and Arabic (`lib/l10n/app_en.arb`, `app_ar.arb`, about 440 texts, generated `AppLocalizations`). Profile → Language: phone language, English or العربية; saved on the device. Arabic switches the whole app to right to left and the Cairo font; English uses Inter. Dates and numbers stay numeric (2026-10-02), the same in both languages. Status / role labels come from `lib/l10n/labels.dart`; the English domain labels are unchanged because the problem category is sent to the backend inside the ticket description.
+- **Logo:** from the designer's Illustrator file (shapes unchanged; its CMYK teal / pink shown as Brand Teal #198478 / Brand Pink #CA6E80). Full logo on the sign-in screen, icon above the version in Profile (`BrandLogo`, `assets/brand/` at 1x / 2x / 3x). SVG sources and a 1024 px icon in `docs/brand/`.
 
 ## 4. Contract notes (no backend change was made)
 
@@ -105,7 +116,7 @@ Everything a technician has, plus:
 
 ## 5. Test results
 
-`flutter analyze`: no issues. `flutter test`: **254 passed, 0 failed**.
+`flutter analyze`: no issues. `flutter test`: **263 passed, 0 failed**.
 
 | Area | Files |
 |---|---|
@@ -113,7 +124,8 @@ Everything a technician has, plus:
 | Repositories per checkpoint | `api_auth_repository_test`, `api_device_repository_test`, `api_ticket_repository_test`, `api_staff_repositories_test`, `api_engineer_repositories_test`, `api_checkpoint4_test` |
 | Role workflows on the mocks, incl. refusals and two users on one ticket | `staff_workflow_mock_test`, `quality_device_mock_test`, `ticket_cancel_upload_test` |
 | Role-based navigation and ticket action visibility | `role_navigation_test`, `ticket_actions_test`, `ticket_actions_widget_test`, `technical_file_widget_test` |
-| Every screen for every role, at 100 % and 200 % text, with touch-target / label / contrast guidelines | `screens_smoke_test` |
+| Every screen for every role, at 100 % and 200 % text, in English and Arabic (right to left), light and dark, with touch-target / label / contrast guidelines | `screens_smoke_test` |
+| Translations complete (every English text has Arabic, same placeholders), message translation, language setting | `l10n_test` |
 | Notifications (paging, unread, polling), AI states, profile (avatar, password), drafts | `notifications_test`, `ai_assistant_test`, `profile_screen_test`, `drafts_test` |
 
 ## 6. Live integration checklist (to run first)

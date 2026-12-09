@@ -4,6 +4,8 @@ import 'package:provider/provider.dart';
 import '../../../core/widgets/paged_list_view.dart';
 import '../../maintenance/domain/maintenance.dart';
 import '../domain/inventory.dart';
+import '../../../core/theme/app_tokens.dart';
+import '../../../l10n/l10n.dart';
 
 /// A part picked from stock, with the quantity used.
 class PickedPart {
@@ -47,19 +49,21 @@ class _PartPickerState extends State<_PartPicker> {
           autofocus: true,
           keyboardType: TextInputType.number,
           decoration: InputDecoration(
-            labelText: 'Quantity (${s.part.unit})',
-            helperText: '${s.quantityOnHand} in stock',
+            labelText: context.l10n.quantityUnit(s.part.unit),
+            helperText: context.l10n.inStock('${s.quantityOnHand}'),
           ),
         ),
         actions: [
           TextButton(
-              onPressed: () => Navigator.of(c).pop(), child: const Text('Back')),
+            onPressed: () => Navigator.of(c).pop(),
+            child: Text(context.l10n.back),
+          ),
           FilledButton(
             onPressed: () {
               final n = int.tryParse(ctrl.text.trim());
               if (n != null && n >= 1 && n <= 100000) Navigator.of(c).pop(n);
             },
-            child: const Text('Add'),
+            child: Text(context.l10n.add),
           ),
         ],
       ),
@@ -78,10 +82,15 @@ class _PartPickerState extends State<_PartPicker> {
       child: Column(
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.lg,
+              AppSpacing.lg,
+              AppSpacing.lg,
+              AppSpacing.sm,
+            ),
             child: TextField(
-              decoration: const InputDecoration(
-                hintText: 'Search part name or number',
+              decoration: InputDecoration(
+                hintText: context.l10n.searchParts,
                 prefixIcon: Icon(Icons.search),
               ),
               textInputAction: TextInputAction.search,
@@ -95,18 +104,24 @@ class _PartPickerState extends State<_PartPicker> {
             child: PagedListView<StockItem>(
               key: _listKey,
               load: (page, size) => repo.searchStock(
-                  hospitalId: widget.hospitalId,
-                  query: _query,
-                  page: page,
-                  pageSize: size),
+                hospitalId: widget.hospitalId,
+                query: _query,
+                page: page,
+                pageSize: size,
+              ),
               emptyIcon: Icons.inventory_2_outlined,
-              emptyMessage: 'No stocked parts found at this hospital.',
+              emptyMessage: context.l10n.noParts,
               itemBuilder: (context, s) => ListTile(
                 leading: const Icon(Icons.inventory_2_outlined),
                 title: Text(s.part.name),
-                subtitle: Text('${s.part.partNumber} - '
-                    '${s.quantityOnHand} ${s.part.unit} in stock'
-                    '${s.isLowStock ? ' (low)' : ''}'),
+                subtitle: Text(
+                  context.l10n.partStockLine(
+                        s.part.partNumber,
+                        '${s.quantityOnHand}',
+                        s.part.unit,
+                      ) +
+                      (s.isLowStock ? context.l10n.lowStock : ''),
+                ),
                 enabled: s.quantityOnHand > 0,
                 onTap: () => _pick(s),
               ),

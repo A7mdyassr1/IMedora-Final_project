@@ -6,6 +6,8 @@ import '../../features/auth/presentation/auth_controller.dart';
 import '../auth/user_role.dart';
 import '../routing/app_router.dart';
 import '../routing/role_navigation.dart';
+import '../../core/theme/app_tokens.dart';
+import '../../l10n/l10n.dart';
 
 /// App shell: bottom bar on phones, NavigationRail on tablets.
 /// The destinations depend on the signed-in user's role
@@ -27,12 +29,14 @@ class MainScaffold extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final role = context.select<AuthController, UserRole>(
-        (a) => a.user?.userRole ?? UserRole.unknown);
+      (a) => a.user?.userRole ?? UserRole.unknown,
+    );
     final destinations = destinationsFor(role);
     // -1 when the current branch has no item in this role's bar
     // (e.g. a technician who opened the AI assistant from Home).
-    final selected =
-        destinations.indexWhere((d) => d.branch == shell.currentIndex);
+    final selected = destinations.indexWhere(
+      (d) => d.branch == shell.currentIndex,
+    );
     final wide = MediaQuery.sizeOf(context).width >= 720;
 
     if (wide) {
@@ -48,7 +52,7 @@ class MainScaffold extends StatelessWidget {
                   NavigationRailDestination(
                     icon: Icon(d.icon),
                     selectedIcon: Icon(d.selectedIcon),
-                    label: Text(d.label),
+                    label: Text(d.labelOf(context)),
                   ),
               ],
             ),
@@ -93,25 +97,25 @@ class _BottomBar extends StatelessWidget {
         child: MediaQuery.withClampedTextScaling(
           maxScaleFactor: 1.2,
           child: SizedBox(
-          height: 72,
-          child: Row(
-            children: [
-              for (var i = 0; i < destinations.length; i++)
-                Expanded(
-                  child: destinations[i].isScan
-                      ? _ScanButton(
-                          label: destinations[i].label,
-                          onTap: () => onTap(destinations[i]),
-                        )
-                      : _NavItem(
-                          dest: destinations[i],
-                          selected: current == i,
-                          onTap: () => onTap(destinations[i]),
-                        ),
-                ),
-            ],
+            height: 72,
+            child: Row(
+              children: [
+                for (var i = 0; i < destinations.length; i++)
+                  Expanded(
+                    child: destinations[i].isScan
+                        ? _ScanButton(
+                            label: destinations[i].labelOf(context),
+                            onTap: () => onTap(destinations[i]),
+                          )
+                        : _NavItem(
+                            dest: destinations[i],
+                            selected: current == i,
+                            onTap: () => onTap(destinations[i]),
+                          ),
+                  ),
+              ],
+            ),
           ),
-        ),
         ),
       ),
     );
@@ -119,7 +123,11 @@ class _BottomBar extends StatelessWidget {
 }
 
 class _NavItem extends StatelessWidget {
-  const _NavItem({required this.dest, required this.selected, required this.onTap});
+  const _NavItem({
+    required this.dest,
+    required this.selected,
+    required this.onTap,
+  });
   final NavDestination dest;
   final bool selected;
   final VoidCallback onTap;
@@ -131,21 +139,21 @@ class _NavItem extends StatelessWidget {
     return Semantics(
       button: true,
       selected: selected,
-      label: dest.label,
+      label: dest.labelOf(context),
       child: InkWell(
         onTap: onTap,
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Icon(selected ? dest.selectedIcon : dest.icon, color: color),
-            const SizedBox(height: 4),
-            Text(dest.label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: Theme.of(context)
-                    .textTheme
-                    .labelSmall
-                    ?.copyWith(color: color)),
+            const SizedBox(height: AppSpacing.xs),
+            Text(
+              dest.labelOf(context),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(context).textTheme.labelSmall
+                  ?.copyWith(color: color),
+            ),
           ],
         ),
       ),
@@ -163,7 +171,7 @@ class _ScanButton extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     return Semantics(
       button: true,
-      label: 'Scan device',
+      label: context.l10n.scanDevice,
       child: InkWell(
         onTap: onTap,
         child: Column(
@@ -176,16 +184,23 @@ class _ScanButton extends StatelessWidget {
               child: SizedBox(
                 width: 46,
                 height: 46,
-                child: Icon(Icons.qr_code_scanner,
-                    color: scheme.onPrimary, size: 26),
+                child: Icon(
+                  Icons.qr_code_scanner,
+                  color: scheme.onPrimary,
+                  size: 26,
+                ),
               ),
             ),
-            const SizedBox(height: 4),
-            Text(label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                    color: scheme.primary, fontWeight: FontWeight.w600)),
+            const SizedBox(height: AppSpacing.xs),
+            Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                color: scheme.primary,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
           ],
         ),
       ),

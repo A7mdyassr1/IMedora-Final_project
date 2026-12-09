@@ -17,6 +17,8 @@ import '../../notifications/presentation/notifications_controller.dart';
 import '../domain/ticket.dart';
 import '../domain/ticket_repository.dart';
 import 'tickets_controller.dart';
+import '../../../core/theme/app_tokens.dart';
+import '../../../l10n/l10n.dart';
 
 const int _maxPhotos = 3;
 
@@ -97,10 +99,12 @@ class _ReportProblemScreenState extends State<ReportProblemScreen> {
           .firstOrNull;
       _photos
         ..clear()
-        ..addAll([
-          for (final p in (d['photos'] as List? ?? const []))
-            if (p is String && File(p).existsSync()) p,
-        ].take(_maxPhotos));
+        ..addAll(
+          [
+            for (final p in (d['photos'] as List? ?? const []))
+              if (p is String && File(p).existsSync()) p,
+          ].take(_maxPhotos),
+        );
       _draftRestored = true;
     });
     final draftDevice = d['device_id'];
@@ -111,7 +115,8 @@ class _ReportProblemScreenState extends State<ReportProblemScreen> {
   }
 
   Map<String, dynamic>? _snapshot() {
-    final empty = _descCtrl.text.trim().isEmpty &&
+    final empty =
+        _descCtrl.text.trim().isEmpty &&
         _category == null &&
         _priority == null &&
         _photos.isEmpty;
@@ -165,7 +170,7 @@ class _ReportProblemScreenState extends State<ReportProblemScreen> {
     } on Failure catch (f) {
       _deviceFailed(f.message);
     } catch (_) {
-      _deviceFailed('Unable to load device information.');
+      _deviceFailed(context.l10n.loadDeviceFailed);
     }
   }
 
@@ -200,7 +205,7 @@ class _ReportProblemScreenState extends State<ReportProblemScreen> {
 
   Future<void> _addPhoto() async {
     if (_photos.length >= _maxPhotos) {
-      _snack('You can attach up to $_maxPhotos photos.');
+      _snack(context.l10n.maxPhotos('$_maxPhotos'));
       return;
     }
     final source = await showModalBottomSheet<ImageSource>(
@@ -212,15 +217,13 @@ class _ReportProblemScreenState extends State<ReportProblemScreen> {
           children: [
             ListTile(
               leading: const Icon(Icons.photo_camera_outlined),
-              title: const Text('Take a photo'),
-              onTap: () =>
-                  Navigator.of(sheetContext).pop(ImageSource.camera),
+              title: Text(context.l10n.takePhoto),
+              onTap: () => Navigator.of(sheetContext).pop(ImageSource.camera),
             ),
             ListTile(
               leading: const Icon(Icons.photo_library_outlined),
-              title: const Text('Choose from gallery'),
-              onTap: () =>
-                  Navigator.of(sheetContext).pop(ImageSource.gallery),
+              title: Text(context.l10n.chooseFromGallery),
+              onTap: () => Navigator.of(sheetContext).pop(ImageSource.gallery),
             ),
           ],
         ),
@@ -236,7 +239,7 @@ class _ReportProblemScreenState extends State<ReportProblemScreen> {
       if (file == null || !mounted) return;
       setState(() => _photos.add(file.path));
     } catch (_) {
-      if (mounted) _snack('Unable to open the camera or gallery.');
+      if (mounted) _snack(context.l10n.cameraFailedReport);
     }
   }
 
@@ -244,8 +247,7 @@ class _ReportProblemScreenState extends State<ReportProblemScreen> {
     if (_submitting || _created != null) return;
     if (!_formKey.currentState!.validate()) return;
     if (_device!.isArchived) {
-      setState(() => _error =
-          'This device is archived. New problems cannot be reported.');
+      setState(() => _error = context.l10n.deviceArchived);
       return;
     }
     FocusScope.of(context).unfocus();
@@ -255,12 +257,14 @@ class _ReportProblemScreenState extends State<ReportProblemScreen> {
     });
     final repo = context.read<TicketRepository>();
     try {
-      final ticket = await repo.createTicket(NewTicketRequest(
-        deviceId: _device!.id,
-        category: _category!,
-        description: _descCtrl.text.trim(),
-        priority: _priority,
-      ));
+      final ticket = await repo.createTicket(
+        NewTicketRequest(
+          deviceId: _device!.id,
+          category: _category!,
+          description: _descCtrl.text.trim(),
+          priority: _priority,
+        ),
+      );
       await _draft?.discard(); // sent: the draft is no longer needed
       if (!mounted) return;
       context.read<TicketsController>().load(silent: true);
@@ -280,7 +284,7 @@ class _ReportProblemScreenState extends State<ReportProblemScreen> {
     } catch (_) {
       if (!mounted) return;
       setState(() {
-        _error = 'Could not send your report. Please try again.';
+        _error = context.l10n.sendReportFailed;
         _submitting = false;
       });
     }
@@ -317,7 +321,7 @@ class _ReportProblemScreenState extends State<ReportProblemScreen> {
         if (!mounted) return;
         setState(() {
           u.state = _UploadState.failed;
-          u.error = 'Upload failed.';
+          u.error = context.l10n.uploadFailedDot;
         });
       }
     }
@@ -338,11 +342,11 @@ class _ReportProblemScreenState extends State<ReportProblemScreen> {
     final scheme = theme.colorScheme;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Report Problem')),
+      appBar: AppBar(title: Text(context.l10n.reportProblem)),
       body: Form(
         key: _formKey,
         child: ListView(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(AppSpacing.lg),
           children: [
             Center(
               child: ConstrainedBox(
@@ -355,38 +359,46 @@ class _ReportProblemScreenState extends State<ReportProblemScreen> {
                         color: scheme.secondaryContainer,
                         child: ListTile(
                           leading: const Icon(Icons.restore),
-                          title: const Text('Draft restored'),
-                          subtitle: const Text(
-                              'Your unsent report was kept on this device.'),
+                          title: Text(context.l10n.draftRestored),
+                          subtitle: Text(context.l10n.draftRestoredBody),
                           trailing: TextButton(
                             onPressed: _discardDraft,
-                            child: const Text('Discard'),
+                            child: Text(context.l10n.discard),
                           ),
                         ),
                       ),
-                    const _FieldLabel('Device'),
+                    _FieldLabel(context.l10n.device),
                     FormField<Device>(
-                      validator: (_) =>
-                          _device == null ? 'Please select the device' : null,
+                      validator: (_) => _device == null
+                          ? context.l10n.selectDeviceError
+                          : null,
                       builder: (state) => Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Card(child: _deviceTile()),
                           if (state.hasError)
                             Padding(
-                              padding: const EdgeInsets.only(left: 16, top: 6),
-                              child: Text(state.errorText!,
-                                  style: TextStyle(
-                                      color: scheme.error, fontSize: 12)),
+                              padding: const EdgeInsetsDirectional.only(
+                                start: AppSpacing.lg,
+                                top: AppSpacing.sm,
+                              ),
+                              child: Text(
+                                state.errorText!,
+                                style: TextStyle(
+                                  color: scheme.error,
+                                  fontSize: 12,
+                                ),
+                              ),
                             ),
                         ],
                       ),
                     ),
                     const SizedBox(height: 20),
-                    const _FieldLabel('What is the problem?'),
+                    _FieldLabel(context.l10n.whatProblem),
                     FormField<ProblemCategory>(
-                      validator: (_) =>
-                          _category == null ? 'Please choose a category' : null,
+                      validator: (_) => _category == null
+                          ? context.l10n.chooseCategory
+                          : null,
                       builder: (state) => Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
@@ -396,7 +408,7 @@ class _ReportProblemScreenState extends State<ReportProblemScreen> {
                             children: [
                               for (final c in ProblemCategory.values)
                                 ChoiceChip(
-                                  label: Text(c.label),
+                                  label: Text(c.labelOf(context)),
                                   selected: _category == c,
                                   onSelected: (_) {
                                     setState(() => _category = c);
@@ -407,16 +419,22 @@ class _ReportProblemScreenState extends State<ReportProblemScreen> {
                           ),
                           if (state.hasError)
                             Padding(
-                              padding: const EdgeInsets.only(top: 6),
-                              child: Text(state.errorText!,
-                                  style: TextStyle(
-                                      color: scheme.error, fontSize: 12)),
+                              padding: const EdgeInsets.only(
+                                top: AppSpacing.sm,
+                              ),
+                              child: Text(
+                                state.errorText!,
+                                style: TextStyle(
+                                  color: scheme.error,
+                                  fontSize: 12,
+                                ),
+                              ),
                             ),
                         ],
                       ),
                     ),
                     const SizedBox(height: 20),
-                    const _FieldLabel('Description'),
+                    _FieldLabel(context.l10n.description),
                     TextFormField(
                       controller: _descCtrl,
                       minLines: 4,
@@ -424,23 +442,22 @@ class _ReportProblemScreenState extends State<ReportProblemScreen> {
                       maxLines: 6,
                       maxLength: 500,
                       textCapitalization: TextCapitalization.sentences,
-                      decoration: const InputDecoration(
-                        hintText:
-                            'What happened? Mention any alarm or error message.',
+                      decoration: InputDecoration(
+                        hintText: context.l10n.descriptionHint,
                       ),
                       validator: (v) => (v == null || v.trim().length < 10)
-                          ? 'Please describe the problem (at least 10 characters)'
+                          ? context.l10n.descriptionError
                           : null,
                     ),
-                    const SizedBox(height: 12),
-                    const _FieldLabel('Priority (optional)'),
+                    const SizedBox(height: AppSpacing.md),
+                    _FieldLabel(context.l10n.priorityOptional),
                     Wrap(
                       spacing: 8,
                       runSpacing: 8,
                       children: [
                         for (final p in TicketPriority.values)
                           ChoiceChip(
-                            label: Text(p.label),
+                            label: Text(p.labelOf(context)),
                             selected: _priority == p,
                             onSelected: (sel) =>
                                 setState(() => _priority = sel ? p : null),
@@ -448,15 +465,16 @@ class _ReportProblemScreenState extends State<ReportProblemScreen> {
                       ],
                     ),
                     Padding(
-                      padding: const EdgeInsets.only(top: 6),
+                      padding: const EdgeInsets.only(top: AppSpacing.sm),
                       child: Text(
-                        'Not sure? Leave it empty - the biomedical team will decide.',
-                        style: theme.textTheme.bodySmall
-                            ?.copyWith(color: scheme.onSurfaceVariant),
+                        context.l10n.priorityHint,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
                       ),
                     ),
                     const SizedBox(height: 20),
-                    const _FieldLabel('Photos (optional)'),
+                    _FieldLabel(context.l10n.photosOptional),
                     Wrap(
                       spacing: 8,
                       runSpacing: 8,
@@ -464,35 +482,39 @@ class _ReportProblemScreenState extends State<ReportProblemScreen> {
                         for (var i = 0; i < _photos.length; i++)
                           _PhotoThumb(
                             path: _photos[i],
-                            onRemove: () =>
-                                setState(() => _photos.removeAt(i)),
+                            onRemove: () => setState(() => _photos.removeAt(i)),
                           ),
                         if (_photos.length < _maxPhotos)
                           _AddPhotoTile(onTap: _addPhoto),
                       ],
                     ),
-                    const SizedBox(height: 24),
+                    const SizedBox(height: AppSpacing.xl),
                     if (_error != null) ...[
                       Container(
-                        padding: const EdgeInsets.all(12),
+                        padding: const EdgeInsets.all(AppSpacing.md),
                         decoration: BoxDecoration(
                           color: scheme.errorContainer,
-                          borderRadius: BorderRadius.circular(12),
+                          borderRadius: BorderRadius.circular(AppRadius.input),
                         ),
                         child: Row(
                           children: [
-                            Icon(Icons.error_outline,
-                                color: scheme.onErrorContainer),
-                            const SizedBox(width: 8),
+                            Icon(
+                              Icons.error_outline,
+                              color: scheme.onErrorContainer,
+                            ),
+                            const SizedBox(width: AppSpacing.sm),
                             Expanded(
-                              child: Text(_error!,
-                                  style:
-                                      TextStyle(color: scheme.onErrorContainer)),
+                              child: Text(
+                                _error!,
+                                style: TextStyle(
+                                  color: scheme.onErrorContainer,
+                                ),
+                              ),
                             ),
                           ],
                         ),
                       ),
-                      const SizedBox(height: 12),
+                      const SizedBox(height: AppSpacing.md),
                     ],
                     FilledButton.icon(
                       onPressed: _submitting ? null : _submit,
@@ -500,13 +522,18 @@ class _ReportProblemScreenState extends State<ReportProblemScreen> {
                           ? const SizedBox(
                               width: 18,
                               height: 18,
-                              child:
-                                  CircularProgressIndicator(strokeWidth: 2.5),
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2.5,
+                              ),
                             )
                           : const Icon(Icons.send_outlined),
-                      label: Text(_submitting ? 'Sending...' : 'Submit report'),
+                      label: Text(
+                        _submitting
+                            ? context.l10n.sending
+                            : context.l10n.submitReport,
+                      ),
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: AppSpacing.lg),
                   ],
                 ),
               ),
@@ -519,13 +546,13 @@ class _ReportProblemScreenState extends State<ReportProblemScreen> {
 
   Widget _deviceTile() {
     if (_loadingDevice) {
-      return const ListTile(
+      return ListTile(
         leading: SizedBox(
           width: 24,
           height: 24,
           child: CircularProgressIndicator(strokeWidth: 2.5),
         ),
-        title: Text('Loading device...'),
+        title: Text(context.l10n.loadingDevice),
       );
     }
     final d = _device;
@@ -534,13 +561,16 @@ class _ReportProblemScreenState extends State<ReportProblemScreen> {
         leading: const Icon(Icons.monitor_heart_outlined),
         title: Text(d.name),
         subtitle: Text('${d.deviceCode} - ${d.department}'),
-        trailing: TextButton(onPressed: _pickDevice, child: const Text('Change')),
+        trailing: TextButton(
+          onPressed: _pickDevice,
+          child: Text(context.l10n.change),
+        ),
       );
     }
     return ListTile(
       leading: const Icon(Icons.search),
-      title: const Text('Select a device'),
-      subtitle: Text(_deviceLoadError ?? 'Choose the device that has a problem'),
+      title: Text(context.l10n.selectDevice),
+      subtitle: Text(_deviceLoadError ?? context.l10n.chooseDeviceHint),
       trailing: const Icon(Icons.chevron_right),
       onTap: _pickDevice,
     );
@@ -554,12 +584,12 @@ class _FieldLabel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: Text(text,
-          style: Theme.of(context)
-              .textTheme
-              .titleSmall
-              ?.copyWith(fontWeight: FontWeight.w600)),
+      padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+      child: Text(
+        text,
+        style: Theme.of(context).textTheme.titleSmall
+            ?.copyWith(fontWeight: FontWeight.w600),
+      ),
     );
   }
 }
@@ -573,23 +603,33 @@ class _AddPhotoTile extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     return Semantics(
       button: true,
-      label: 'Add photo',
+      label: context.l10n.addPhoto,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(AppRadius.input),
         child: Container(
           width: 84,
           height: 84,
           decoration: BoxDecoration(
             border: Border.all(color: scheme.outline),
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(AppRadius.input),
           ),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               Icon(Icons.add_a_photo_outlined, color: scheme.primary),
-              const SizedBox(height: 4),
-              Text('Add', style: Theme.of(context).textTheme.labelSmall),
+              const SizedBox(height: AppSpacing.xs),
+              // Fixed 84 px tile: the word shrinks instead of overflowing
+              // (large text, Arabic line height). The tile is labelled above.
+              Flexible(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    context.l10n.add,
+                    style: Theme.of(context).textTheme.labelSmall,
+                  ),
+                ),
+              ),
             ],
           ),
         ),
@@ -613,7 +653,7 @@ class _PhotoThumb extends StatelessWidget {
         fit: StackFit.expand,
         children: [
           ClipRRect(
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(AppRadius.input),
             child: Image.file(
               File(path),
               fit: BoxFit.cover,
@@ -623,12 +663,12 @@ class _PhotoThumb extends StatelessWidget {
               ),
             ),
           ),
-          Positioned(
+          PositionedDirectional(
             top: 2,
-            right: 2,
+            end: 2,
             child: Semantics(
               button: true,
-              label: 'Remove photo',
+              label: context.l10n.removePhoto,
               child: GestureDetector(
                 onTap: onRemove,
                 child: const CircleAvatar(
@@ -697,11 +737,16 @@ class _DevicePickerSheetState extends State<_DevicePickerSheet> {
         child: Column(
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.lg,
+                0,
+                AppSpacing.lg,
+                AppSpacing.sm,
+              ),
               child: TextField(
                 onChanged: _onQueryChanged,
-                decoration: const InputDecoration(
-                  hintText: 'Search by name or code',
+                decoration: InputDecoration(
+                  hintText: context.l10n.searchNameOrCode,
                   prefixIcon: Icon(Icons.search),
                 ),
               ),
@@ -711,21 +756,20 @@ class _DevicePickerSheetState extends State<_DevicePickerSheet> {
                 future: _future,
                 builder: (context, snap) {
                   if (snap.connectionState != ConnectionState.done) {
-                    return const LoadingView(message: 'Loading devices...');
+                    return LoadingView(message: context.l10n.loadingDevices);
                   }
                   if (snap.hasError) {
                     final e = snap.error;
                     return ErrorView(
                       message: e is Failure
                           ? e.message
-                          : 'Unable to load devices.',
+                          : context.l10n.loadDevicesFailed,
                       onRetry: () => setState(_load),
                     );
                   }
                   final devices = snap.data ?? const <Device>[];
                   if (devices.isEmpty) {
-                    return const EmptyView(
-                        message: 'No devices match your search.');
+                    return EmptyView(message: context.l10n.noDevicesSearch);
                   }
                   return ListView.builder(
                     itemCount: devices.length,
@@ -772,36 +816,48 @@ class _SuccessView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final busy = uploads.any((u) =>
-        u.state == _UploadState.uploading || u.state == _UploadState.pending);
-    final retryable = !busy &&
+    final busy = uploads.any(
+      (u) =>
+          u.state == _UploadState.uploading || u.state == _UploadState.pending,
+    );
+    final retryable =
+        !busy &&
         uploads.any((u) => u.state == _UploadState.failed && u.canRetry);
     return Scaffold(
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
+            padding: const EdgeInsets.all(AppSpacing.xl),
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 440),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Icon(Icons.check_circle_outline,
-                      size: 80, color: theme.colorScheme.primary),
-                  const SizedBox(height: 16),
-                  Text('Problem reported',
-                      textAlign: TextAlign.center,
-                      style: theme.textTheme.headlineSmall
-                          ?.copyWith(fontWeight: FontWeight.w700)),
-                  const SizedBox(height: 8),
+                  Icon(
+                    Icons.check_circle_outline,
+                    size: 80,
+                    color: theme.colorScheme.primary,
+                  ),
+                  const SizedBox(height: AppSpacing.lg),
                   Text(
-                    'Ticket ${ticket.number} was created for '
-                    '${ticket.deviceName} (${ticket.deviceCode}).\n'
-                    'The biomedical team has been notified.',
+                    context.l10n.problemReported,
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.headlineSmall?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                  Text(
+                    context.l10n.ticketCreated(
+                      ticket.number,
+                      ticket.deviceName,
+                      ticket.deviceCode,
+                    ),
                     textAlign: TextAlign.center,
                     style: theme.textTheme.bodyMedium?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant),
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
                   ),
                   if (uploads.isNotEmpty) ...[
                     const SizedBox(height: 20),
@@ -817,27 +873,32 @@ class _SuccessView extends StatelessWidget {
                       TextButton.icon(
                         onPressed: onRetry,
                         icon: const Icon(Icons.refresh),
-                        label: const Text('Retry failed photos'),
+                        label: Text(context.l10n.retryFailedPhotos),
                       ),
                   ],
-                  const SizedBox(height: 32),
+                  const SizedBox(height: AppSpacing.xxl),
                   if (busy)
                     Padding(
-                      padding: const EdgeInsets.only(bottom: 12),
-                      child: Text('Uploading photos... please keep this screen open.',
-                          textAlign: TextAlign.center,
-                          style: theme.textTheme.bodySmall),
+                      padding: const EdgeInsets.only(bottom: AppSpacing.md),
+                      child: Text(
+                        context.l10n.uploadingKeepOpen,
+                        textAlign: TextAlign.center,
+                        style: theme.textTheme.bodySmall,
+                      ),
                     ),
                   FilledButton(
                     onPressed: busy ? null : () => context.go(AppRoutes.home),
-                    child: const Text('Back to Home'),
+                    child: Text(context.l10n.backToHome),
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: AppSpacing.md),
                   OutlinedButton(
                     style: OutlinedButton.styleFrom(
-                        minimumSize: const Size.fromHeight(52)),
-                    onPressed: busy ? null : () => context.go(AppRoutes.tickets),
-                    child: const Text('View my tickets'),
+                      minimumSize: const Size.fromHeight(52),
+                    ),
+                    onPressed: busy
+                        ? null
+                        : () => context.go(AppRoutes.tickets),
+                    child: Text(context.l10n.viewMyTickets),
                   ),
                 ],
               ),
@@ -859,28 +920,29 @@ class _UploadRow extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final (Widget icon, String text) = switch (upload.state) {
       _UploadState.pending => (
-          Icon(Icons.schedule, color: scheme.onSurfaceVariant),
-          'Waiting'
-        ),
+        Icon(Icons.schedule, color: scheme.onSurfaceVariant),
+        context.l10n.waiting,
+      ),
       _UploadState.uploading => (
-          const SizedBox(
-              width: 20,
-              height: 20,
-              child: CircularProgressIndicator(strokeWidth: 2)),
-          'Uploading...'
+        const SizedBox(
+          width: 20,
+          height: 20,
+          child: CircularProgressIndicator(strokeWidth: 2),
         ),
+        context.l10n.uploading,
+      ),
       _UploadState.done => (
-          Icon(Icons.check_circle_outline, color: scheme.primary),
-          'Uploaded'
-        ),
+        Icon(Icons.check_circle_outline, color: scheme.primary),
+        context.l10n.uploaded,
+      ),
       _UploadState.failed => (
-          Icon(Icons.error_outline, color: scheme.error),
-          upload.error ?? 'Upload failed'
-        ),
+        Icon(Icons.error_outline, color: scheme.error),
+        upload.error ?? context.l10n.uploadFailed,
+      ),
     };
     return ListTile(
       leading: icon,
-      title: Text('Photo ${index + 1}'),
+      title: Text(context.l10n.photoN('${index + 1}')),
       subtitle: Text(text),
     );
   }

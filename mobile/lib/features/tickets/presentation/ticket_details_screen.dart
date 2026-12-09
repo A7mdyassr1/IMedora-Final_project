@@ -19,6 +19,8 @@ import '../domain/ticket_workflow_repository.dart';
 import 'staff_picker_sheet.dart';
 import 'ticket_badges.dart';
 import 'tickets_controller.dart';
+import '../../../core/theme/app_tokens.dart';
+import '../../../l10n/l10n.dart';
 
 /// Ticket details with the actions the signed-in user may take
 /// ([TicketActions], approved prompt §6.2). The server still decides: every
@@ -53,10 +55,14 @@ class _TicketDetailsScreenState extends State<TicketDetailsScreen> {
 
   /// Runs one write ONCE (never retried). On success shows the returned
   /// ticket; on 403 / 409 shows the server's message and reloads.
-  Future<void> _run(Future<Ticket> Function() action,
-      {required String success, Ticket? ticket}) async {
+  Future<void> _run(
+    Future<Ticket> Function() action, {
+    required String success,
+    Ticket? ticket,
+  }) async {
     final tickets = context.read<TicketsController?>();
     final messenger = ScaffoldMessenger.of(context);
+    final l10n = context.l10n;
     setState(() => _busy = true);
     try {
       final updated = await action();
@@ -72,22 +78,27 @@ class _TicketDetailsScreenState extends State<TicketDetailsScreen> {
       if (!mounted) return;
       setState(() => _busy = false);
       final needsRecord = f.code == 'maintenance_record_required';
-      messenger.showSnackBar(SnackBar(
-        content: Text(f.message),
-        action: needsRecord && ticket != null
-            ? SnackBarAction(
-                label: 'Record work', onPressed: () => _recordWork(ticket))
-            : null,
-      ));
-      if (f is ForbiddenFailure || f is ConflictFailure || f is NotFoundFailure) {
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(l10n.msg(f.message)),
+          action: needsRecord && ticket != null
+              ? SnackBarAction(
+                  label: l10n.recordWork,
+                  onPressed: () => _recordWork(ticket),
+                )
+              : null,
+        ),
+      );
+      if (f is ForbiddenFailure ||
+          f is ConflictFailure ||
+          f is NotFoundFailure) {
         _reload();
         tickets?.load(silent: true);
       }
     } catch (_) {
       if (!mounted) return;
       setState(() => _busy = false);
-      messenger.showSnackBar(
-          const SnackBar(content: Text('Something went wrong. Try again.')));
+      messenger.showSnackBar(SnackBar(content: Text(l10n.somethingWrongShort)));
     }
   }
 
@@ -99,10 +110,13 @@ class _TicketDetailsScreenState extends State<TicketDetailsScreen> {
         content: Text(message),
         actions: [
           TextButton(
-              onPressed: () => Navigator.of(c).pop(false),
-              child: const Text('Back')),
+            onPressed: () => Navigator.of(c).pop(false),
+            child: Text(context.l10n.back),
+          ),
           FilledButton(
-              onPressed: () => Navigator.of(c).pop(true), child: Text(action)),
+            onPressed: () => Navigator.of(c).pop(true),
+            child: Text(action),
+          ),
         ],
       ),
     );
@@ -111,108 +125,145 @@ class _TicketDetailsScreenState extends State<TicketDetailsScreen> {
 
   Future<void> _cancel(Ticket ticket) async {
     if (!await _confirm(
-        'Cancel this ticket?',
-        '${ticket.number} will be closed as cancelled. This cannot be undone.',
-        'Cancel ticket')) {
+      context.l10n.cancelTicketQuestion,
+      context.l10n.cancelTicketBody(ticket.number),
+      context.l10n.cancelTicket,
+    )) {
       return;
     }
     if (!mounted) return;
     final repo = context.read<TicketRepository>();
-    await _run(() => repo.cancelTicket(ticket.id),
-        success: 'Ticket cancelled.');
+    await _run(
+      () => repo.cancelTicket(ticket.id),
+      success: context.l10n.ticketCancelled,
+    );
   }
 
   Future<void> _take(Ticket t, String userId) {
     final repo = context.read<TicketWorkflowRepository>();
-    return _run(() => repo.assign(t.id, userId),
-        success: 'You took ${t.number}.');
+    return _run(
+      () => repo.assign(t.id, userId),
+      success: context.l10n.youTook(t.number),
+    );
   }
 
   Future<void> _leave(Ticket t, String userId) async {
-    if (!await _confirm('Leave this ticket?',
-        'You will no longer be assigned to ${t.number}.', 'Leave')) {
+    if (!await _confirm(
+      context.l10n.leaveTicketQuestion,
+      context.l10n.leaveTicketBody(t.number),
+      context.l10n.leave,
+    )) {
       return;
     }
     if (!mounted) return;
     final repo = context.read<TicketWorkflowRepository>();
-    await _run(() => repo.unassign(t.id, userId),
-        success: 'You left ${t.number}.');
+    await _run(
+      () => repo.unassign(t.id, userId),
+      success: context.l10n.youLeft(t.number),
+    );
   }
 
   Future<void> _assignOther(Ticket t) async {
-    final person = await showStaffPicker(context,
-        hospitalId: t.hospitalId,
-        exclude: {for (final a in t.assignees) if (a.id != null) a.id!});
+    final person = await showStaffPicker(
+      context,
+      hospitalId: t.hospitalId,
+      exclude: {
+        for (final a in t.assignees)
+          if (a.id != null) a.id!,
+      },
+    );
     if (person == null || !mounted) return;
     final repo = context.read<TicketWorkflowRepository>();
-    await _run(() => repo.assign(t.id, person.id),
-        success: '${person.fullName} assigned to ${t.number}.');
+    await _run(
+      () => repo.assign(t.id, person.id),
+      success: context.l10n.personAssigned(person.fullName, t.number),
+    );
   }
 
   Future<void> _unassignOther(Ticket t) async {
     final who = await showModalBottomSheet<TicketAssignee>(
       context: context,
       builder: (c) => SafeArea(
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          const ListTile(title: Text('Remove from the ticket')),
-          for (final a in t.assignees)
-            ListTile(
-              leading: const Icon(Icons.person_remove_outlined),
-              title: Text(a.name),
-              subtitle: Text(a.role.replaceAll('_', ' ')),
-              onTap: () => Navigator.of(c).pop(a),
-            ),
-        ]),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(title: Text(context.l10n.removeFromTicket)),
+            for (final a in t.assignees)
+              ListTile(
+                leading: const Icon(Icons.person_remove_outlined),
+                title: Text(a.name),
+                subtitle: Text(a.role.replaceAll('_', ' ')),
+                onTap: () => Navigator.of(c).pop(a),
+              ),
+          ],
+        ),
       ),
     );
     if (who == null || who.id == null || !mounted) return;
-    if (!await _confirm('Unassign ${who.name}?',
-        '${who.name} will no longer be assigned to ${t.number}.', 'Unassign')) {
+    if (!await _confirm(
+      context.l10n.unassignQuestion(who.name),
+      context.l10n.unassignBody(who.name, t.number),
+      context.l10n.unassign,
+    )) {
       return;
     }
     if (!mounted) return;
     final repo = context.read<TicketWorkflowRepository>();
-    await _run(() => repo.unassign(t.id, who.id!),
-        success: '${who.name} unassigned.');
+    await _run(
+      () => repo.unassign(t.id, who.id!),
+      success: context.l10n.personUnassigned(who.name),
+    );
   }
 
   Future<void> _priority(Ticket t) async {
     final picked = await showDialog<TicketPriority>(
       context: context,
       builder: (c) => SimpleDialog(
-        title: const Text('Priority'),
+        title: Text(context.l10n.priority),
         children: [
           for (final p in TicketPriority.values)
             SimpleDialogOption(
               onPressed: () => Navigator.of(c).pop(p),
-              child: Row(children: [
-                Icon(p == t.priority
-                    ? Icons.radio_button_checked
-                    : Icons.radio_button_unchecked),
-                const SizedBox(width: 12),
-                Text(p.label),
-              ]),
+              child: Row(
+                children: [
+                  Icon(
+                    p == t.priority
+                        ? Icons.radio_button_checked
+                        : Icons.radio_button_unchecked,
+                  ),
+                  const SizedBox(width: AppSpacing.md),
+                  Text(p.labelOf(context)),
+                ],
+              ),
             ),
         ],
       ),
     );
     if (picked == null || picked == t.priority || !mounted) return;
     final repo = context.read<TicketWorkflowRepository>();
-    await _run(() => repo.changePriority(t.id, picked),
-        success: 'Priority changed to ${picked.label}.');
+    await _run(
+      () => repo.changePriority(t.id, picked),
+      success: context.l10n.priorityChanged(picked.labelOf(context)),
+    );
   }
 
   Future<void> _close(Ticket t) async {
-    if (!await _confirm('Close this ticket?',
-        '${t.number} will be closed. Closed tickets cannot change.', 'Close')) {
+    if (!await _confirm(
+      context.l10n.closeTicketQuestion,
+      context.l10n.closeTicketBody(t.number),
+      context.l10n.close,
+    )) {
       return;
     }
     await _status(t, TicketStatus.closed);
   }
 
   Future<void> _reopen(Ticket t) async {
-    if (!await _confirm('Reopen this ticket?',
-        '${t.number} goes back to In progress for its assignees.', 'Reopen')) {
+    if (!await _confirm(
+      context.l10n.reopenQuestion,
+      context.l10n.reopenBody(t.number),
+      context.l10n.reopen,
+    )) {
       return;
     }
     await _status(t, TicketStatus.inProgress);
@@ -220,8 +271,11 @@ class _TicketDetailsScreenState extends State<TicketDetailsScreen> {
 
   Future<void> _status(Ticket t, TicketStatus to) {
     final repo = context.read<TicketWorkflowRepository>();
-    return _run(() => repo.changeStatus(t.id, to),
-        success: 'Status changed to ${to.label}.', ticket: t);
+    return _run(
+      () => repo.changeStatus(t.id, to),
+      success: context.l10n.statusChanged(to.labelOf(context)),
+      ticket: t,
+    );
   }
 
   Future<void> _resolve(Ticket t) async {
@@ -230,22 +284,26 @@ class _TicketDetailsScreenState extends State<TicketDetailsScreen> {
     var hasRecord = true; // unknown: let the server decide
     try {
       hasRecord =
-          (await maintenance.listRecords(ticketId: t.id, pageSize: 1)).total > 0;
+          (await maintenance.listRecords(ticketId: t.id, pageSize: 1)).total >
+          0;
     } catch (_) {}
     if (!mounted) return;
     setState(() => _busy = false);
     if (!hasRecord) {
       if (await _confirm(
-          'Record the work first',
-          'A ticket can be resolved only after the maintenance work is '
-              'recorded on it.',
-          'Record work')) {
+        context.l10n.recordWorkFirst,
+        context.l10n.recordWorkFirstBody,
+        context.l10n.recordWork,
+      )) {
         await _recordWork(t);
       }
       return;
     }
-    if (!await _confirm('Resolve this ticket?',
-        '${t.number} will be marked as resolved.', 'Resolve')) {
+    if (!await _confirm(
+      context.l10n.resolveQuestion,
+      context.l10n.resolveBody(t.number),
+      context.l10n.resolve,
+    )) {
       return;
     }
     await _status(t, TicketStatus.resolved);
@@ -253,7 +311,8 @@ class _TicketDetailsScreenState extends State<TicketDetailsScreen> {
 
   Future<void> _recordWork(Ticket t) async {
     await context.push(
-        AppRoutes.recordWorkPath(deviceId: t.deviceId, ticketId: t.id));
+      AppRoutes.recordWorkPath(deviceId: t.deviceId, ticketId: t.id),
+    );
     if (mounted) _reload();
   }
 
@@ -261,29 +320,35 @@ class _TicketDetailsScreenState extends State<TicketDetailsScreen> {
     final source = await showModalBottomSheet<ImageSource>(
       context: context,
       builder: (c) => SafeArea(
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          ListTile(
-            leading: const Icon(Icons.photo_camera_outlined),
-            title: const Text('Take a photo'),
-            onTap: () => Navigator.of(c).pop(ImageSource.camera),
-          ),
-          ListTile(
-            leading: const Icon(Icons.photo_library_outlined),
-            title: const Text('Choose from gallery'),
-            onTap: () => Navigator.of(c).pop(ImageSource.gallery),
-          ),
-        ]),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.photo_camera_outlined),
+              title: Text(context.l10n.takePhoto),
+              onTap: () => Navigator.of(c).pop(ImageSource.camera),
+            ),
+            ListTile(
+              leading: const Icon(Icons.photo_library_outlined),
+              title: Text(context.l10n.chooseFromGallery),
+              onTap: () => Navigator.of(c).pop(ImageSource.gallery),
+            ),
+          ],
+        ),
       ),
     );
     if (source == null || !mounted) return;
     final XFile? file;
     try {
-      file = await ImagePicker()
-          .pickImage(source: source, maxWidth: 1600, imageQuality: 80);
+      file = await ImagePicker().pickImage(
+        source: source,
+        maxWidth: 1600,
+        imageQuality: 80,
+      );
     } catch (_) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Could not open the camera or gallery.')));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(context.l10n.cameraFailed)));
       }
       return;
     }
@@ -293,7 +358,7 @@ class _TicketDetailsScreenState extends State<TicketDetailsScreen> {
     await _run(() async {
       await repo.uploadTicketPhoto(t.id, path);
       return repo.getTicketById(t.id);
-    }, success: 'Photo added.');
+    }, success: context.l10n.photoAdded);
   }
 
   @override
@@ -302,29 +367,33 @@ class _TicketDetailsScreenState extends State<TicketDetailsScreen> {
     final user = auth.user;
     final role = user?.userRole ?? UserRole.unknown;
     return Scaffold(
-      appBar: AppBar(title: const Text('Ticket')),
+      appBar: AppBar(title: Text(context.l10n.ticket)),
       body: FutureBuilder<Ticket>(
         future: _future,
         builder: (context, snap) {
           if (snap.connectionState != ConnectionState.done) {
-            return const LoadingView(message: 'Loading ticket...');
+            return LoadingView(message: context.l10n.loadingTicket);
           }
           if (snap.hasError) {
             final e = snap.error;
             if (e is NotFoundFailure) {
-              return const EmptyView(
+              return EmptyView(
                 icon: Icons.search_off,
-                message: 'This ticket was not found or is not available to you.',
+                message: context.l10n.ticketNotFound,
               );
             }
             return ErrorView(
-              message: e is Failure ? e.message : 'Unable to load ticket.',
+              message: e is Failure ? e.message : context.l10n.loadTicketFailed,
               onRetry: _reload,
             );
           }
           final t = snap.data!;
-          final a = TicketActions.compute(t,
-              userId: user?.id, role: role, hospitalId: user?.hospitalId);
+          final a = TicketActions.compute(
+            t,
+            userId: user?.id,
+            role: role,
+            hospitalId: user?.hospitalId,
+          );
           final me = user?.id;
           return _TicketBody(
             ticket: t,
@@ -332,50 +401,95 @@ class _TicketDetailsScreenState extends State<TicketDetailsScreen> {
             onCancel: a.cancel ? () => _cancel(t) : null,
             actions: !a.hasWorkActions && !a.addPhoto
                 ? null
-                : _ActionBar(busy: _busy, children: [
-                    if (a.take && me != null)
-                      _Action(Icons.pan_tool_outlined, 'Take ticket',
-                          () => _take(t, me), primary: true),
-                    if (a.start)
-                      _Action(Icons.play_arrow, 'Start work',
+                : _ActionBar(
+                    busy: _busy,
+                    children: [
+                      if (a.take && me != null)
+                        _Action(
+                          Icons.pan_tool_outlined,
+                          context.l10n.takeTicket,
+                          () => _take(t, me),
+                          primary: true,
+                        ),
+                      if (a.start)
+                        _Action(
+                          Icons.play_arrow,
+                          context.l10n.startWork,
                           () => _status(t, TicketStatus.inProgress),
-                          primary: true),
-                    if (a.resume)
-                      _Action(Icons.play_arrow, 'Resume work',
+                          primary: true,
+                        ),
+                      if (a.resume)
+                        _Action(
+                          Icons.play_arrow,
+                          context.l10n.resumeWork,
                           () => _status(t, TicketStatus.inProgress),
-                          primary: true),
-                    if (a.recordWork)
-                      _Action(Icons.build_outlined, 'Record work',
-                          () => _recordWork(t)),
-                    if (a.waitForParts)
-                      _Action(Icons.hourglass_empty, 'Waiting for parts',
-                          () => _status(t, TicketStatus.waitingForParts)),
-                    if (a.resolve)
-                      _Action(Icons.check_circle_outline, 'Resolve',
-                          () => _resolve(t)),
-                    if (a.addPhoto)
-                      _Action(Icons.add_a_photo_outlined, 'Add photo',
-                          () => _addPhoto(t)),
-                    if (a.close)
-                      _Action(Icons.task_alt, 'Close ticket', () => _close(t),
-                          primary: true),
-                    if (a.reopen)
-                      _Action(Icons.replay, 'Reopen', () => _reopen(t)),
-                    if (a.assignOthers)
-                      _Action(Icons.person_add_alt_1_outlined, 'Assign staff',
-                          () => _assignOther(t)),
-                    if (a.unassignOthers)
-                      _Action(Icons.person_remove_outlined, 'Unassign',
-                          () => _unassignOther(t)),
-                    if (a.changePriority)
-                      _Action(Icons.flag_outlined, 'Priority',
-                          () => _priority(t)),
-                    if (a.leave && me != null && !a.unassignOthers)
-                      _Action(Icons.logout, 'Leave ticket', () => _leave(t, me)),
-                  ]),
+                          primary: true,
+                        ),
+                      if (a.recordWork)
+                        _Action(
+                          Icons.build_outlined,
+                          context.l10n.recordWork,
+                          () => _recordWork(t),
+                        ),
+                      if (a.waitForParts)
+                        _Action(
+                          Icons.hourglass_empty,
+                          context.l10n.waitingForParts,
+                          () => _status(t, TicketStatus.waitingForParts),
+                        ),
+                      if (a.resolve)
+                        _Action(
+                          Icons.check_circle_outline,
+                          context.l10n.resolve,
+                          () => _resolve(t),
+                        ),
+                      if (a.addPhoto)
+                        _Action(
+                          Icons.add_a_photo_outlined,
+                          context.l10n.addPhoto,
+                          () => _addPhoto(t),
+                        ),
+                      if (a.close)
+                        _Action(
+                          Icons.task_alt,
+                          context.l10n.closeTicket,
+                          () => _close(t),
+                          primary: true,
+                        ),
+                      if (a.reopen)
+                        _Action(
+                          Icons.replay,
+                          context.l10n.reopen,
+                          () => _reopen(t),
+                        ),
+                      if (a.assignOthers)
+                        _Action(
+                          Icons.person_add_alt_1_outlined,
+                          context.l10n.assignStaff,
+                          () => _assignOther(t),
+                        ),
+                      if (a.unassignOthers)
+                        _Action(
+                          Icons.person_remove_outlined,
+                          context.l10n.unassign,
+                          () => _unassignOther(t),
+                        ),
+                      if (a.changePriority)
+                        _Action(
+                          Icons.flag_outlined,
+                          context.l10n.priority,
+                          () => _priority(t),
+                        ),
+                      if (a.leave && me != null && !a.unassignOthers)
+                        _Action(
+                          Icons.logout,
+                          context.l10n.leaveTicket,
+                          () => _leave(t, me),
+                        ),
+                    ],
+                  ),
             records: role.isTechnicalStaff
-                ? _TicketRecords(
-                    key: ValueKey(_version), ticketId: t.id)
+                ? _TicketRecords(key: ValueKey(_version), ticketId: t.id)
                 : null,
           );
         },
@@ -401,7 +515,7 @@ class _ActionBar extends StatelessWidget {
   Widget build(BuildContext context) {
     return Card(
       child: Padding(
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.all(AppSpacing.md),
         child: Wrap(
           spacing: 8,
           runSpacing: 8,
@@ -420,11 +534,12 @@ class _ActionBar extends StatelessWidget {
                     ),
             if (busy)
               const Padding(
-                padding: EdgeInsets.all(8),
+                padding: EdgeInsets.all(AppSpacing.sm),
                 child: SizedBox(
-                    width: 20,
-                    height: 20,
-                    child: CircularProgressIndicator(strokeWidth: 2)),
+                  width: 20,
+                  height: 20,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                ),
               ),
           ],
         ),
@@ -453,11 +568,11 @@ class _TicketRecordsState extends State<_TicketRecords> {
     final theme = Theme.of(context);
     return Card(
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(AppSpacing.lg),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const _SectionTitle('Work records'),
+            _SectionTitle(context.l10n.workRecords),
             FutureBuilder<List<MaintenanceRecord>>(
               future: _future,
               builder: (context, snap) {
@@ -466,28 +581,38 @@ class _TicketRecordsState extends State<_TicketRecords> {
                 }
                 if (snap.hasError) {
                   final e = snap.error;
-                  return Text(e is Failure ? e.message : 'Unable to load records.');
+                  return Text(
+                    e is Failure ? e.message : context.l10n.loadRecordsFailed,
+                  );
                 }
                 final list = snap.data!;
                 if (list.isEmpty) {
-                  return Text('No work recorded yet.',
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant));
-                }
-                return Column(children: [
-                  for (final r in list)
-                    ListTile(
-                      contentPadding: EdgeInsets.zero,
-                      leading: const Icon(Icons.build_outlined),
-                      title: Text('${r.type.label} - ${r.performedBy.name}'),
-                      subtitle: Text(
-                          '${formatDateTime(r.performedAt)}'
-                          '${r.parts.isEmpty ? '' : ' - ${r.parts.length} part(s)'}'),
-                      trailing: const Icon(Icons.chevron_right),
-                      onTap: () =>
-                          context.push(AppRoutes.maintenanceRecordPath(r.id)),
+                  return Text(
+                    context.l10n.noWorkYet,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
                     ),
-                ]);
+                  );
+                }
+                return Column(
+                  children: [
+                    for (final r in list)
+                      ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        leading: const Icon(Icons.build_outlined),
+                        title: Text(
+                          '${r.type.labelOf(context)} - ${r.performedBy.name}',
+                        ),
+                        subtitle: Text(
+                          '${formatDateTime(r.performedAt)}'
+                          '${r.parts.isEmpty ? '' : context.l10n.partsCount('${r.parts.length}')}',
+                        ),
+                        trailing: const Icon(Icons.chevron_right),
+                        onTap: () =>
+                            context.push(AppRoutes.maintenanceRecordPath(r.id)),
+                      ),
+                  ],
+                );
               },
             ),
           ],
@@ -518,7 +643,7 @@ class _TicketBody extends StatelessWidget {
     final updates = [...ticket.updates]..sort((a, b) => b.at.compareTo(a.at));
 
     return ListView(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(AppSpacing.lg),
       children: [
         Center(
           child: ConstrainedBox(
@@ -533,18 +658,31 @@ class _TicketBody extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(ticket.number,
-                            style: theme.textTheme.titleLarge
-                                ?.copyWith(fontWeight: FontWeight.w700)),
-                        const SizedBox(height: 4),
-                        Text('Reported ${formatDateTime(ticket.createdAt)}',
-                            style: theme.textTheme.bodyMedium
-                                ?.copyWith(color: scheme.onSurfaceVariant)),
+                        Text(
+                          ticket.number,
+                          style: theme.textTheme.titleLarge?.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(height: AppSpacing.xs),
+                        Text(
+                          context.l10n.reportedAt(
+                            formatDateTime(ticket.createdAt),
+                          ),
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ),
                         if (ticket.resolvedAt != null)
-                          Text('Resolved ${formatDateTime(ticket.resolvedAt!)}',
-                              style: theme.textTheme.bodyMedium
-                                  ?.copyWith(color: scheme.onSurfaceVariant)),
-                        const SizedBox(height: 12),
+                          Text(
+                            context.l10n.resolvedAt(
+                              formatDateTime(ticket.resolvedAt!),
+                            ),
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              color: scheme.onSurfaceVariant,
+                            ),
+                          ),
+                        const SizedBox(height: AppSpacing.md),
                         Wrap(
                           spacing: 8,
                           runSpacing: 8,
@@ -554,64 +692,76 @@ class _TicketBody extends StatelessWidget {
                           ],
                         ),
                         if (ticket.reportedBy case final r?) ...[
-                          const SizedBox(height: 12),
-                          Text('Reported by ${r.name}',
-                              style: theme.textTheme.bodyMedium),
+                          const SizedBox(height: AppSpacing.md),
+                          Text(
+                            context.l10n.reportedBy(r.name),
+                            style: theme.textTheme.bodyMedium,
+                          ),
                         ],
                         if (ticket.assignees.isNotEmpty) ...[
-                          const SizedBox(height: 4),
+                          const SizedBox(height: AppSpacing.xs),
                           Text(
-                              'Assigned to ${ticket.assignees.map((a) => a.name).join(', ')}',
-                              style: theme.textTheme.bodyMedium),
+                            context.l10n.assignedToNames(
+                              ticket.assignees.map((a) => a.name).join(', '),
+                            ),
+                            style: theme.textTheme.bodyMedium,
+                          ),
                         ],
                       ],
                     ),
                   ),
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: AppSpacing.md),
                 if (actions case final bar?) ...[
                   bar,
-                  const SizedBox(height: 12),
+                  const SizedBox(height: AppSpacing.md),
                 ],
                 // Device (tap to open its overview)
                 Card(
                   child: ListTile(
                     leading: const Icon(Icons.monitor_heart_outlined),
                     title: Text(ticket.deviceName),
-                    subtitle: Text('Device code: ${ticket.deviceCode}'),
+                    subtitle: Text(
+                      context.l10n.deviceCodeLine(ticket.deviceCode),
+                    ),
                     trailing: const Icon(Icons.chevron_right),
                     onTap: () =>
                         context.push(AppRoutes.devicePath(ticket.deviceId)),
                   ),
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: AppSpacing.md),
                 // Problem
                 Card(
                   child: Padding(
-                    padding: const EdgeInsets.all(16),
+                    padding: const EdgeInsets.all(AppSpacing.lg),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const _SectionTitle('Problem'),
-                        Text(ticket.category.label,
-                            style: theme.textTheme.labelLarge
-                                ?.copyWith(color: scheme.primary)),
-                        const SizedBox(height: 6),
-                        Text(ticket.description,
-                            style: theme.textTheme.bodyLarge),
+                        _SectionTitle(context.l10n.problem),
+                        Text(
+                          ticket.category.labelOf(context),
+                          style: theme.textTheme.labelLarge?.copyWith(
+                            color: scheme.primary,
+                          ),
+                        ),
+                        const SizedBox(height: AppSpacing.sm),
+                        Text(
+                          ticket.description,
+                          style: theme.textTheme.bodyLarge,
+                        ),
                       ],
                     ),
                   ),
                 ),
                 if (ticket.attachments.isNotEmpty) ...[
-                  const SizedBox(height: 12),
+                  const SizedBox(height: AppSpacing.md),
                   Card(
                     child: Padding(
-                      padding: const EdgeInsets.all(16),
+                      padding: const EdgeInsets.all(AppSpacing.lg),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const _SectionTitle('Attachments'),
+                          _SectionTitle(context.l10n.attachments),
                           Wrap(
                             spacing: 8,
                             runSpacing: 8,
@@ -625,23 +775,26 @@ class _TicketBody extends StatelessWidget {
                     ),
                   ),
                 ],
-                const SizedBox(height: 12),
+                const SizedBox(height: AppSpacing.md),
                 if (records case final r?) ...[
                   r,
-                  const SizedBox(height: 12),
+                  const SizedBox(height: AppSpacing.md),
                 ],
                 // Updates / history (newest first)
                 Card(
                   child: Padding(
-                    padding: const EdgeInsets.all(16),
+                    padding: const EdgeInsets.all(AppSpacing.lg),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const _SectionTitle('Updates'),
+                        _SectionTitle(context.l10n.updates),
                         if (updates.isEmpty)
-                          Text('No updates yet.',
-                              style: theme.textTheme.bodyMedium
-                                  ?.copyWith(color: scheme.onSurfaceVariant))
+                          Text(
+                            context.l10n.noUpdates,
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              color: scheme.onSurfaceVariant,
+                            ),
+                          )
                         else
                           for (var i = 0; i < updates.length; i++)
                             _UpdateRow(
@@ -654,7 +807,7 @@ class _TicketBody extends StatelessWidget {
                   ),
                 ),
                 if (onCancel != null) ...[
-                  const SizedBox(height: 16),
+                  const SizedBox(height: AppSpacing.lg),
                   OutlinedButton.icon(
                     style: OutlinedButton.styleFrom(
                       foregroundColor: scheme.error,
@@ -664,22 +817,24 @@ class _TicketBody extends StatelessWidget {
                         ? const SizedBox(
                             width: 18,
                             height: 18,
-                            child: CircularProgressIndicator(strokeWidth: 2))
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
                         : const Icon(Icons.cancel_outlined),
-                    label: const Text('Cancel ticket'),
+                    label: Text(context.l10n.cancelTicket),
                     onPressed: cancelling ? null : onCancel,
                   ),
                 ],
                 if (records == null) ...[
-                const SizedBox(height: 16),
-                Text(
-                  'You can follow this ticket here. The biomedical team will update its status.',
-                  textAlign: TextAlign.center,
-                  style: theme.textTheme.bodySmall
-                      ?.copyWith(color: scheme.onSurfaceVariant),
-                ),
+                  const SizedBox(height: AppSpacing.lg),
+                  Text(
+                    context.l10n.followTicket,
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
                 ],
-                const SizedBox(height: 16),
+                const SizedBox(height: AppSpacing.lg),
               ],
             ),
           ),
@@ -696,12 +851,12 @@ class _SectionTitle extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: Text(text,
-          style: Theme.of(context)
-              .textTheme
-              .titleSmall
-              ?.copyWith(fontWeight: FontWeight.w700)),
+      padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+      child: Text(
+        text,
+        style: Theme.of(context).textTheme.titleSmall
+            ?.copyWith(fontWeight: FontWeight.w700),
+      ),
     );
   }
 }
@@ -728,7 +883,7 @@ class _UpdateRow extends StatelessWidget {
             width: 20,
             child: Column(
               children: [
-                const SizedBox(height: 4),
+                const SizedBox(height: AppSpacing.xs),
                 Container(
                   width: 12,
                   height: 12,
@@ -744,22 +899,28 @@ class _UpdateRow extends StatelessWidget {
               ],
             ),
           ),
-          const SizedBox(width: 12),
+          const SizedBox(width: AppSpacing.md),
           Expanded(
             child: Padding(
-              padding: EdgeInsets.only(bottom: isLast ? 0 : 16),
+              padding: EdgeInsets.only(bottom: isLast ? 0 : AppSpacing.lg),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(update.status.label,
-                      style: theme.textTheme.titleSmall
-                          ?.copyWith(fontWeight: FontWeight.w600)),
+                  Text(
+                    update.status.labelOf(context),
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
                   const SizedBox(height: 2),
                   Text(update.message, style: theme.textTheme.bodyMedium),
                   const SizedBox(height: 2),
-                  Text(formatDateTime(update.at),
-                      style: theme.textTheme.bodySmall
-                          ?.copyWith(color: scheme.onSurfaceVariant)),
+                  Text(
+                    formatDateTime(update.at),
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -785,15 +946,17 @@ class _AttachmentThumb extends StatelessWidget {
               child: InteractiveViewer(
                 child: Center(
                   child: AuthenticatedImage(
-                      url: attachment.fileUrl, fit: BoxFit.contain),
+                    url: attachment.fileUrl,
+                    fit: BoxFit.contain,
+                  ),
                 ),
               ),
             ),
-            Positioned(
+            PositionedDirectional(
               top: 4,
-              right: 4,
+              end: 4,
               child: IconButton(
-                tooltip: 'Close',
+                tooltip: context.l10n.close,
                 icon: const Icon(Icons.close),
                 onPressed: () => Navigator.of(dialogContext).pop(),
               ),
@@ -808,16 +971,19 @@ class _AttachmentThumb extends StatelessWidget {
   Widget build(BuildContext context) {
     return Semantics(
       button: true,
-      label: 'Open photo ${attachment.fileName}',
+      label: context.l10n.openPhoto(attachment.fileName),
       child: InkWell(
         onTap: () => _open(context),
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(AppRadius.input),
         child: ClipRRect(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(AppRadius.input),
           child: SizedBox(
             width: 84,
             height: 84,
-            child: AuthenticatedImage(url: attachment.fileUrl, fit: BoxFit.cover),
+            child: AuthenticatedImage(
+              url: attachment.fileUrl,
+              fit: BoxFit.cover,
+            ),
           ),
         ),
       ),

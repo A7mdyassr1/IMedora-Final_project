@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import '../errors/failures.dart';
 import '../network/paged_result.dart';
 import 'state_views.dart';
+import '../../core/theme/app_tokens.dart';
+import '../../l10n/l10n.dart';
 
 /// A backend list page by page: infinite scroll, pull to refresh, and the
 /// loading / empty / error / forbidden / not-found states.
@@ -14,7 +16,12 @@ class PagedListView<T> extends StatefulWidget {
     required this.emptyMessage,
     this.emptyIcon = Icons.inbox_outlined,
     this.pageSize = 20,
-    this.padding = const EdgeInsets.fromLTRB(12, 8, 12, 24),
+    this.padding = const EdgeInsets.fromLTRB(
+      AppSpacing.md,
+      AppSpacing.sm,
+      AppSpacing.md,
+      AppSpacing.xl,
+    ),
   });
 
   final Future<PagedResult<T>> Function(int page, int pageSize) load;
@@ -82,7 +89,7 @@ class PagedListViewState<T> extends State<PagedListView<T>> {
     } catch (e) {
       if (!mounted || id != _requestId) return;
       setState(() {
-        _error = e is Failure ? e : const Failure('Unable to load this list.');
+        _error = e is Failure ? e : Failure(context.l10n.loadListFailed);
         _loading = false;
       });
     }
@@ -97,9 +104,10 @@ class PagedListViewState<T> extends State<PagedListView<T>> {
         return EmptyView(icon: Icons.lock_outline, message: error.message);
       }
       if (error is NotFoundFailure) {
-        return const EmptyView(
-            icon: Icons.search_off,
-            message: 'Not found or not available to you.');
+        return EmptyView(
+          icon: Icons.search_off,
+          message: context.l10n.msgNotAvailable,
+        );
       }
       if (error != null) {
         return ErrorView(message: error.message, onRetry: reload);
@@ -109,7 +117,7 @@ class PagedListViewState<T> extends State<PagedListView<T>> {
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
           children: [
-            const SizedBox(height: 48),
+            const SizedBox(height: AppSpacing.xxxl),
             EmptyView(icon: widget.emptyIcon, message: widget.emptyMessage),
           ],
         ),
@@ -126,7 +134,7 @@ class PagedListViewState<T> extends State<PagedListView<T>> {
           if (i < _items.length) return widget.itemBuilder(context, _items[i]);
           if (_loading) {
             return const Padding(
-              padding: EdgeInsets.all(16),
+              padding: EdgeInsets.all(AppSpacing.lg),
               child: Center(child: CircularProgressIndicator()),
             );
           }
@@ -135,11 +143,13 @@ class PagedListViewState<T> extends State<PagedListView<T>> {
               child: TextButton.icon(
                 onPressed: _loadNext,
                 icon: const Icon(Icons.refresh),
-                label: Text('${error.message} Try again'),
+                label: Text(
+                  context.l10n.errorTryAgain(context.l10n.msg(error.message)),
+                ),
               ),
             );
           }
-          return const SizedBox(height: 8);
+          return const SizedBox(height: AppSpacing.sm);
         },
       ),
     );

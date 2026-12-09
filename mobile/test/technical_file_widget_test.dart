@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:imedora_mobile/l10n/l10n.dart';
 import 'package:imedora_mobile/features/auth/data/mock_auth_repository.dart';
 import 'package:imedora_mobile/features/auth/presentation/auth_controller.dart';
 import 'package:imedora_mobile/features/devices/data/mock_device_repository.dart';
@@ -33,22 +34,36 @@ void main() {
     final devices = MockDeviceRepository()..currentRole = () => u.role;
     final tickets = MockTicketRepository(devices)..currentReporter = () => me;
     quality = MockQualityRepository()..currentUser = () => me;
-    final router = GoRouter(initialLocation: '/t', routes: [
-      GoRoute(
+    final router = GoRouter(
+      initialLocation: '/t',
+      routes: [
+        GoRoute(
           path: '/t',
-          builder: (_, _) => const DeviceTechnicalScreen(deviceId: _dev1)),
-    ]);
-    await tester.pumpWidget(MultiProvider(
-      providers: [
-        ChangeNotifierProvider<AuthController>.value(value: auth),
-        Provider<DeviceRepository>.value(value: devices),
-        Provider<MaintenanceRepository>.value(
-            value: MockMaintenanceRepository(
-                devices, tickets, MockInventoryRepository())),
-        Provider<QualityRepository>.value(value: quality),
+          builder: (_, _) => const DeviceTechnicalScreen(deviceId: _dev1),
+        ),
       ],
-      child: MaterialApp.router(routerConfig: router),
-    ));
+    );
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider<AuthController>.value(value: auth),
+          Provider<DeviceRepository>.value(value: devices),
+          Provider<MaintenanceRepository>.value(
+            value: MockMaintenanceRepository(
+              devices,
+              tickets,
+              MockInventoryRepository(),
+            ),
+          ),
+          Provider<QualityRepository>.value(value: quality),
+        ],
+        child: MaterialApp.router(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          routerConfig: router,
+        ),
+      ),
+    );
     await tester.pump(const Duration(seconds: 1));
   }
 
@@ -84,8 +99,9 @@ void main() {
     await tester.pump(const Duration(seconds: 5));
   });
 
-  testWidgets('technician reads the file without write buttons',
-      (tester) async {
+  testWidgets('technician reads the file without write buttons', (
+    tester,
+  ) async {
     await pumpAs(tester, 'tech@imedora.local');
     await tester.ensureVisible(find.text('QA'));
     await tester.pump();

@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 
+import '../../core/theme/app_tokens.dart';
+import '../../l10n/l10n.dart';
+
 /// Shared Loading / Error / Empty views, used by every data-driven screen.
 
 class LoadingView extends StatelessWidget {
-  const LoadingView({super.key, this.message = 'Loading...'});
-  final String message;
+  const LoadingView({super.key, this.message});
+  final String? message;
 
   @override
   Widget build(BuildContext context) {
@@ -13,8 +16,8 @@ class LoadingView extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           const CircularProgressIndicator(),
-          const SizedBox(height: 16),
-          Text(message),
+          const SizedBox(height: AppSpacing.lg),
+          Text(message ?? context.l10n.loading),
         ],
       ),
     );
@@ -31,19 +34,19 @@ class ErrorView extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     return Center(
       child: Padding(
-        padding: const EdgeInsets.all(24),
+        padding: const EdgeInsets.all(AppSpacing.xl),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             Icon(Icons.error_outline, size: 48, color: scheme.error),
-            const SizedBox(height: 12),
-            Text(message, textAlign: TextAlign.center),
+            const SizedBox(height: AppSpacing.md),
+            Text(context.l10n.msg(message), textAlign: TextAlign.center),
             if (onRetry != null) ...[
-              const SizedBox(height: 16),
+              const SizedBox(height: AppSpacing.lg),
               FilledButton.tonal(
                 style: FilledButton.styleFrom(minimumSize: const Size(160, 48)),
                 onPressed: onRetry,
-                child: const Text('Try again'),
+                child: Text(context.l10n.tryAgain),
               ),
             ],
           ],
@@ -67,15 +70,17 @@ class EmptyView extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     return Center(
       child: Padding(
-        padding: const EdgeInsets.all(24),
+        padding: const EdgeInsets.all(AppSpacing.xl),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             Icon(icon, size: 48, color: scheme.onSurfaceVariant),
-            const SizedBox(height: 12),
-            Text(message,
-                textAlign: TextAlign.center,
-                style: TextStyle(color: scheme.onSurfaceVariant)),
+            const SizedBox(height: AppSpacing.md),
+            Text(
+              message,
+              textAlign: TextAlign.center,
+              style: TextStyle(color: scheme.onSurfaceVariant),
+            ),
           ],
         ),
       ),

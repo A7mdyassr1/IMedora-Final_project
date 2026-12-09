@@ -7,6 +7,8 @@ import '../../devices/domain/device_repository.dart';
 import '../domain/ai_assistant_service.dart';
 import '../domain/chat_message.dart';
 import 'ai_chat_controller.dart';
+import '../../../core/theme/app_tokens.dart';
+import '../../../l10n/l10n.dart';
 
 /// Used twice: as the "AI" tab (general chat) and, via /assistant?deviceId=...,
 /// as a full-screen chat about one device ("Ask AI" on Device Overview).
@@ -19,7 +21,8 @@ class AiAssistantScreen extends StatefulWidget {
 }
 
 class _AiAssistantScreenState extends State<AiAssistantScreen> {
-  late final AiChatController _chat;
+  AiChatController? _chatOrNull;
+  AiChatController get _chat => _chatOrNull!;
   final _inputCtrl = TextEditingController();
   final _scroll = ScrollController();
   Device? _device;
@@ -27,12 +30,19 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
   @override
   void initState() {
     super.initState();
-    _chat = AiChatController(
-      context.read<AiAssistantService>(),
-      deviceId: widget.deviceId,
-    )..addListener(_scrollToBottom);
     final id = widget.deviceId;
     if (id != null) _loadDevice(id);
+  }
+
+  /// Created here (not in initState) so the chat texts use the app language.
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _chatOrNull ??= AiChatController(
+      context.read<AiAssistantService>(),
+      deviceId: widget.deviceId,
+      l10n: context.l10n,
+    )..addListener(_scrollToBottom);
   }
 
   @override
@@ -77,10 +87,14 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: Text(widget.deviceId != null ? 'Ask AI' : 'AI Assistant'),
+        title: Text(
+          widget.deviceId != null
+              ? context.l10n.askAi
+              : context.l10n.aiAssistant,
+        ),
         actions: [
           IconButton(
-            tooltip: 'New chat',
+            tooltip: context.l10n.newChat,
             icon: const Icon(Icons.refresh),
             onPressed: _chat.reset,
           ),
@@ -91,7 +105,8 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
         builder: (context, _) {
           final messages = _chat.messages;
           final last = messages.last;
-          final showFollowUps = last.role == ChatRole.assistant &&
+          final showFollowUps =
+              last.role == ChatRole.assistant &&
               !_chat.isLoading &&
               _chat.error == null &&
               last.followUps.isNotEmpty;
@@ -105,7 +120,7 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
                     constraints: const BoxConstraints(maxWidth: 720),
                     child: ListView(
                       controller: _scroll,
-                      padding: const EdgeInsets.all(16),
+                      padding: const EdgeInsets.all(AppSpacing.lg),
                       children: [
                         const _DisclaimerBanner(),
                         if (_device != null) _DeviceChip(device: _device!),
@@ -119,9 +134,9 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
                         if (_chat.error != null)
                           _ErrorBubble(
                             title: _chat.unavailable
-                                ? 'The assistant is unavailable right now'
+                                ? context.l10n.aiUnavailable
                                 : null,
-                            message: _chat.error!,
+                            message: context.l10n.msg(_chat.error!),
                             onRetry: _chat.canSend ? _chat.retry : null,
                           ),
                       ],
@@ -151,19 +166,21 @@ class _DisclaimerBanner extends StatelessWidget {
     return Card(
       color: scheme.secondaryContainer,
       child: Padding(
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.all(AppSpacing.md),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Icon(Icons.info_outline, size: 20, color: scheme.onSecondaryContainer),
-            const SizedBox(width: 10),
+            Icon(
+              Icons.info_outline,
+              size: 20,
+              color: scheme.onSecondaryContainer,
+            ),
+            const SizedBox(width: AppSpacing.md),
             Expanded(
               child: Text(
                 "Informational only. I can't replace biomedical engineers or "
                 "technicians. In an emergency, follow your hospital's procedures.",
-                style: Theme.of(context)
-                    .textTheme
-                    .bodySmall
+                style: Theme.of(context).textTheme.bodySmall
                     ?.copyWith(color: scheme.onSecondaryContainer),
               ),
             ),
@@ -181,12 +198,12 @@ class _DeviceChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.only(bottom: AppSpacing.sm),
       child: Align(
-        alignment: Alignment.centerLeft,
+        alignment: AlignmentDirectional.centerStart,
         child: Chip(
           avatar: const Icon(Icons.monitor_heart_outlined, size: 18),
-          label: Text('About: ${device.name} (${device.deviceCode})'),
+          label: Text(context.l10n.aboutDevice(device.name, device.deviceCode)),
         ),
       ),
     );
@@ -202,8 +219,11 @@ class _AssistantAvatar extends StatelessWidget {
     return CircleAvatar(
       radius: 16,
       backgroundColor: scheme.primaryContainer,
-      child: Icon(Icons.smart_toy_outlined,
-          size: 18, color: scheme.onPrimaryContainer),
+      child: Icon(
+        Icons.smart_toy_outlined,
+        size: 18,
+        color: scheme.onPrimaryContainer,
+      ),
     );
   }
 }
@@ -220,23 +240,30 @@ class _MessageBubble extends StatelessWidget {
     final fg = isUser ? scheme.onPrimary : scheme.onSurface;
 
     return Semantics(
-      label: '${isUser ? 'You' : 'Assistant'}: ${message.text}'
+      label:
+          '${isUser ? context.l10n.you : context.l10n.assistant}: ${message.text}'
           '${message.notice != null ? '. ${message.notice}' : ''}',
       child: ExcludeSemantics(
         child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 6),
+          padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
           child: Row(
-            mainAxisAlignment:
-                isUser ? MainAxisAlignment.end : MainAxisAlignment.start,
+            mainAxisAlignment: isUser
+                ? MainAxisAlignment.end
+                : MainAxisAlignment.start,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              if (!isUser) ...[const _AssistantAvatar(), const SizedBox(width: 8)],
+              if (!isUser) ...[
+                const _AssistantAvatar(),
+                const SizedBox(width: AppSpacing.sm),
+              ],
               Flexible(
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 520),
                   child: Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.md,
+                      vertical: AppSpacing.md,
+                    ),
                     decoration: BoxDecoration(
                       color: bg,
                       borderRadius: BorderRadius.only(
@@ -251,22 +278,24 @@ class _MessageBubble extends StatelessWidget {
                       children: [
                         Text(message.text, style: TextStyle(color: fg)),
                         if (message.notice != null) ...[
-                          const SizedBox(height: 6),
+                          const SizedBox(height: AppSpacing.sm),
                           Row(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Icon(Icons.info_outline,
-                                  size: 14, color: scheme.onSurfaceVariant),
-                              const SizedBox(width: 4),
+                              Icon(
+                                Icons.info_outline,
+                                size: 14,
+                                color: scheme.onSurfaceVariant,
+                              ),
+                              const SizedBox(width: AppSpacing.xs),
                               Expanded(
                                 child: Text(
                                   message.notice!,
-                                  style: Theme.of(context)
-                                      .textTheme
-                                      .bodySmall
+                                  style: Theme.of(context).textTheme.bodySmall
                                       ?.copyWith(
-                                          color: scheme.onSurfaceVariant,
-                                          fontStyle: FontStyle.italic),
+                                        color: scheme.onSurfaceVariant,
+                                        fontStyle: FontStyle.italic,
+                                      ),
                                 ),
                               ),
                             ],
@@ -293,7 +322,11 @@ class _FollowUps extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.only(left: 40, top: 6, bottom: 6),
+      padding: const EdgeInsetsDirectional.only(
+        start: 40,
+        top: AppSpacing.sm,
+        bottom: AppSpacing.sm,
+      ),
       child: Wrap(
         spacing: 8,
         runSpacing: 8,
@@ -313,20 +346,23 @@ class _TypingBubble extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return Semantics(
-      label: 'Assistant is typing',
+      label: context.l10n.assistantTyping,
       child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 6),
+        padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
         child: Row(
           children: [
             const _AssistantAvatar(),
-            const SizedBox(width: 8),
+            const SizedBox(width: AppSpacing.sm),
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.md,
+                vertical: AppSpacing.md,
+              ),
               decoration: BoxDecoration(
                 color: scheme.surfaceContainerHigh,
-                borderRadius: BorderRadius.circular(16),
+                borderRadius: BorderRadius.circular(AppRadius.card),
               ),
-              child: const Row(
+              child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   SizedBox(
@@ -334,8 +370,8 @@ class _TypingBubble extends StatelessWidget {
                     height: 16,
                     child: CircularProgressIndicator(strokeWidth: 2),
                   ),
-                  SizedBox(width: 10),
-                  Text('Thinking...'),
+                  SizedBox(width: AppSpacing.md),
+                  Text(context.l10n.thinking),
                 ],
               ),
             ),
@@ -347,7 +383,11 @@ class _TypingBubble extends StatelessWidget {
 }
 
 class _ErrorBubble extends StatelessWidget {
-  const _ErrorBubble({this.title, required this.message, required this.onRetry});
+  const _ErrorBubble({
+    this.title,
+    required this.message,
+    required this.onRetry,
+  });
   final String? title;
   final String message;
 
@@ -358,38 +398,43 @@ class _ErrorBubble extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 6),
+      padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
       child: Container(
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.all(AppSpacing.md),
         decoration: BoxDecoration(
           color: scheme.errorContainer,
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(AppRadius.input),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             if (title != null)
               Padding(
-                padding: const EdgeInsets.only(bottom: 4),
-                child: Text(title!,
-                    style: TextStyle(
-                        color: scheme.onErrorContainer,
-                        fontWeight: FontWeight.w700)),
+                padding: const EdgeInsets.only(bottom: AppSpacing.xs),
+                child: Text(
+                  title!,
+                  style: TextStyle(
+                    color: scheme.onErrorContainer,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
               ),
             Row(
               children: [
                 Icon(Icons.error_outline, color: scheme.onErrorContainer),
-                const SizedBox(width: 8),
+                const SizedBox(width: AppSpacing.sm),
                 Expanded(
-                  child: Text(message,
-                      style: TextStyle(color: scheme.onErrorContainer)),
+                  child: Text(
+                    message,
+                    style: TextStyle(color: scheme.onErrorContainer),
+                  ),
                 ),
               ],
             ),
             TextButton.icon(
               onPressed: onRetry,
               icon: const Icon(Icons.refresh),
-              label: const Text('Try again'),
+              label: Text(context.l10n.tryAgain),
             ),
           ],
         ),
@@ -419,7 +464,12 @@ class _InputBar extends StatelessWidget {
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 720),
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.md,
+                AppSpacing.md,
+                AppSpacing.md,
+                AppSpacing.sm,
+              ),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -436,17 +486,17 @@ class _InputBar extends StatelessWidget {
                           onSubmitted: (_) => onSend(),
                           maxLength: 2000, // backend AI_QUESTION_MAX_CHARS
                           maxLengthEnforcement: MaxLengthEnforcement.enforced,
-                          decoration: const InputDecoration(
-                            hintText: 'Ask a question...',
+                          decoration: InputDecoration(
+                            hintText: context.l10n.askQuestion,
                             counterText: '',
                           ),
                         ),
                       ),
-                      const SizedBox(width: 8),
+                      const SizedBox(width: AppSpacing.sm),
                       ValueListenableBuilder<TextEditingValue>(
                         valueListenable: controller,
                         builder: (context, value, _) => IconButton.filled(
-                          tooltip: 'Send',
+                          tooltip: context.l10n.send,
                           onPressed: (busy || value.text.trim().isEmpty)
                               ? null
                               : onSend,
@@ -455,12 +505,13 @@ class _InputBar extends StatelessWidget {
                       ),
                     ],
                   ),
-                  const SizedBox(height: 6),
+                  const SizedBox(height: AppSpacing.sm),
                   Text(
-                    'Informational only. Not a replacement for biomedical engineers.',
+                    context.l10n.aiDisclaimer,
                     textAlign: TextAlign.center,
-                    style: theme.textTheme.bodySmall
-                        ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
                   ),
                 ],
               ),

@@ -10,7 +10,7 @@ import '../domain/settings_repository.dart';
 /// swapped for shared_preferences without touching the rest of the app.
 class LocalSettingsRepository implements SettingsRepository {
   LocalSettingsRepository({FlutterSecureStorage? storage})
-      : _storage = storage ?? const FlutterSecureStorage();
+    : _storage = storage ?? const FlutterSecureStorage();
 
   static const _key = 'imedora_app_settings';
   final FlutterSecureStorage _storage;
@@ -28,6 +28,10 @@ class LocalSettingsRepository implements SettingsRepository {
         ),
         ticketUpdates: m['ticketUpdates'] as bool? ?? true,
         deviceAlerts: m['deviceAlerts'] as bool? ?? true,
+        language: AppLanguage.values.firstWhere(
+          (l) => l.name == m['language'],
+          orElse: () => AppLanguage.system,
+        ),
       );
     } catch (_) {
       return const AppSettings();
@@ -36,11 +40,12 @@ class LocalSettingsRepository implements SettingsRepository {
 
   @override
   Future<void> save(AppSettings settings) => _storage.write(
-        key: _key,
-        value: jsonEncode({
-          'theme': settings.themeMode.name,
-          'ticketUpdates': settings.ticketUpdates,
-          'deviceAlerts': settings.deviceAlerts,
-        }),
-      );
+    key: _key,
+    value: jsonEncode({
+      'theme': settings.themeMode.name,
+      'ticketUpdates': settings.ticketUpdates,
+      'deviceAlerts': settings.deviceAlerts,
+      'language': settings.language.name,
+    }),
+  );
 }

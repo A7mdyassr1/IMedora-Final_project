@@ -17,16 +17,19 @@ import 'package:imedora_mobile/features/tickets/data/mock_ticket_repository.dart
 
 import 'test_fakes.dart';
 
-List<String> _labels(UserRole r) =>
-    [for (final d in destinationsFor(r)) d.label];
+List<String> _labels(UserRole r) => [
+  for (final d in destinationsFor(r)) d.label,
+];
 
 void main() {
   group('UserRole', () {
     test('parses backend roles; unknown gets the least rights', () {
       expect(UserRole.fromApi('department_user'), UserRole.departmentUser);
       expect(UserRole.fromApi('technician'), UserRole.technician);
-      expect(UserRole.fromApi('biomedical_engineer'),
-          UserRole.biomedicalEngineer);
+      expect(
+        UserRole.fromApi('biomedical_engineer'),
+        UserRole.biomedicalEngineer,
+      );
       expect(UserRole.fromApi('admin'), UserRole.admin);
       expect(UserRole.fromApi('superuser'), UserRole.unknown);
       expect(UserRole.fromApi(null), UserRole.unknown);
@@ -39,17 +42,27 @@ void main() {
 
   group('destinations', () {
     test('clinical staff keep the original bar', () {
-      expect(_labels(UserRole.departmentUser),
-          ['Home', 'Scan', 'Tickets', 'AI', 'Profile']);
-      expect(_labels(UserRole.unknown),
-          ['Home', 'Scan', 'Tickets', 'AI', 'Profile']);
+      expect(_labels(UserRole.departmentUser), [
+        'Home',
+        'Scan',
+        'Tickets',
+        'AI',
+        'Profile',
+      ]);
+      expect(_labels(UserRole.unknown), [
+        'Home',
+        'Scan',
+        'Tickets',
+        'AI',
+        'Profile',
+      ]);
     });
 
     test('technical staff get Devices', () {
       for (final r in [
         UserRole.technician,
         UserRole.biomedicalEngineer,
-        UserRole.admin
+        UserRole.admin,
       ]) {
         expect(_labels(r), ['Home', 'Scan', 'Tickets', 'Devices', 'Profile']);
       }
@@ -76,18 +89,24 @@ void main() {
       final devices = MockDeviceRepository();
       final tickets = MockTicketRepository(devices);
       final inventory = MockInventoryRepository();
-      await tester.pumpWidget(ImedoraApp(
-        authController: auth,
-        deviceRepository: devices,
-        ticketRepository: tickets,
-        notificationRepository: MockNotificationRepository(),
-        aiAssistantService: MockAiAssistantService(devices, tickets),
-        settingsController: SettingsController(MemorySettingsRepository()),
-        ticketWorkflowRepository: tickets,
-        maintenanceRepository: MockMaintenanceRepository(devices, tickets, inventory),
-        inventoryRepository: inventory,
-        qualityRepository: MockQualityRepository(),
-      ));
+      await tester.pumpWidget(
+        ImedoraApp(
+          authController: auth,
+          deviceRepository: devices,
+          ticketRepository: tickets,
+          notificationRepository: MockNotificationRepository(),
+          aiAssistantService: MockAiAssistantService(devices, tickets),
+          settingsController: SettingsController(MemorySettingsRepository()),
+          ticketWorkflowRepository: tickets,
+          maintenanceRepository: MockMaintenanceRepository(
+            devices,
+            tickets,
+            inventory,
+          ),
+          inventoryRepository: inventory,
+          qualityRepository: MockQualityRepository(),
+        ),
+      );
       // Let the mock repositories' simulated latency finish.
       await tester.pump(const Duration(seconds: 1));
       await tester.pump(const Duration(seconds: 1));
@@ -97,7 +116,7 @@ void main() {
       await pumpAs(tester, 'demo@imedora.local');
       expect(find.text('AI'), findsOneWidget);
       expect(find.text('Devices'), findsNothing);
-      expect(find.text('My Tickets'), findsOneWidget); // quick action
+      expect(find.text('My tickets'), findsOneWidget); // quick action
     });
 
     testWidgets('technician: Devices tab, no AI tab', (tester) async {
@@ -105,7 +124,7 @@ void main() {
       expect(find.text('AI'), findsNothing);
       expect(find.text('Devices'), findsWidgets);
       expect(find.text('Assigned to me'), findsOneWidget);
-      expect(find.text('Due Work'), findsOneWidget); // quick action
+      expect(find.text('Due work'), findsOneWidget); // quick action
       // No department for technical staff: no " - null" in the header.
       expect(find.textContaining('null'), findsNothing);
     });
