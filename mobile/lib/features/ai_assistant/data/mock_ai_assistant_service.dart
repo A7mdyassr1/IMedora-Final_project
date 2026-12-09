@@ -31,28 +31,50 @@ class MockAiAssistantService implements AiAssistantService {
     if (q.contains('test error')) {
       throw const NetworkFailure('The assistant is not reachable right now.');
     }
-    if (_has(q, ['dose', 'dosage', 'diagnos', 'prescri', 'treatment', 'medication', 'symptom'])) {
+    if (_has(q, [
+      'dose',
+      'dosage',
+      'diagnos',
+      'prescri',
+      'treatment',
+      'medication',
+      'symptom',
+    ])) {
       return const AiReply(
-        text: "I can't help with clinical or treatment questions. Please ask a "
+        text:
+            "I can't help with clinical or treatment questions. Please ask a "
             "clinician or follow your hospital's clinical guidelines.\n\n"
             'I can help with device status, service history, and reporting problems.',
         followUps: _defaultFollowUps,
       );
     }
-    if (_has(q, ['how can i report', 'how do i report', 'report a problem', 'report an issue'])) {
+    if (_has(q, [
+      'how can i report',
+      'how do i report',
+      'report a problem',
+      'report an issue',
+    ])) {
       return const AiReply(
-        text: 'To report a problem:\n'
+        text:
+            'To report a problem:\n'
             '1. Scan the device QR code (or open the device from Scan).\n'
-            '2. Tap Report Problem.\n'
+            '2. Tap Report problem.\n'
             "3. Choose what's wrong and describe it. Add a photo if it helps.\n"
             '4. Tap Submit report.\n\n'
-            "You'll get a ticket number and can follow its progress in My Tickets.",
+            "You'll get a ticket number and can follow its progress in My tickets.",
         followUps: [_stopsQ, 'What is the status of my tickets?'],
       );
     }
-    if (_has(q, ['stops working', 'stopped working', 'stop working', 'not working', 'broken'])) {
+    if (_has(q, [
+      'stops working',
+      'stopped working',
+      'stop working',
+      'not working',
+      'broken',
+    ])) {
       return const AiReply(
-        text: 'If a device stops working:\n'
+        text:
+            'If a device stops working:\n'
             '1. Patient safety comes first. If the device is connected to a '
             "patient, follow your department's emergency procedure and switch "
             'to a backup device.\n'
@@ -65,7 +87,12 @@ class MockAiAssistantService implements AiAssistantService {
       );
     }
     if (q.contains('ticket')) return _ticketsSummary();
-    if (_has(q, ['last serviced', 'last service', 'serviced', 'maintenance history'])) {
+    if (_has(q, [
+      'last serviced',
+      'last service',
+      'serviced',
+      'maintenance history',
+    ])) {
       return _lastService(request);
     }
     if (_has(q, ['status', 'condition', 'operational', 'warranty'])) {
@@ -73,13 +100,15 @@ class MockAiAssistantService implements AiAssistantService {
     }
     if (RegExp(r'^(hi|hello|hey)\b').hasMatch(q)) {
       return const AiReply(
-        text: "Hello! I'm the IMedora assistant. I can answer simple questions "
+        text:
+            "Hello! I'm the IMedora assistant. I can answer simple questions "
             "about devices and tickets. I don't replace biomedical engineers or technicians.",
         followUps: _defaultFollowUps,
       );
     }
     return const AiReply(
-      text: "I'm not sure about that yet. I can help with device status, "
+      text:
+          "I'm not sure about that yet. I can help with device status, "
           'service history, how to report a problem, and what to do if a device '
           'stops working.\n\nFor technical issues, please report a problem so '
           'the biomedical team can help.',
@@ -99,7 +128,10 @@ class MockAiAssistantService implements AiAssistantService {
     try {
       final id = r.deviceId;
       if (id != null) return await _devices.getById(id);
-      final m = RegExp(r'dev-\d{3}', caseSensitive: false).firstMatch(r.question);
+      final m = RegExp(
+        r'dev-\d{3}',
+        caseSensitive: false,
+      ).firstMatch(r.question);
       if (m != null) {
         final code = m.group(0)!.toUpperCase();
         for (final d in await _devices.listDevices()) {
@@ -113,10 +145,11 @@ class MockAiAssistantService implements AiAssistantService {
   }
 
   AiReply get _needDevice => const AiReply(
-        text: 'Which device do you mean? Scan its QR code and tap "Ask AI" on '
-            'the device page, or mention its code (for example DEV-001).',
-        followUps: ['What is the status of DEV-001?', _reportQ],
-      );
+    text:
+        'Which device do you mean? Scan its QR code and tap "Ask AI" on '
+        'the device page, or mention its code (for example DEV-001).',
+    followUps: ['What is the status of DEV-001?', _reportQ],
+  );
 
   Future<AiReply> _deviceStatus(AiRequest r) async {
     final d = await _resolveDevice(r);
@@ -127,20 +160,28 @@ class MockAiAssistantService implements AiAssistantService {
     final expiry = d.warrantyExpiry;
 
     final b = StringBuffer()
-      ..writeln('${d.name} (${d.deviceCode}) in ${d.department} is currently '
-          '${d.status.label.toLowerCase()}.')
-      ..writeln('Criticality: ${d.criticality.label}.')
-      ..writeln('Warranty: ${d.warrantyStatus().label}'
-          '${expiry != null ? ' (until ${formatDate(expiry)})' : ''}.');
+      ..writeln(
+        '${d.name} (${d.deviceCode}) in ${d.department} is currently '
+        '${d.status.label.toLowerCase()}.',
+      )
+      ..writeln('Criticality: ${d.criticality?.label ?? 'Not available'}.')
+      ..writeln(
+        'Warranty: ${d.warrantyStatus().label}'
+        '${expiry != null ? ' (until ${formatDate(expiry)})' : ''}.',
+      );
     if (active.isEmpty) {
       b.write('There are no active tickets for this device.');
     } else {
-      b.write('Active tickets: '
-          '${active.map((t) => '${t.number} (${t.status.label})').join(', ')}.');
+      b.write(
+        'Active tickets: '
+        '${active.map((t) => '${t.number} (${t.status.label})').join(', ')}.',
+      );
     }
     if (d.status == DeviceStatus.underMaintenance ||
         d.status == DeviceStatus.outOfService) {
-      b.write('\n\nThis device may be unavailable. Please use an alternative device if you need one.');
+      b.write(
+        '\n\nThis device may be unavailable. Please use an alternative device if you need one.',
+      );
     }
     return AiReply(text: b.toString(), followUps: const [_serviceQ, _reportQ]);
   }
@@ -149,14 +190,24 @@ class MockAiAssistantService implements AiAssistantService {
     final d = await _resolveDevice(r);
     if (d == null) return _needDevice;
 
-    final done = (await _tickets.getTicketsForDevice(d.id))
-        .where((t) => t.status == TicketStatus.resolved || t.status == TicketStatus.closed)
-        .toList()
-      ..sort((a, b) => (b.resolvedAt ?? b.createdAt).compareTo(a.resolvedAt ?? a.createdAt));
+    final done =
+        (await _tickets.getTicketsForDevice(d.id))
+            .where(
+              (t) =>
+                  t.status == TicketStatus.resolved ||
+                  t.status == TicketStatus.closed,
+            )
+            .toList()
+          ..sort(
+            (a, b) => (b.resolvedAt ?? b.createdAt).compareTo(
+              a.resolvedAt ?? a.createdAt,
+            ),
+          );
 
     if (done.isEmpty) {
       return AiReply(
-        text: "I can't see a completed service for ${d.name} (${d.deviceCode}) in "
+        text:
+            "I can't see a completed service for ${d.name} (${d.deviceCode}) in "
             'the ticket history available to me. The biomedical team keeps the full maintenance records.',
         followUps: const [_statusQ, _reportQ],
       );
@@ -165,7 +216,8 @@ class MockAiAssistantService implements AiAssistantService {
     final updates = [...t.updates]..sort((a, b) => a.at.compareTo(b.at));
     final detail = updates.isNotEmpty ? updates.last.message : t.description;
     return AiReply(
-      text: 'The most recent completed service I can see for ${d.name} '
+      text:
+          'The most recent completed service I can see for ${d.name} '
           '(${d.deviceCode}) was ticket ${t.number}, resolved on '
           '${formatDate(t.resolvedAt ?? t.createdAt)}:\n$detail',
       followUps: const [_statusQ, _reportQ],
@@ -181,8 +233,10 @@ class MockAiAssistantService implements AiAssistantService {
       );
     }
     final active = all.where(_isActive).toList();
-    final b = StringBuffer('You have ${all.length} ticket${all.length == 1 ? '' : 's'}: '
-        '${active.length} active and ${all.length - active.length} completed.');
+    final b = StringBuffer(
+      'You have ${all.length} ticket${all.length == 1 ? '' : 's'}: '
+      '${active.length} active and ${all.length - active.length} completed.',
+    );
     for (final t in active.take(3)) {
       b.write('\n- ${t.number} ${t.deviceName}: ${t.status.label}');
     }

@@ -1,8 +1,8 @@
-// Mirrors the IMedora `notifications` table.
+// `NotificationResponse` (GET /notifications).
 //
-// DB NOTES: `notification_type` is a free varchar(50), not an enum, so the
-// mobile app maps known strings and falls back to `other` for new ones.
-// The DB also guarantees: is_read = true  =>  read_at IS NOT NULL.
+// `type` is free text on the server: known values map to [NotificationType],
+// anything new (or null) falls back to [NotificationType.other] and is shown
+// as a generic notification. Title and body are complete sentences.
 
 enum NotificationType {
   ticketCreated('ticket_created'),
@@ -10,11 +10,15 @@ enum NotificationType {
   ticketStatusChanged('ticket_status_changed'),
   ticketResolved('ticket_resolved'),
   deviceAlert('device_alert'),
+  riskLevelChanged('risk_level_changed'),
+  maintenanceDue('maintenance_due'),
+  qaDue('qa_due'),
+  passwordResetRequested('password_reset_requested'),
   other('other');
 
   const NotificationType(this.apiValue);
 
-  /// Value stored in notifications.notification_type.
+  /// The server's `type` string.
   final String apiValue;
 
   static NotificationType fromApi(String? value) {
@@ -34,6 +38,7 @@ class AppNotification {
     required this.createdAt,
     this.body,
     this.relatedTicketId,
+    this.ticketNumber,
     this.isRead = false,
     this.readAt,
   });
@@ -42,7 +47,10 @@ class AppNotification {
   final NotificationType type;
   final String title;
   final String? body;
+
+  /// Opens the ticket when tapped.
   final String? relatedTicketId;
+  final String? ticketNumber;
   final bool isRead;
   final DateTime createdAt;
   final DateTime? readAt;
@@ -53,8 +61,28 @@ class AppNotification {
         title: title,
         body: body,
         relatedTicketId: relatedTicketId,
+        ticketNumber: ticketNumber,
         isRead: true,
         createdAt: createdAt,
         readAt: at,
       );
+}
+
+/// One page of `GET /notifications` plus the caller's total unread count
+/// (for the bell badge, independent of the page).
+class NotificationPage {
+  const NotificationPage({
+    required this.items,
+    required this.total,
+    required this.page,
+    required this.pageSize,
+    required this.unreadCount,
+  });
+  final List<AppNotification> items;
+  final int total;
+  final int page;
+  final int pageSize;
+  final int unreadCount;
+
+  bool get hasMore => page * pageSize < total;
 }

@@ -7,6 +7,7 @@ class ChatMessage {
     required this.text,
     required this.createdAt,
     this.followUps = const [],
+    this.notice,
   });
 
   final String id;
@@ -16,4 +17,8 @@ class ChatMessage {
 
   /// Suggested next questions (assistant messages only).
   final List<String> followUps;
+
+  /// How far to trust an answer, shown under it (assistant messages only):
+  /// e.g. general knowledge, data not available, not verified.
+  final String? notice;
 }

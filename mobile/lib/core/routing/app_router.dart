@@ -4,9 +4,16 @@ import '../../features/ai_assistant/presentation/ai_assistant_screen.dart';
 import '../../features/auth/presentation/auth_controller.dart';
 import '../../features/auth/presentation/forgot_password_screen.dart';
 import '../../features/auth/presentation/login_screen.dart';
+import '../../features/devices/domain/device.dart';
 import '../../features/devices/presentation/device_overview_screen.dart';
+import '../../features/devices/presentation/devices_screen.dart';
 import '../../features/home/presentation/home_screen.dart';
+import '../../features/maintenance/presentation/device_technical_screen.dart';
+import '../../features/maintenance/presentation/due_work_screen.dart';
+import '../../features/maintenance/presentation/maintenance_record_screen.dart';
+import '../../features/maintenance/presentation/record_work_screen.dart';
 import '../../features/notifications/presentation/notifications_screen.dart';
+import '../../features/profile/presentation/change_password_screen.dart';
 import '../../features/profile/presentation/notification_settings_screen.dart';
 import '../../features/profile/presentation/profile_screen.dart';
 import '../../features/qr_scanner/presentation/qr_scanner_screen.dart';
@@ -14,7 +21,9 @@ import '../../features/tickets/presentation/device_tickets_screen.dart';
 import '../../features/tickets/presentation/report_problem_screen.dart';
 import '../../features/tickets/presentation/ticket_details_screen.dart';
 import '../../features/tickets/presentation/tickets_screen.dart';
+import '../auth/user_role.dart';
 import '../widgets/main_scaffold.dart';
+import 'role_navigation.dart';
 
 class AppRoutes {
   AppRoutes._();
@@ -22,6 +31,7 @@ class AppRoutes {
   static const forgotPassword = '/forgot-password';
   static const home = '/home';
   static const tickets = '/tickets';
+  static const devices = '/devices';
   static const ai = '/ai';
   static const profile = '/profile';
 
@@ -30,6 +40,7 @@ class AppRoutes {
   static const report = '/report';
   static const notifications = '/notifications';
   static const notificationSettings = '/settings/notifications';
+  static const changePassword = '/settings/password';
   static const assistant = '/assistant';
   static String assistantPath({String? deviceId}) =>
       deviceId == null ? assistant : '$assistant?deviceId=$deviceId';
@@ -43,6 +54,26 @@ class AppRoutes {
 
   static const ticket = '/ticket/:id';
   static String ticketPath(String id) => '/ticket/$id';
+
+  // Technical staff only (`/maintenance` is guarded in role_navigation.dart).
+  static const recordWork = '/maintenance/record';
+  static String recordWorkPath({
+    required String deviceId,
+    String? ticketId,
+    String? scheduleId,
+    String? typeId,
+  }) =>
+      Uri(path: recordWork, queryParameters: {
+        'deviceId': deviceId,
+        'ticketId': ?ticketId,
+        'scheduleId': ?scheduleId,
+        'typeId': ?typeId,
+      }).toString();
+  static const maintenanceRecord = '/maintenance/records/:id';
+  static String maintenanceRecordPath(String id) => '/maintenance/records/$id';
+  static const dueWork = '/maintenance/due';
+  static const deviceTechnical = '/maintenance/device/:id';
+  static String deviceTechnicalPath(String id) => '/maintenance/device/$id';
 }
 
 GoRouter buildRouter(AuthController auth) {
@@ -55,6 +86,9 @@ GoRouter buildRouter(AuthController auth) {
           loc == AppRoutes.login || loc == AppRoutes.forgotPassword;
       if (!auth.isAuthenticated) return onAuthPage ? null : AppRoutes.login;
       if (onAuthPage) return AppRoutes.home;
+      // Role guard (client-side hint; the server still decides).
+      final role = auth.user?.userRole ?? UserRole.unknown;
+      if (!canOpenLocation(role, loc)) return AppRoutes.home;
       return null;
     },
     routes: [
@@ -68,16 +102,23 @@ GoRouter buildRouter(AuthController auth) {
         path: AppRoutes.report,
         builder: (_, state) => ReportProblemScreen(
           deviceId: state.uri.queryParameters['deviceId'],
+          initialDevice: state.extra is Device ? state.extra as Device : null,
         ),
       ),
       GoRoute(
         path: AppRoutes.device,
-        builder: (_, state) =>
-            DeviceOverviewScreen(deviceId: state.pathParameters['id']!),
+        builder: (_, state) => DeviceOverviewScreen(
+          deviceId: state.pathParameters['id']!,
+          initialDevice: state.extra is Device ? state.extra as Device : null,
+        ),
       ),
       GoRoute(
         path: AppRoutes.notificationSettings,
         builder: (_, _) => const NotificationSettingsScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.changePassword,
+        builder: (_, _) => const ChangePasswordScreen(),
       ),
       GoRoute(
         path: AppRoutes.assistant,
@@ -95,6 +136,32 @@ GoRouter buildRouter(AuthController auth) {
             DeviceTicketsScreen(deviceId: state.pathParameters['id']!),
       ),
       GoRoute(
+        path: AppRoutes.recordWork,
+        builder: (_, state) {
+          final q = state.uri.queryParameters;
+          return RecordWorkScreen(
+            deviceId: q['deviceId'] ?? '',
+            ticketId: q['ticketId'],
+            scheduleId: q['scheduleId'],
+            typeId: q['typeId'],
+          );
+        },
+      ),
+      GoRoute(
+        path: AppRoutes.maintenanceRecord,
+        builder: (_, state) =>
+            MaintenanceRecordScreen(recordId: state.pathParameters['id']!),
+      ),
+      GoRoute(
+        path: AppRoutes.dueWork,
+        builder: (_, _) => const DueWorkScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.deviceTechnical,
+        builder: (_, state) =>
+            DeviceTechnicalScreen(deviceId: state.pathParameters['id']!),
+      ),
+      GoRoute(
         path: AppRoutes.ticket,
         builder: (_, state) =>
             TicketDetailsScreen(ticketId: state.pathParameters['id']!),
@@ -108,6 +175,13 @@ GoRouter buildRouter(AuthController auth) {
           ]),
           StatefulShellBranch(routes: [
             GoRoute(path: AppRoutes.tickets, builder: (_, _) => const TicketsScreen()),
+          ]),
+          // Order must match ShellBranch in role_navigation.dart.
+          StatefulShellBranch(routes: [
+            GoRoute(
+              path: AppRoutes.devices,
+              builder: (_, _) => const DevicesScreen(),
+            ),
           ]),
           StatefulShellBranch(routes: [
             GoRoute(path: AppRoutes.ai, builder: (_, _) => const AiAssistantScreen()),

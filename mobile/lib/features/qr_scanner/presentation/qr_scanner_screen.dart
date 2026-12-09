@@ -6,6 +6,8 @@ import 'package:provider/provider.dart';
 import '../../../core/errors/failures.dart';
 import '../../../core/routing/app_router.dart';
 import '../../devices/domain/device_repository.dart';
+import '../../../core/theme/app_tokens.dart';
+import '../../../l10n/l10n.dart';
 
 /// Full-screen scanner (pushed on top of the tabs, so the camera only runs
 /// while this screen is open).
@@ -52,11 +54,13 @@ class _QrScannerScreenState extends State<QrScannerScreen> {
       final device = await repo.getByQrIdentifier(code);
       if (!mounted) return;
       // Replace the scanner so "back" from the device returns to the tabs.
-      context.pushReplacement(AppRoutes.devicePath(device.id));
+      // The scanned device is passed along: a limited view (another
+      // department) cannot be loaded again by id.
+      context.pushReplacement(AppRoutes.devicePath(device.id), extra: device);
     } on Failure catch (f) {
       _fail(code, f.message);
     } catch (_) {
-      _fail(code, 'Unable to load device information.');
+      _fail(code, context.l10n.loadDeviceFailed);
     }
   }
 
@@ -84,7 +88,8 @@ class _QrScannerScreenState extends State<QrScannerScreen> {
 
     // Don't hammer the lookup with the same bad code while it's in view.
     final failedAt = _lastFailedAt;
-    final recentlyFailed = raw == _lastFailedCode &&
+    final recentlyFailed =
+        raw == _lastFailedCode &&
         failedAt != null &&
         DateTime.now().difference(failedAt) < const Duration(seconds: 3);
     if (recentlyFailed) return;
@@ -108,10 +113,10 @@ class _QrScannerScreenState extends State<QrScannerScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Scan Device'),
+        title: Text(context.l10n.scanDevice),
         actions: [
           IconButton(
-            tooltip: 'Flashlight',
+            tooltip: context.l10n.flashlight,
             icon: Icon(_torchOn ? Icons.flash_on : Icons.flash_off),
             onPressed: _toggleTorch,
           ),
@@ -131,7 +136,7 @@ class _QrScannerScreenState extends State<QrScannerScreen> {
                       height: 240,
                       decoration: BoxDecoration(
                         border: Border.all(color: Colors.white, width: 3),
-                        borderRadius: BorderRadius.circular(20),
+                        borderRadius: BorderRadius.circular(AppRadius.pill),
                       ),
                     ),
                   ),
@@ -143,13 +148,15 @@ class _QrScannerScreenState extends State<QrScannerScreen> {
                   child: Center(
                     child: Container(
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 14, vertical: 8),
+                        horizontal: AppSpacing.md,
+                        vertical: AppSpacing.sm,
+                      ),
                       decoration: BoxDecoration(
                         color: Colors.black54,
-                        borderRadius: BorderRadius.circular(20),
+                        borderRadius: BorderRadius.circular(AppRadius.pill),
                       ),
-                      child: const Text(
-                        'Point the camera at the device QR code',
+                      child: Text(
+                        context.l10n.pointCamera,
                         style: TextStyle(color: Colors.white),
                       ),
                     ),
@@ -158,14 +165,16 @@ class _QrScannerScreenState extends State<QrScannerScreen> {
                 if (_busy)
                   Container(
                     color: Colors.black54,
-                    child: const Center(
+                    child: Center(
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           CircularProgressIndicator(),
-                          SizedBox(height: 16),
-                          Text('Looking up device...',
-                              style: TextStyle(color: Colors.white)),
+                          SizedBox(height: AppSpacing.lg),
+                          Text(
+                            context.l10n.lookingUpDevice,
+                            style: TextStyle(color: Colors.white),
+                          ),
                         ],
                       ),
                     ),
@@ -181,50 +190,58 @@ class _QrScannerScreenState extends State<QrScannerScreen> {
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 560),
                   child: Padding(
-                    padding: const EdgeInsets.all(16),
+                    padding: const EdgeInsets.all(AppSpacing.lg),
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         if (_error != null) ...[
                           Container(
-                            padding: const EdgeInsets.all(12),
+                            padding: const EdgeInsets.all(AppSpacing.md),
                             decoration: BoxDecoration(
                               color: scheme.errorContainer,
-                              borderRadius: BorderRadius.circular(12),
+                              borderRadius: BorderRadius.circular(
+                                AppRadius.input,
+                              ),
                             ),
                             child: Row(
                               children: [
-                                Icon(Icons.error_outline,
-                                    color: scheme.onErrorContainer),
-                                const SizedBox(width: 8),
+                                Icon(
+                                  Icons.error_outline,
+                                  color: scheme.onErrorContainer,
+                                ),
+                                const SizedBox(width: AppSpacing.sm),
                                 Expanded(
-                                  child: Text(_error!,
-                                      style: TextStyle(
-                                          color: scheme.onErrorContainer)),
+                                  child: Text(
+                                    _error!,
+                                    style: TextStyle(
+                                      color: scheme.onErrorContainer,
+                                    ),
+                                  ),
                                 ),
                               ],
                             ),
                           ),
-                          const SizedBox(height: 12),
+                          const SizedBox(height: AppSpacing.md),
                         ],
                         TextField(
                           controller: _codeCtrl,
                           textInputAction: TextInputAction.search,
                           textCapitalization: TextCapitalization.characters,
                           onSubmitted: _lookup,
-                          decoration: const InputDecoration(
-                            labelText: 'Or enter the device code',
-                            hintText: 'e.g. IMEDORA-DEV-001',
+                          decoration: InputDecoration(
+                            labelText: context.l10n.orEnterCode,
+                            hintText: context.l10n.deviceCodeExample,
                             prefixIcon: Icon(Icons.keyboard_outlined),
                           ),
                         ),
-                        const SizedBox(height: 12),
+                        const SizedBox(height: AppSpacing.md),
                         FilledButton.icon(
                           icon: const Icon(Icons.search),
-                          label: const Text('Find device'),
-                          onPressed:
-                              _busy ? null : () => _lookup(_codeCtrl.text),
+                          label: Text(context.l10n.findDevice),
+                          onPressed: _busy
+                              ? null
+                              : () => _lookup(_codeCtrl.text),
                         ),
                       ],
                     ),

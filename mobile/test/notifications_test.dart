@@ -50,7 +50,7 @@ void main() {
 
   test('mock has 5 notifications, newest first, 3 unread', () async {
     final repo = MockNotificationRepository();
-    final list = await repo.getNotifications();
+    final list = (await repo.getNotifications()).items;
     expect(list.length, 5);
     expect(list.first.type, NotificationType.deviceAlert);
     expect(list.where((n) => !n.isRead).length, 3);
@@ -59,7 +59,7 @@ void main() {
   test('markAsRead sets read_at; unknown id throws NotFoundFailure', () async {
     final repo = MockNotificationRepository();
     await repo.markAsRead('notif-2');
-    final n = (await repo.getNotifications()).firstWhere((x) => x.id == 'notif-2');
+    final n = ((await repo.getNotifications()).items).firstWhere((x) => x.id == 'notif-2');
     expect(n.isRead, isTrue);
     expect(n.readAt, isNotNull);
     expect(() => repo.markAsRead('nope'), throwsA(isA<NotFoundFailure>()));
@@ -68,7 +68,7 @@ void main() {
   test('markAllAsRead leaves nothing unread', () async {
     final repo = MockNotificationRepository();
     await repo.markAllAsRead();
-    final list = await repo.getNotifications();
+    final list = (await repo.getNotifications()).items;
     expect(list.where((n) => !n.isRead), isEmpty);
   });
 
@@ -83,7 +83,7 @@ void main() {
       category: ProblemCategory.other,
       description: 'Something is wrong here',
     ));
-    final list = await notifs.getNotifications();
+    final list = (await notifs.getNotifications()).items;
     expect(list.length, 6);
     expect(list.first.type, NotificationType.ticketCreated);
     expect(list.first.relatedTicketId, t.id);
@@ -94,9 +94,11 @@ void main() {
     late AuthController auth;
     late NotificationsController controller;
 
-    setUp(() {
+    setUp(() async {
       auth = AuthController(MockAuthRepository(), _MemoryTokenStorage());
-      controller = NotificationsController(MockNotificationRepository(), auth);
+      controller = NotificationsController(MockNotificationRepository(), auth,
+          pollInterval: null);
+      await auth.login('demo', 'Demo123!');
     });
 
     tearDown(() => controller.dispose());
@@ -127,6 +129,21 @@ void main() {
       await auth.logout();
       expect(controller.status, LoadStatus.idle);
       expect(controller.items, isEmpty);
+    });
+
+    test('more pages load on demand; no polling while signed out', () async {
+      final small = NotificationsController(MockNotificationRepository(), auth,
+          pollInterval: null, pageSize: 2);
+      addTearDown(small.dispose);
+      await small.load();
+      expect(small.items.length, 2);
+      expect(small.hasMore, isTrue);
+      expect(small.unreadCount, 3); // server count, not the page's
+      await small.loadMore();
+      await small.loadMore();
+      expect(small.items.length, 5);
+      expect(small.hasMore, isFalse);
+      expect(small.items.map((n) => n.id).toSet().length, 5);
     });
   });
 }

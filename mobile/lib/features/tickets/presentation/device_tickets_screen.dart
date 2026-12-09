@@ -6,6 +6,8 @@ import '../../../core/widgets/state_views.dart';
 import '../domain/ticket.dart';
 import '../domain/ticket_repository.dart';
 import 'ticket_tile.dart';
+import '../../../core/theme/app_tokens.dart';
+import '../../../l10n/l10n.dart';
 
 /// "View Ticket History" from Device Overview: tickets of ONE device.
 class DeviceTicketsScreen extends StatefulWidget {
@@ -26,31 +28,33 @@ class _DeviceTicketsScreenState extends State<DeviceTicketsScreen> {
   }
 
   void _load() {
-    _future = context.read<TicketRepository>().getTicketsForDevice(widget.deviceId);
+    _future = context.read<TicketRepository>().getTicketsForDevice(
+      widget.deviceId,
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Ticket History')),
+      appBar: AppBar(title: Text(context.l10n.ticketHistory)),
       body: FutureBuilder<List<Ticket>>(
         future: _future,
         builder: (context, snap) {
           if (snap.connectionState != ConnectionState.done) {
-            return const LoadingView(message: 'Loading tickets...');
+            return LoadingView(message: context.l10n.loadingTickets);
           }
           if (snap.hasError) {
             final e = snap.error;
             return ErrorView(
-              message: e is Failure ? e.message : 'Unable to load tickets.',
+              message: e is Failure ? e.message : context.l10n.msgLoadTickets,
               onRetry: () => setState(_load),
             );
           }
           final tickets = snap.data ?? const <Ticket>[];
           if (tickets.isEmpty) {
-            return const EmptyView(
+            return EmptyView(
               icon: Icons.history,
-              message: 'No tickets for this device.',
+              message: context.l10n.noTicketsForDevice,
             );
           }
           return Align(
@@ -58,7 +62,12 @@ class _DeviceTicketsScreenState extends State<DeviceTicketsScreen> {
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 720),
               child: ListView.builder(
-                padding: const EdgeInsets.fromLTRB(12, 8, 12, 24),
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.md,
+                  AppSpacing.sm,
+                  AppSpacing.md,
+                  AppSpacing.xl,
+                ),
                 itemCount: tickets.length,
                 itemBuilder: (context, i) => TicketTile(ticket: tickets[i]),
               ),

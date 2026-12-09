@@ -8,6 +8,9 @@ enum DeviceCriticality { low, medium, high, critical }
 
 enum WarrantyStatus { active, expiringSoon, expired, unknown }
 
+/// `current_risk_level` (from the latest risk assessment).
+enum RiskLevel { low, medium, high, critical }
+
 extension DeviceStatusX on DeviceStatus {
   /// Plain-language label for hospital staff.
   String get label => switch (this) {
@@ -47,10 +50,18 @@ class Device {
     required this.category,
     required this.department,
     required this.status,
-    required this.criticality,
+    this.criticality,
     this.location,
     this.installationDate,
     this.warrantyExpiry,
+    this.hospitalId,
+    this.hospitalName,
+    this.departmentId,
+    this.serialNumber,
+    this.currentRiskLevel,
+    this.nextMaintenanceDueDate,
+    this.isArchived = false,
+    this.isLimited = false,
   });
 
   /// UUID. Use this for navigation - device_code is only unique per hospital.
@@ -64,9 +75,25 @@ class Device {
   final String department;
   final String? location; // "Building - Floor - Room"
   final DeviceStatus status;
-  final DeviceCriticality criticality;
+  /// Null in the limited view.
+  final DeviceCriticality? criticality;
   final DateTime? installationDate;
   final DateTime? warrantyExpiry;
+  final String? hospitalId;
+  final String? hospitalName;
+  final String? departmentId;
+  final String? serialNumber;
+  final RiskLevel? currentRiskLevel;
+  final DateTime? nextMaintenanceDueDate;
+
+  /// Archived devices are read-only (no new tickets); history stays readable.
+  final bool isArchived;
+
+  /// `"access": "limited"`: a department user scanned a device of ANOTHER
+  /// department of their hospital. Only identifying fields are known; the
+  /// device's ticket list is not available (404) but a problem can be
+  /// reported.
+  final bool isLimited;
 
   /// Computed on the device: the DB only stores warranty_expiry.
   /// "Expiring soon" = 90 days or less remaining.
