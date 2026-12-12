@@ -1,37 +1,32 @@
-# IMedora
+# React + TypeScript + Vite
 
-IMedora is a smart medical device management platform designed to help healthcare facilities manage, monitor, and maintain their medical equipment efficiently.
+This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
 
-## Project Status
+Currently, two official plugins are available:
 
-🚧 Currently under development.
+- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
+- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
 
-## Team
+## React Compiler
 
-* Development Team
-* Hardware / Biomedical Engineering Team
-* AI Team
-* UI/UX Team
+The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
 
-## Main Goals
+## Expanding the Oxlint configuration
 
-* Medical device management
-* Maintenance tracking
-* Preventive and corrective maintenance
-* Maintenance requests and tickets
-* Device information and history
-* AI-powered assistance
-* Reports and analytics
+If you are developing a production application, we recommend enabling type-aware lint rules by installing `oxlint-tsgolint` and editing `.oxlintrc.json`:
 
-## Technologies
+```json
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["react", "typescript", "oxc"],
+  "options": {
+    "typeAware": true
+  },
+  "rules": {
+    "react/rules-of-hooks": "error",
+    "react/only-export-components": ["warn", { "allowConstantExport": true }]
+  }
+}
+```
 
-To be defined during the development phase.
-
-## License
-
-This project is currently private and under development.
-
-
-## Mobile app (Flutter)
-
-Companion app for hospital staff: scan a device QR code, report problems, follow tickets and notifications, and ask an AI assistant. It currently runs on mock data and will connect to the backend API later. See mobile/README.md.
+See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
