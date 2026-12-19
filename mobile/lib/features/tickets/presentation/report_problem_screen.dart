@@ -384,10 +384,8 @@ class _ReportProblemScreenState extends State<ReportProblemScreen> {
                               ),
                               child: Text(
                                 state.errorText!,
-                                style: TextStyle(
-                                  color: scheme.error,
-                                  fontSize: 12,
-                                ),
+                                style: Theme.of(context).textTheme.bodySmall
+                                    ?.copyWith(color: scheme.error),
                               ),
                             ),
                         ],
@@ -424,10 +422,8 @@ class _ReportProblemScreenState extends State<ReportProblemScreen> {
                               ),
                               child: Text(
                                 state.errorText!,
-                                style: TextStyle(
-                                  color: scheme.error,
-                                  fontSize: 12,
-                                ),
+                                style: Theme.of(context).textTheme.bodySmall
+                                    ?.copyWith(color: scheme.error),
                               ),
                             ),
                         ],
