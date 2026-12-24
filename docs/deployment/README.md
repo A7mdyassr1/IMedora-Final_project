@@ -87,7 +87,9 @@ git-ignored and excluded from every image (`/.dockerignore`).
    back to world-readable modes.
 3. **AI configuration**: `cp deploy/ai/env.example deploy/ai/.env` and fill it in (LLM, embeddings). For a local LLM
    see `docs/ai/local-llm-configuration.md`. `DATA_PROVIDER=backend` (Decision 7) is the template default; the
-   backend has `AI_DATA_CALLBACKS_ENABLED=true` in compose.
+   backend has `AI_DATA_CALLBACKS_ENABLED=false` in compose (the same default as the code), so no data token is sent
+   and hospital-data questions are answered as unavailable. Document questions still work. Turning the callbacks on
+   is a separate security decision.
 4. **Embedding model** (Hugging Face cache layout, mounted read-only at `/models`; never downloaded at runtime):
    copy a verified cache into `deploy/ai/models/`, e.g. `deploy/ai/models/hub/models--intfloat--multilingual-e5-small/…`,
    and set `EMBEDDING_MODEL`, `EMBEDDING_MODEL_REVISION` (the snapshot's 40-hex commit), `EMBEDDING_LOCAL_FILES_ONLY=true`
@@ -222,9 +224,11 @@ upstream entrypoint and has **not** been observed on a running container here (r
    logs `production_guard=passed`.
 4. `docker compose exec backend python -c "import os; print(os.listdir('/run/secrets'))"` lists only the two backend
    secrets; `docker compose exec ai env | grep -c -E 'JWT|DATABASE'` prints `0`.
-5. Sign in through `POST /api/v1/auth/login`, ask `POST /api/v1/ai/chat` about a device as a technician: the backend
-   log shows `AI data callback … outcome=allowed` lines and `ai_data_reads=<n>`; as a department user the answer
-   has no hospital data and no data token is sent.
+5. Sign in through `POST /api/v1/auth/login`, ask `POST /api/v1/ai/chat` about a device as a technician: with the
+   default (`AI_DATA_CALLBACKS_ENABLED=false`) the answer has no hospital data, the backend log has no
+   `AI data callback` line, and no data token is sent. Only where the callbacks were approved and turned on: the log
+   shows `AI data callback … outcome=allowed` lines and `ai_data_reads=<n>`, and a department user still gets no
+   hospital data and no data token.
 6. Upload an attachment, `docker compose restart backend`, download it again (persistent volume).
 7. `docker compose stop` finishes without `SIGKILL` (graceful shutdown inside the grace periods).
 8. `nc -z <host> 5432` from outside fails (database not published); the `ai` port is not reachable from the host.
