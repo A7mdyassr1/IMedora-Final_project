@@ -2707,6 +2707,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'General information, not from your hospital records.'**
   String get aiNoticeGeneral;
+
+  /// No description provided for @aiNoticeBlocked.
+  ///
+  /// In en, this message translates to:
+  /// **'Answer withheld: the automatic check could not confirm it. Ask again, or check the manual or a colleague.'**
+  String get aiNoticeBlocked;
+
+  /// No description provided for @aiNoticeDocuments.
+  ///
+  /// In en, this message translates to:
+  /// **'From the reference documents (manuals and procedures).'**
+  String get aiNoticeDocuments;
+
+  /// No description provided for @msgDepartmentRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'An administrator must assign you to a department before you can access devices.'**
+  String get msgDepartmentRequired;
 }
 
 class _AppLocalizationsDelegate

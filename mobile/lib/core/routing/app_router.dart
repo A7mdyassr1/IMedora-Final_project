@@ -4,6 +4,7 @@ import '../../features/ai_assistant/presentation/ai_assistant_screen.dart';
 import '../../features/auth/presentation/auth_controller.dart';
 import '../../features/auth/presentation/forgot_password_screen.dart';
 import '../../features/auth/presentation/login_screen.dart';
+import '../../features/auth/presentation/starting_screen.dart';
 import '../../features/devices/domain/device.dart';
 import '../../features/devices/presentation/device_overview_screen.dart';
 import '../../features/devices/presentation/devices_screen.dart';
@@ -28,6 +29,9 @@ import 'role_navigation.dart';
 class AppRoutes {
   AppRoutes._();
   static const login = '/login';
+
+  /// Start screen while the stored session is checked (no data, no action).
+  static const starting = '/starting';
   static const forgotPassword = '/forgot-password';
   static const home = '/home';
   static const tickets = '/tickets';
@@ -82,16 +86,25 @@ GoRouter buildRouter(AuthController auth) {
     refreshListenable: auth, // re-runs redirect on login/logout
     redirect: (context, state) {
       final loc = state.matchedLocation;
+      // Session check running: only the start screen (never a signed-in
+      // screen, nor the sign-in screen for a session that may be valid).
+      if (auth.isRestoring) {
+        return loc == AppRoutes.starting ? null : AppRoutes.starting;
+      }
       final onAuthPage =
           loc == AppRoutes.login || loc == AppRoutes.forgotPassword;
       if (!auth.isAuthenticated) return onAuthPage ? null : AppRoutes.login;
-      if (onAuthPage) return AppRoutes.home;
+      if (onAuthPage || loc == AppRoutes.starting) return AppRoutes.home;
       // Role guard (client-side hint; the server still decides).
       final role = auth.user?.userRole ?? UserRole.unknown;
       if (!canOpenLocation(role, loc)) return AppRoutes.home;
       return null;
     },
     routes: [
+      GoRoute(
+        path: AppRoutes.starting,
+        builder: (_, _) => const StartingScreen(),
+      ),
       GoRoute(path: AppRoutes.login, builder: (_, _) => const LoginScreen()),
       GoRoute(
         path: AppRoutes.forgotPassword,

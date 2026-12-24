@@ -1,0 +1,5 @@
+{
+  "API_BASE_URL": "https://<staging-server>/api/v1",
+  "USE_MOCK": "false",
+  "AI_MOCK": "false"
+}

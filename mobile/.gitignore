@@ -46,3 +46,8 @@ app.*.map.json
 
 # Widget Preview related
 .widget_preview/
+
+# Per-environment dart-define files (--dart-define-from-file): real files stay
+# local and are never committed; only the placeholder templates are tracked.
+/env/*.json
+!/env/*.example.json

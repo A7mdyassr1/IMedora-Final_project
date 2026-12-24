@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:intl/intl.dart' show Bidi;
 import 'package:provider/provider.dart';
 
 import '../../devices/domain/device.dart';
 import '../../devices/domain/device_repository.dart';
+import '../data/mock_ai_assistant_service.dart';
 import '../domain/ai_assistant_service.dart';
 import '../domain/chat_message.dart';
 import 'ai_chat_controller.dart';
@@ -38,10 +40,12 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    final service = context.read<AiAssistantService>();
     _chatOrNull ??= AiChatController(
-      context.read<AiAssistantService>(),
+      service,
       deviceId: widget.deviceId,
       l10n: context.l10n,
+      demo: service is MockAiAssistantService,
     )..addListener(_scrollToBottom);
   }
 
@@ -236,8 +240,21 @@ class _MessageBubble extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final isUser = message.role == ChatRole.user;
-    final bg = isUser ? scheme.primary : scheme.surfaceContainerHigh;
-    final fg = isUser ? scheme.onPrimary : scheme.onSurface;
+    final withheld = message.withheld;
+    final bg = isUser
+        ? scheme.primary
+        : withheld
+        ? scheme.errorContainer
+        : scheme.surfaceContainerHigh;
+    final fg = isUser
+        ? scheme.onPrimary
+        : withheld
+        ? scheme.onErrorContainer
+        : scheme.onSurface;
+    // An answer's language may differ from the app's (an Arabic answer in
+    // the English app): lay each text out in its own direction.
+    TextDirection dirOf(String t) =>
+        Bidi.detectRtlDirectionality(t) ? TextDirection.rtl : TextDirection.ltr;
 
     return Semantics(
       label:
@@ -276,16 +293,22 @@ class _MessageBubble extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(message.text, style: TextStyle(color: fg)),
+                        Text(
+                          message.text,
+                          textDirection: dirOf(message.text),
+                          style: TextStyle(color: fg),
+                        ),
                         if (message.notice != null) ...[
                           const SizedBox(height: AppSpacing.sm),
                           Row(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Icon(
-                                Icons.info_outline,
+                                withheld
+                                    ? Icons.block_outlined
+                                    : Icons.info_outline,
                                 size: 14,
-                                color: scheme.onSurfaceVariant,
+                                color: withheld ? fg : scheme.onSurfaceVariant,
                               ),
                               const SizedBox(width: AppSpacing.xs),
                               Expanded(
@@ -293,7 +316,9 @@ class _MessageBubble extends StatelessWidget {
                                   message.notice!,
                                   style: Theme.of(context).textTheme.bodySmall
                                       ?.copyWith(
-                                        color: scheme.onSurfaceVariant,
+                                        color: withheld
+                                            ? fg
+                                            : scheme.onSurfaceVariant,
                                         fontStyle: FontStyle.italic,
                                       ),
                                 ),

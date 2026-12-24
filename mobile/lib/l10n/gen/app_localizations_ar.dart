@@ -1472,4 +1472,15 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get aiNoticeGeneral => 'معلومات عامة، وليست من سجلات مستشفاك.';
+
+  @override
+  String get aiNoticeBlocked =>
+      'تم حجب الإجابة: لم يتمكن الفحص التلقائي من تأكيدها. أعد السؤال، أو راجع الدليل أو زميلًا.';
+
+  @override
+  String get aiNoticeDocuments => 'من الوثائق المرجعية (الأدلة والإجراءات).';
+
+  @override
+  String get msgDepartmentRequired =>
+      'يجب أن يعيّنك أحد المسؤولين في قسم قبل أن تتمكن من الوصول إلى الأجهزة.';
 }

@@ -1,3 +1,4 @@
+import '../../../core/constants/app_config.dart';
 import '../../../core/errors/failures.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/network/json_utils.dart';
@@ -24,11 +25,16 @@ class ApiAuthRepository implements AuthRepository {
     );
   }
 
+  /// Startup check: ONE attempt (no GET retries) with a short timeout, so an
+  /// unreachable server cannot hold the start screen for long.
   @override
   Future<AuthUser?> restoreSession(String token) async {
     try {
       final json = await _api.get('/auth/me',
-          token: token, signalSessionEnd: false) as Map<String, dynamic>;
+          token: token,
+          signalSessionEnd: false,
+          timeout: AppConfig.sessionRestoreRequestTimeout,
+          retries: 0) as Map<String, dynamic>;
       return authUserFromJson(json);
     } on AuthFailure {
       return null; // 401: token expired or invalidated.

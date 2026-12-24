@@ -42,6 +42,7 @@ class AiReply {
     this.source = AiSource.unknown,
     this.dataAvailable = true,
     this.needsReview = false,
+    this.blocked = false,
   });
   final String text;
   final List<String> followUps;
@@ -54,6 +55,11 @@ class AiReply {
   /// `REVIEW_REQUIRED`, an additive field of newer backends): a person must
   /// confirm it.
   final bool needsReview;
+
+  /// The automatic check withheld the generated answer
+  /// (`verification.outcome` = `BLOCK`): [text] is the server's fixed
+  /// message, not an answer, and must not be shown like one.
+  final bool blocked;
 }
 
 /// UI depends on this interface only: MockAiAssistantService (demo) or

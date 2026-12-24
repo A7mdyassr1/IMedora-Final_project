@@ -58,6 +58,7 @@ List<Map<String, String>> historyToApi(List<ChatMessage> history) {
 
 AiReply aiReplyFromJson(Map<String, dynamic> j) {
   final verification = j['verification'];
+  final outcome = verification is Map ? verification['outcome'] : null;
   return AiReply(
     text: j['text'] as String? ?? '',
     followUps: [
@@ -66,7 +67,7 @@ AiReply aiReplyFromJson(Map<String, dynamic> j) {
     ],
     source: AiSource.fromApi(j['source_type'] as String?),
     dataAvailable: j['data_available'] as bool? ?? true,
-    needsReview: verification is Map &&
-        verification['outcome'] == 'REVIEW_REQUIRED',
+    needsReview: outcome == 'REVIEW_REQUIRED',
+    blocked: outcome == 'BLOCK',
   );
 }

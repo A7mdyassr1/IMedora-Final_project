@@ -9,13 +9,21 @@ import '../domain/chat_message.dart';
 /// State of ONE chat (the AI tab has one; "Ask AI" from a device opens another).
 class AiChatController extends ChangeNotifier {
   /// [l10n]: texts in the app language (English when null, as in tests).
-  AiChatController(this._service, {this.deviceId, this.l10n}) {
+  /// [demo]: the demo assistant (USE_MOCK / AI_MOCK) - only then are
+  /// questions about demo records (DEV-001) suggested.
+  AiChatController(
+    this._service, {
+    this.deviceId,
+    this.l10n,
+    this.demo = false,
+  }) {
     _messages.add(_welcome());
   }
 
   final AiAssistantService _service;
   final String? deviceId;
   final AppLocalizations? l10n;
+  final bool demo;
 
   final List<ChatMessage> _messages = [];
   bool _loading = false;
@@ -53,9 +61,12 @@ class AiChatController extends ChangeNotifier {
           l10n!.aiQStops,
         ];
 
-  List<String> get _generalQuestions => l10n == null
-      ? _generalQuestionsEn
-      : [l10n!.aiQReport, l10n!.aiQStops, l10n!.aiQDev001, l10n!.aiQMyTickets];
+  List<String> get _generalQuestions => [
+    l10n?.aiQReport ?? _generalQuestionsEn[0],
+    l10n?.aiQStops ?? _generalQuestionsEn[1],
+    if (demo) l10n?.aiQDev001 ?? _generalQuestionsEn[2],
+    l10n?.aiQMyTickets ?? _generalQuestionsEn[3],
+  ];
 
   static const _deviceQuestionsEn = [
     'What is the status of this device?',
@@ -131,6 +142,7 @@ class AiChatController extends ChangeNotifier {
           createdAt: DateTime.now(),
           followUps: reply.followUps,
           notice: _noticeFor(reply),
+          withheld: reply.blocked,
         ),
       );
     } on RateLimitedFailure catch (f) {
@@ -162,6 +174,11 @@ class AiChatController extends ChangeNotifier {
 
   String? _noticeFor(AiReply r) {
     final l = l10n;
+    if (r.blocked) {
+      return l?.aiNoticeBlocked ??
+          'Answer withheld: the automatic check could not confirm it. Ask '
+              'again, or check the manual or a colleague.';
+    }
     if (r.needsReview) {
       return l?.aiNoticeReview ??
           'Not verified automatically: confirm with a colleague before '
@@ -174,6 +191,11 @@ class AiChatController extends ChangeNotifier {
     if (r.source == AiSource.generalKnowledge) {
       return l?.aiNoticeGeneral ??
           'General information, not from your hospital records.';
+    }
+    if (r.source == AiSource.ragDocument) {
+      // The server does not send document titles yet: say where it is from.
+      return l?.aiNoticeDocuments ??
+          'From the reference documents (manuals and procedures).';
     }
     return null;
   }

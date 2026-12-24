@@ -45,6 +45,16 @@ class _DeviceOverviewScreenState extends State<DeviceOverviewScreen> {
         : context.read<DeviceRepository>().getById(widget.deviceId);
   }
 
+  /// Shows the device returned by a successful change. The page may have been
+  /// closed while the request was running. The callback is a block on purpose:
+  /// setState rejects (debug builds) a callback that returns a Future.
+  void _deviceChanged(Device d) {
+    if (!mounted) return;
+    setState(() {
+      _future = Future.value(d);
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -70,7 +80,7 @@ class _DeviceOverviewScreenState extends State<DeviceOverviewScreen> {
           }
           return _DeviceBody(
             device: snap.data!,
-            onChanged: (d) => setState(() => _future = Future.value(d)),
+            onChanged: _deviceChanged,
           );
         },
       ),

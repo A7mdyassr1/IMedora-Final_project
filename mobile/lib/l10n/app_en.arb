@@ -945,5 +945,8 @@
   },
   "aiNoticeReview": "Not verified automatically: confirm with a colleague before acting on it.",
   "aiNoticeNoData": "The needed data is not available in IMedora.",
-  "aiNoticeGeneral": "General information, not from your hospital records."
+  "aiNoticeGeneral": "General information, not from your hospital records.",
+  "aiNoticeBlocked": "Answer withheld: the automatic check could not confirm it. Ask again, or check the manual or a colleague.",
+  "aiNoticeDocuments": "From the reference documents (manuals and procedures).",
+  "msgDepartmentRequired": "An administrator must assign you to a department before you can access devices."
 }

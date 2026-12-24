@@ -3,7 +3,9 @@ import 'gen/app_localizations.dart';
 /// Messages the app itself writes in English below the UI (repositories,
 /// API client, controllers) are translated here when they are shown.
 /// Messages written by the backend (`error.message`) have no translation
-/// and are shown as sent.
+/// and are shown as sent - except the few a user meets in normal use (e.g.
+/// `department_required`, the first thing a user without a department sees).
+/// The text must match the backend's exactly.
 extension AppMessages on AppLocalizations {
   String msg(String message) => switch (message) {
         'Your session has ended. Please sign in again.' => msgSessionEnded,
@@ -29,6 +31,9 @@ extension AppMessages on AppLocalizations {
           msgPasswordChanged,
         'Unable to load tickets.' => msgLoadTickets,
         'Unable to load notifications.' => msgLoadNotifications,
+        'An administrator must assign you to a department before you can '
+                'access devices.' =>
+          msgDepartmentRequired,
         _ => message,
       };
 }

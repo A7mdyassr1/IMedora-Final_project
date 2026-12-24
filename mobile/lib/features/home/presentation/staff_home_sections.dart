@@ -35,6 +35,13 @@ class _StaffTicketsPreviewState extends State<StaffTicketsPreview> {
   Future<PagedResult<Ticket>> _fetch() =>
       widget.load(context.read<TicketWorkflowRepository>());
 
+  // A block body: a setState callback must not return the Future.
+  // `ignore`: a failure before the FutureBuilder listens (next frame) is not
+  // an uncaught error; the FutureBuilder still receives and shows it.
+  void _retry() => setState(() {
+    _future = _fetch()..ignore();
+  });
+
   @override
   Widget build(BuildContext context) {
     // Every ticket action reloads [TicketsController] (a new list): refetch
@@ -58,7 +65,7 @@ class _StaffTicketsPreviewState extends State<StaffTicketsPreview> {
             icon: Icons.error_outline,
             text: e is Failure ? e.message : context.l10n.msgLoadTickets,
             action: TextButton(
-              onPressed: () => setState(() => _future = _fetch()),
+              onPressed: _retry,
               child: Text(context.l10n.retry),
             ),
           );

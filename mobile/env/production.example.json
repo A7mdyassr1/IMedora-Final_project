@@ -1,0 +1,5 @@
+{
+  "API_BASE_URL": "https://<production-server>/api/v1",
+  "USE_MOCK": "false",
+  "AI_MOCK": "false"
+}

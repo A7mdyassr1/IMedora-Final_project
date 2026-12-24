@@ -1482,4 +1482,16 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get aiNoticeGeneral =>
       'General information, not from your hospital records.';
+
+  @override
+  String get aiNoticeBlocked =>
+      'Answer withheld: the automatic check could not confirm it. Ask again, or check the manual or a colleague.';
+
+  @override
+  String get aiNoticeDocuments =>
+      'From the reference documents (manuals and procedures).';
+
+  @override
+  String get msgDepartmentRequired =>
+      'An administrator must assign you to a department before you can access devices.';
 }
