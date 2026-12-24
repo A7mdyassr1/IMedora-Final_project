@@ -1,0 +1,17 @@
+import { createContext } from 'react'
+
+import type { AuthUser, LoginCredentials } from '../../../types/auth.types'
+
+export interface AuthContextType {
+  user: AuthUser | null
+  isAuthenticated: boolean
+  isLoading: boolean
+  /** A saved sign-in could not be checked because the server did not answer. */
+  restoreFailed: boolean
+  sessionExpired: boolean
+  retryRestore: () => void
+  login: (credentials: LoginCredentials) => Promise<void>
+  logout: () => void
+}
+
+export const AuthContext = createContext<AuthContextType | undefined>(undefined)

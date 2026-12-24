@@ -1,0 +1,295 @@
+
+@import url("https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap");
+
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+@import "./theme-dark.css";
+
+@custom-variant dark (&:is(.dark *));
+
+:root {
+  color-scheme: light;
+  font-family: "Cairo", Tahoma, Arial, sans-serif;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+
+  /* IMedora Brand */
+  --brand: #149978;
+  --brand-hover: #0e7560;
+  --brand-blue: light-dark(#173b50, #e6eff2);
+  --brand-accent: #5bd6c4;
+  --brand-soft: light-dark(#e8f8f6, #1f4c50);
+
+  /* Global colors */
+  --text: #173b50;
+  --muted-text: #687d89;
+  --background: #f7fafb;
+  --surface: #ffffff;
+  --line: rgba(121, 165, 177, 0.2);
+  --shadow: 0 18px 50px rgba(28, 73, 94, 0.09);
+
+  /* Radius */
+  --radius-sm: 12px;
+  --radius-md: 20px;
+  --radius-lg: 30px;
+
+  /* shadcn semantic tokens */
+  --radius: 0.75rem;
+  --foreground: #173b50;
+  --card: #ffffff;
+  --card-foreground: #173b50;
+  --popover: #ffffff;
+  --popover-foreground: #173b50;
+
+  --primary: #149978;
+  --primary-foreground: #ffffff;
+
+  --secondary: #e8f8f6;
+  --secondary-foreground: #0e7560;
+
+  --muted: #f0f5f6;
+  --muted-foreground: #687d89;
+
+  --accent: #e8f8f6;
+  --accent-foreground: #0e7560;
+
+  --destructive: #dc4545;
+  --border: #e3ebee;
+  --input: #dce7ea;
+  --ring: #149978;
+
+  /* Charts */
+  --chart-1: #149978;
+  --chart-2: light-dark(#173b50, #a9d3e6);
+  --chart-grid: light-dark(#e2e8f0, rgba(255, 255, 255, 0.16));
+  --chart-label: light-dark(#56657a, #b9cad0);
+  --chart-3: #5bd6c4;
+  --chart-4: #e6a23c;
+  --chart-5: #7795a5;
+
+  /* Sidebar */
+  --sidebar: #ffffff;
+  --sidebar-foreground: #173b50;
+  --sidebar-primary: #149978;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #e8f8f6;
+  --sidebar-accent-foreground: #0e7560;
+  --sidebar-border: #e3ebee;
+  --sidebar-ring: #149978;
+}
+
+html[data-language="en"],
+html[data-language="en"] body,
+html[data-language="en"] button,
+html[data-language="en"] input,
+html[data-language="en"] textarea,
+html[data-language="en"] select {
+  font-family: "Inter", Arial, sans-serif;
+  --font-sans: "Inter", Arial, sans-serif;
+  --font-heading: "Inter", Arial, sans-serif;
+}
+
+.language-switcher {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 7px 12px;
+  background: var(--surface);
+  color: var(--brand-blue);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.language-control {
+  position: relative;
+  z-index: 150;
+  flex: 0 0 auto;
+}
+
+.language-menu {
+  position: absolute;
+  inset-block-start: calc(100% + 7px);
+  inset-inline-end: 0;
+  z-index: 151;
+  min-width: 132px;
+  padding: 5px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+.language-menu button {
+  display: block;
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.language-menu button:hover,
+.language-menu button[aria-checked="true"] {
+  background: var(--brand-soft);
+}
+
+.dark {
+  color-scheme: dark;
+  --background: #102a35;
+  --surface: #173b50;
+  --text: #f3f8f9;
+  --muted-text: #a7bbc2;
+  --line: rgba(255, 255, 255, 0.14);
+  --shadow: 0 18px 50px rgba(0, 0, 0, 0.26);
+  --foreground: #f3f8f9;
+
+  --card: #173b50;
+  --card-foreground: #f3f8f9;
+
+  --popover: #173b50;
+  --popover-foreground: #f3f8f9;
+
+  --primary: #5bd6c4;
+  --primary-foreground: #102a35;
+
+  --secondary: #214b58;
+  --secondary-foreground: #d8f5ef;
+
+  --muted: #21404c;
+  --muted-foreground: #a7bbc2;
+
+  --accent: #214b58;
+  --accent-foreground: #d8f5ef;
+
+  --destructive: #f07171;
+  --border: rgba(255, 255, 255, 0.12);
+  --input: rgba(255, 255, 255, 0.16);
+  --ring: #5bd6c4;
+
+  --sidebar: #173b50;
+  --sidebar-foreground: #f3f8f9;
+  --sidebar-primary: #5bd6c4;
+  --sidebar-primary-foreground: #102a35;
+  --sidebar-accent: #214b58;
+  --sidebar-accent-foreground: #d8f5ef;
+  --sidebar-border: rgba(255, 255, 255, 0.12);
+  --sidebar-ring: #5bd6c4;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  direction: rtl;
+  font-family: "Cairo", Tahoma, Arial, sans-serif;
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+  min-height: 100vh;
+  color: var(--text);
+  background: var(--background);
+  font-family: "Cairo", Tahoma, Arial, sans-serif;
+}
+
+button,
+input,
+textarea,
+select {
+  font: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+
+#root {
+  min-height: 100vh;
+}
+
+@theme inline {
+  --font-sans: "Cairo", Tahoma, Arial, sans-serif;
+  --font-heading: "Cairo", Tahoma, Arial, sans-serif;
+
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+
+  --color-foreground: var(--foreground);
+  --color-background: var(--background);
+
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+}
+
+@layer base {
+  /* In the base layer, so a text colour class on a link wins (white text on green link buttons). */
+  a {
+    color: inherit;
+    text-decoration: none;
+  }
+
+  * {
+    @apply border-border outline-ring/50;
+  }
+
+  body {
+    @apply bg-background text-foreground;
+  }
+
+  html {
+    font-family: "Cairo", Tahoma, Arial, sans-serif;
+  }
+}
