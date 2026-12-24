@@ -1,4 +1,7 @@
-# IMedora - Release checklist (Backend + AI, 2026-12-08)
+# IMedora - Release checklist
+
+Updated 2026-12-24 for the merged release branch `release/final-main`. The first section is the current summary; the
+sections after it keep the detail of the backend and AI release work of 2026-12-08.
 
 Status words:
 - **DONE**: evidence exists (linked).
@@ -7,6 +10,19 @@ Status words:
 
 **IMedora is not released or deployed.** This list says what stands between the current branch and a first
 deployment.
+
+## Current status by area (2026-12-24)
+
+| Area | Status | Evidence | Still open |
+|---|---|---|---|
+| Local integration | DONE (Windows, loopback, synthetic data) | PostgreSQL 17.11, backend, AI service, Ollama and the web app started together from the merged source; health checks 200; four roles checked live | - |
+| Flutter | DONE on the PC | 323 tests pass, no analysis issues, debug APK builds; 28 live read-only tests of the app's code against the running backend | release signing key, final application id |
+| Web | DONE locally | type check, lint, 18 offline tests, production build, 7 live tests; every page opened in a browser for the four roles; `npm audit` 0 | container; some light-theme text has low contrast; live saving of users, organization, departments, locations, schedules and record edits is untested |
+| Backend | DONE, one gap | 971 tests pass without a database | the 608 tests that need PostgreSQL last passed on 2026-12-08 and were not rerun on the merged branch |
+| AI | DONE for local use | 2,930 tests pass (13 skipped); live English and Arabic answers from the manuals; hospital-data callbacks off | answers from a 4B model vary, and Arabic answers are always `REVIEW_REQUIRED`; production embedding model (below) |
+| Docker | BLOCKED (external) | `docker-compose.yml` is valid against the official Compose schema; `AI_DATA_CALLBACKS_ENABLED: "false"` | no image built, no container run; no supported way to create the first administrator (deployment guide, "Operator decisions") |
+| Physical Android phone | BLOCKED (external) | none | install, sign-in, camera QR scan, photo upload, stored session, Arabic layout |
+| GitHub publication | PENDING (owner) | release branch exists locally only | approval to push and open a pull request; repository visibility and rights to the bundled manuals; close PR #4 (its content is included) |
 
 ## Code and tests
 
@@ -43,13 +59,10 @@ Procedure: [docs/deployment/README.md, "Runtime verification"](../deployment/REA
 | Push of `7eb17f4` (QVL) and `1db770e` (release docs) | DONE: pushed with owner approval on 2026-12-08; `origin/integration/ai-backend-b9` = `1db770e` |
 | P18 evaluation-harness work (uncommitted `ai/evaluation/xling/` files and `docs/ai/rag-retrieval.md`) | BLOCKED (external): it may be committed only after the P18 technical review and the owner's commit decision (governance v7 EVAL-21u, C-1); not part of this release |
 | Integration notes `BACKEND_AI_INTEGRATION_AUDIT.md`, `BACKEND_AI_INTEGRATION_PLAN.md` (never committed) | DONE: archived outside the repository with owner approval on 2026-12-08, in `D:\imedora\reports\integration-archive\` (SHA-256 in `SHA256SUMS.txt`) |
-| Merge of `integration/ai-backend-b9` into `main` | PENDING (owner): not requested yet |
+| Merge of `integration/ai-backend-b9` into `main` | Merged locally in `release/final-main` (0 conflicts); push and pull request PENDING (owner) |
 
 ## Not part of this release
 
-- Web frontend: empty scaffold.
-- Flutter app integration: the app runs on mock data. It does not read QVL `verification` yet; the reply text
-  alone is safe to show.
 - Verification of reports and exports: a future contract only, not implemented.
 - Nginx proxy, the restricted database role in the containers, and the reminders service: deferred by owner decision
   Q1(a).

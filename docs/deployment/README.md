@@ -4,7 +4,8 @@
 written on has no Docker engine. The structure is pinned by `ai/tests/test_deployment_config.py` (text checks, not
 a build). Follow "Runtime verification" below on a Linux host with Docker before calling it deployable.
 The 2026-12-08 preparation pass (database health check over TCP, explicit first-start order, operator decisions) is
-also static: none of it has been run.
+also static: none of it has been run. On 2026-12-24 the web app's container files were added and `docker-compose.yml` was
+validated against the official Compose schema; still no image has been built.
 
 The AI service on its own - runtime, configuration, secrets, dependency lock, image, provider connectivity,
 health, shutdown, logging and rollback - is in [ai-service.md](ai-service.md).
@@ -21,8 +22,8 @@ health, shutdown, logging and rollback - is in [ai-service.md](ai-service.md).
 | `frontend` | `frontend/Dockerfile` (nginx, uid 101) | default | `3000` | profile `frontend`, not started by default; serves the web app and forwards `/api` to `backend` (`frontend/nginx.conf`); **not built or run yet** |
 
 Volumes: `db_data` (database), `attachments` (uploaded photos; back up with the database), `ai_index` (document
-index). Every application container runs as a non-root user with a read-only root filesystem, no capabilities and
-`no-new-privileges`.
+index). Every application container runs as a non-root user, without capabilities and with `no-new-privileges`. All
+except the one-off `ai-index` job also have a read-only root filesystem.
 
 ## One-time preparation (on the host, in the repository root)
 
@@ -109,6 +110,7 @@ These validate files and build images. They start no service container.
 docker compose config --quiet                      # the file parses (Compose v2.24+ for env_file.required)
 docker compose build                               # migrate, backend, ai (the default, profile-less services)
 docker compose --profile tools build ai-index      # the index job's image is in profile "tools": build it too
+docker compose --profile frontend build frontend   # the web app is in profile "frontend"
 ```
 
 Build `ai` and `ai-index` from the same checkout: both come from `ai/Dockerfile`, and the index must be built with
@@ -145,6 +147,13 @@ Run in this order. Step 1 is the only one that writes the `ai_index` volume.
    docker compose ps ai                             # healthy once /health/ready answers 200
    docker compose logs ai | grep production_guard   # production_guard=passed
    ```
+5. **Web app** (optional; needs the backend from step 3):
+   ```bash
+   docker compose --profile frontend up -d frontend
+   curl -fsS http://127.0.0.1:3000/api/v1/health    # answered by the backend through the web container
+   ```
+   Then open `http://<host>:3000`. Signing in needs a first administrator: see
+   [Operator decisions](#operator-decisions-before-the-first-start).
 
 **If indexing fails:**
 
@@ -166,6 +175,7 @@ Run in this order. Step 1 is the only one that writes the `ai_index` volume.
 
 ```bash
 docker compose up -d database migrate backend ai   # never runs ai-index (profile "tools", not a dependency)
+docker compose --profile frontend up -d frontend   # the web app, if used
 docker compose restart backend ai
 docker compose stop
 ```
@@ -255,6 +265,7 @@ stays as it is.
 | Item | Current state (from the files) | Decision needed |
 |---|---|---|
 | `CORS_ORIGINS` | Not set in compose. The backend default is `http://localhost:3000` (`backend/app/core/config.py`). With `APP_ENV=production`, `*` is refused. The Flutter app is not a browser and needs no entry. | None for the `frontend` service: it forwards `/api`, so the browser sees one origin. If the web app is served from another address, set the exact origin(s) (`scheme://host[:port]`) through the backend's `environment:` allowlist or an override file. |
+| First organization and administrator | **No supported way yet.** Migrations create neither. `backend/scripts/create_user.py` needs an existing organization and hospital, is not in the backend image, and the database port is not published. A fresh installation starts healthy, but nobody can sign in. | Choose the method (for example a one-off bootstrap job in the backend image) and implement it before the first deployment. Never load the development seed data in production. |
 | `API_DOCS_ENABLED` | Not set in compose, so the default `true` applies: `/docs`, `/redoc` and `/openapi.json` are served on the published port 8000. | Decide whether people who can reach port 8000 may browse the API description. If not, set `API_DOCS_ENABLED=false` for the backend. |
 | Ollama connectivity | `ai` is only on `ai_internal`, and compose defines no `extra_hosts`. Inside the container, `localhost` is the container itself. Ollama listens on `127.0.0.1:11434` by default, which containers cannot reach. | Choose host Ollama (an override with `host.docker.internal:host-gateway`, Ollama bound to a reachable address and firewalled) or an Ollama container on `ai_internal`. Then set `LLM_BASE_URL` in `deploy/ai/.env`. Details and caveats: [ai-service.md §7](ai-service.md#7-provider-connectivity). |
 | PostgreSQL 16 migration validation | The migration chain has not been run against `postgres:16` (see "Known limits"). The image tag is `postgres:16`, not pinned by digest. | Run "First start" step 3 on an empty `db_data` volume in staging and confirm that `migrate` exits 0 at head `0006_phase6_hardening`. Then decide whether to pin the image by digest. |

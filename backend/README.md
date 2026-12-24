@@ -80,7 +80,7 @@ python -m scripts.create_user --email admin@cairomed.example --full-name "Admin"
 
 Docs: `/docs`, `/redoc`. Health: `/health`, `/health/db`. Versioned prefix: `/api/v1`.
 
-**Deployment with Docker Compose:** see [`docs/deployment/README.md`](../docs/deployment/README.md) (`docker compose up -d --build` from the repository root) and the "Deployment" section below.
+**Deployment with Docker Compose:** see [`docs/deployment/README.md`](../docs/deployment/README.md) (follow its first-start order: the AI service needs its document index first) and the "Deployment" section below.
 
 Access rules: any logged-in user can read (always limited to their own organization). Hospitals, departments, locations and the organization itself are changed by `admin`. Devices and the device catalog (categories, manufacturers, models) are changed by `admin` or `biomedical_engineer`. Devices are never hard-deleted: `DELETE /devices/{id}` archives (decommissions) them.
 

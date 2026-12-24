@@ -1,5 +1,9 @@
 # Mobile and web clients — integration status and next steps
 
+> **Update 2026-12-24:** both clients are now connected to the backend API, including the AI assistant and its
+> verification result. Current status: [`../release/RELEASE_CHECKLIST.md`](../release/RELEASE_CHECKLIST.md). The text
+> below is the earlier plan and handoff, kept as a record. The request and response rules in it still apply.
+
 Checked 2026-11-27 on `integration/ai-backend-b9`; the AI chat handoff below was added on 2026-12-10 after a local
 end-to-end run. Nothing in `mobile/` or `frontend/` was changed: there is no Flutter/Dart SDK on the integration
 machine, so no client change could be compiled or tested.

@@ -16,8 +16,8 @@ The full handover (features per role, limits, tests, contract notes) is in
 ## Requirements
 
 - Flutter 3.47 or newer (Dart `^3.13.4`), Android SDK with `minSdk` 23+.
-- For the real backend: the IMedora backend running (branch
-  `feature/backend-final-jana`), reachable from the phone or emulator.
+- For the real backend: the IMedora backend of this repository running (see
+  "Run locally" in the root `README.md`), reachable from the phone or emulator.
 
 ## Run
 
@@ -34,6 +34,9 @@ flutter run --dart-define=USE_MOCK=true
 
 # Real backend from a phone on the same Wi-Fi as the PC.
 flutter run --dart-define=API_BASE_URL=http://192.168.1.10:8000/api/v1
+
+# Real backend from a phone connected by USB (first: adb reverse tcp:8000 tcp:8000).
+flutter run --dart-define=API_BASE_URL=http://127.0.0.1:8000/api/v1
 
 # Real backend, but the demo AI assistant (while /ai/chat answers 503).
 # Debug builds only.
@@ -122,7 +125,7 @@ flutter analyze
 flutter test
 ```
 
-254 tests: API repositories against JSON shaped like the backend's responses
+323 tests: API repositories against JSON shaped like the backend's responses
 (`package:http/testing`), mock workflows per role, widget tests for role-based
 navigation and ticket actions, and a smoke test that opens every screen for
 every role at normal and 200 % text size and checks the accessibility
