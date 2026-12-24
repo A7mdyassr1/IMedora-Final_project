@@ -1,0 +1,67 @@
+# Build context hygiene (Phase AI-11.2). The AI image is built from the repository root
+# (docker build -f ai/Dockerfile .), so everything not needed is excluded - above all secrets.
+
+# Environment files and key material must never enter an image.
+.env
+**/.env
+**/.env.*
+!**/.env.example
+**/*.pem
+**/*.key
+**/*.p12
+secrets/
+deploy/
+
+# Local tooling and caches
+.git/
+.claude/
+.venv/
+**/__pycache__/
+**/*.pyc
+.pytest_cache/
+**/node_modules/
+
+# Not part of the AI service image
+mobile/
+frontend/
+docs/
+tests/
+ai/tests/
+
+# AI-10.1 cross-lingual evaluation harness: evaluation only, never part of the AI image
+# (no production module imports ai.evaluation). Artifacts, private review data and model files stay out too.
+ai/evaluation/
+evaluation-artifacts/
+evaluation-private/
+imedora-model-cache/
+**/models--*/
+**/*.safetensors
+**/*.onnx
+**/*.gguf
+**/*.ckpt
+**/*.pt
+**/*.pth
+**/pytorch_model*.bin
+**/*roster*.csv
+**/*roster*.json
+**/*roster*.xlsx
+
+# Deployment Preparation (2026-11-28): no local document index (built into the ai_index volume by the ai-index job;
+# a copy here would be whatever was last built on a developer machine), no benchmark data, no test tooling files.
+ai/data/processed/
+ai/benchmarks/
+ai/requirements-dev.txt
+**/*.npy
+
+# Backend image (B11, merged 2026-12-08). The AI image builds from the same root context, so ai/ is NOT excluded here.
+# Private uploads at the repository root (STORAGE_DIR default; backend/app/storage is code and stays in).
+/storage
+# Tests, seeds and packaging leftovers the backend image does not use.
+backend/tests/
+database/seeds/
+database/tests/
+**/venv/
+*.egg-info/
+*.zip
+*.patch
+*.bundle

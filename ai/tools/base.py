@@ -14,18 +14,55 @@ A tool is a plain function `tool(provider, **args) -> ToolResult`. The
    fabricate database results".
 3. Every call is logged (tool name, duration, outcome) - never the
    arguments' secrets, because tools take ids/filters, not credentials.
+4. Every result carries an error_code (Phase AI-8.1): None when data came
+   back, DATA_NOT_FOUND for a successful call that matched nothing, and an
+   error category for failures - so a failure can never pass for an empty
+   result.
 """
 import functools
+import json
 import logging
 import time
 from datetime import date
 from typing import Any, Callable, Dict, Iterable, Optional, Union
 
-from pydantic import BaseModel
+from pydantic import BaseModel, ValidationError
 
-from ai.models.agent import ToolResult
+from ai.models.agent import ToolErrorCode, ToolResult
 
 logger = logging.getLogger("imedora.ai.tools")
+
+
+class ToolInputError(ValueError):
+    """The arguments given to a tool are invalid (reported as INVALID_INPUT)."""
+
+
+def has_data(data: Optional[Dict[str, Any]]) -> bool:
+    """True when a successful tool result actually contains information."""
+    if not data:
+        return False
+    if "found" in data:
+        return bool(data["found"])
+    if "count" in data:
+        return data["count"] > 0
+    if "statistics" in data:
+        return bool(data["statistics"])
+    return True
+
+
+def error_code_for(exc: BaseException) -> ToolErrorCode:
+    """Map an exception raised inside a tool to an error category."""
+    if isinstance(exc, PermissionError):
+        return ToolErrorCode.PERMISSION_DENIED
+    if isinstance(exc, (ConnectionError, TimeoutError, NotImplementedError)):
+        return ToolErrorCode.SERVICE_UNAVAILABLE
+    if isinstance(exc, (ValidationError, json.JSONDecodeError)):  # bad data coming back, not bad input going in
+        return ToolErrorCode.TOOL_EXECUTION_ERROR
+    if isinstance(exc, ValueError):  # ToolInputError, bad ISO dates, bad enum-like options
+        return ToolErrorCode.INVALID_INPUT
+    if isinstance(exc, OSError):  # network/socket failures that aren't ConnectionError
+        return ToolErrorCode.SERVICE_UNAVAILABLE
+    return ToolErrorCode.TOOL_EXECUTION_ERROR
 
 
 def to_date(value: Union[None, str, date]) -> Optional[date]:
@@ -68,12 +105,15 @@ def tool(category: str) -> Callable:
             started = time.perf_counter()
             try:
                 data = fn(*args, **kwargs)
-                result = ToolResult(tool_name=name, success=True, data=data)
+                result = ToolResult(tool_name=name, success=True, data=data,
+                                    error_code=None if has_data(data) else ToolErrorCode.DATA_NOT_FOUND)
             except Exception as exc:  # noqa: BLE001 - a tool must never raise to its caller
-                result = ToolResult(tool_name=name, success=False, error=f"{type(exc).__name__}: {exc}")
+                result = ToolResult(tool_name=name, success=False, error=f"{type(exc).__name__}: {exc}",
+                                    error_code=error_code_for(exc))
             logger.info(
-                "tool=%s category=%s success=%s duration_ms=%.2f",
-                name, category, result.success, (time.perf_counter() - started) * 1000,
+                "tool=%s category=%s success=%s error_code=%s duration_ms=%.2f",
+                name, category, result.success, result.error_code.value if result.error_code else None,
+                (time.perf_counter() - started) * 1000,
             )
             return result
 

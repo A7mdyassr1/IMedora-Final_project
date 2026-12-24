@@ -1,0 +1,78 @@
+{
+  "category": "ECG Machine",
+  "aliases": [
+    "ecg machine",
+    "ecg",
+    "ekg",
+    "electrocardiograph",
+    "electrocardiogram"
+  ],
+  "description": "Device that records the heart's electrical activity from electrodes on the body and prints or stores the waveform.",
+  "intended_use": "Resting 12-lead recording and rhythm checks in clinics, wards and emergency departments.",
+  "key_components": [
+    "Patient cable and lead wires",
+    "Electrodes",
+    "Acquisition and amplifier circuit",
+    "Display, printer or thermal head",
+    "Battery and power supply"
+  ],
+  "common_issues": [
+    {
+      "issue": "Noisy or wandering baseline",
+      "typical_causes": [
+        "Poor skin or electrode contact",
+        "Damaged lead wire",
+        "Mains or muscle interference"
+      ],
+      "first_checks": [
+        "Re-prep the skin and replace electrodes",
+        "Swap the lead set",
+        "Move away from interference and ask the patient to relax"
+      ]
+    },
+    {
+      "issue": "Lead-off message",
+      "typical_causes": [
+        "Disconnected or broken lead",
+        "Faulty electrode",
+        "Cable connector wear"
+      ],
+      "first_checks": [
+        "Check each lead",
+        "Replace the patient cable if a lead fails repeatedly"
+      ]
+    },
+    {
+      "issue": "Printing problems",
+      "typical_causes": [
+        "No paper or wrongly loaded paper",
+        "Dirty or worn thermal head"
+      ],
+      "first_checks": [
+        "Reload the correct paper",
+        "Clean the print head per the manual"
+      ]
+    },
+    {
+      "issue": "Battery runs down quickly",
+      "typical_causes": [
+        "Aged battery"
+      ],
+      "first_checks": [
+        "Replace the battery at the manufacturer's recommended interval"
+      ]
+    }
+  ],
+  "routine_checks": [
+    "Inspect cables and lead wires for damage",
+    "Check printed calibration or test signal",
+    "Check the battery and print quality",
+    "Electrical-safety and leakage-current testing at the facility's interval",
+    "Clean and disinfect cables and the case"
+  ],
+  "safety_notes": [
+    "Do not use damaged cables or leads",
+    "Keep fluids away from the device",
+    "Do not use during defibrillation unless the device is designed for it"
+  ]
+}

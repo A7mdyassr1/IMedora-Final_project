@@ -1,0 +1,83 @@
+{
+  "category": "CT Scanner",
+  "aliases": [
+    "ct scanner",
+    "ct",
+    "computed tomography",
+    "cat scan"
+  ],
+  "description": "Imaging system that uses a rotating X-ray tube and detectors to build cross-sectional images of the body.",
+  "intended_use": "Diagnostic imaging of the head, chest, abdomen, vascular system and more; also used for trauma and guided procedures.",
+  "key_components": [
+    "X-ray tube and high-voltage generator",
+    "Detector array",
+    "Rotating gantry and slip ring",
+    "Patient table",
+    "Cooling system",
+    "Reconstruction computer and console"
+  ],
+  "common_issues": [
+    {
+      "issue": "Image artifacts such as rings or streaks",
+      "typical_causes": [
+        "Detector calibration drift or a faulty detector channel",
+        "Table or motion issues",
+        "Tube problems"
+      ],
+      "first_checks": [
+        "Run the manufacturer's air and detector calibrations",
+        "Scan a quality-assurance phantom",
+        "Escalate to the manufacturer's service if artifacts persist"
+      ]
+    },
+    {
+      "issue": "Tube heat or cooling warnings",
+      "typical_causes": [
+        "High scan load",
+        "Cooling system fault",
+        "Tube nearing end of life"
+      ],
+      "first_checks": [
+        "Allow the tube to cool and check the cooling system",
+        "Review the tube usage counters",
+        "Plan tube replacement with the service provider"
+      ]
+    },
+    {
+      "issue": "Gantry or table error",
+      "typical_causes": [
+        "Obstructed or worn mechanism",
+        "Sensor or interlock fault"
+      ],
+      "first_checks": [
+        "Check for physical obstructions",
+        "Restart the system following the manual",
+        "Escalate if the error returns"
+      ]
+    },
+    {
+      "issue": "Console or reconstruction slow or failing",
+      "typical_causes": [
+        "Disk space or software fault",
+        "Computer hardware fault"
+      ],
+      "first_checks": [
+        "Check storage and system logs",
+        "Restart services as the manual allows",
+        "Contact the vendor"
+      ]
+    }
+  ],
+  "routine_checks": [
+    "Daily warm-up and air calibration per manufacturer",
+    "Quality-assurance phantom scan to check noise, uniformity and CT number accuracy",
+    "Inspect table, gantry covers and cables",
+    "Check room temperature, humidity and cooling status",
+    "Periodic physicist and manufacturer service visits"
+  ],
+  "safety_notes": [
+    "Ionising radiation: follow ALARA and the facility's radiation-protection rules",
+    "Do not bypass interlocks",
+    "Only authorised engineers should work on the high-voltage and tube assemblies"
+  ]
+}

@@ -1,0 +1,80 @@
+{
+  "category": "MRI Scanner",
+  "aliases": [
+    "mri scanner",
+    "mri",
+    "magnetic resonance imaging",
+    "magnetic resonance"
+  ],
+  "description": "Imaging system that uses a strong static magnetic field, gradient coils and radio-frequency pulses to image soft tissue without ionising radiation.",
+  "intended_use": "Diagnostic imaging of the brain, spine, joints, abdomen, heart and more.",
+  "key_components": [
+    "Superconducting magnet and cryogenic system",
+    "Gradient coils and amplifiers",
+    "RF transmit and receive coils",
+    "Chiller or cooling system",
+    "Patient table and RF-shielded room",
+    "Console and reconstruction computer"
+  ],
+  "common_issues": [
+    {
+      "issue": "Image artifacts or noise",
+      "typical_causes": [
+        "RF shielding breach or interference",
+        "Damaged receive coil",
+        "Gradient or calibration issues"
+      ],
+      "first_checks": [
+        "Check that the scan-room door and shielding are intact",
+        "Test with another coil",
+        "Run the manufacturer's quality-assurance protocol"
+      ]
+    },
+    {
+      "issue": "Cooling or chiller alarm",
+      "typical_causes": [
+        "Chiller fault or low coolant",
+        "Blocked heat exchanger"
+      ],
+      "first_checks": [
+        "Check chiller status and coolant levels",
+        "Escalate quickly because loss of cooling can affect the magnet"
+      ]
+    },
+    {
+      "issue": "Helium level or pressure warning",
+      "typical_causes": [
+        "Normal boil-off",
+        "Cold-head failure",
+        "Leak"
+      ],
+      "first_checks": [
+        "Check helium level and cold-head status",
+        "Contact the manufacturer immediately; do not attempt magnet service in-house"
+      ]
+    },
+    {
+      "issue": "Coil connection fault",
+      "typical_causes": [
+        "Damaged connector or cable",
+        "Coil failure"
+      ],
+      "first_checks": [
+        "Inspect the connector and cable",
+        "Try another coil port or coil"
+      ]
+    }
+  ],
+  "routine_checks": [
+    "Daily or weekly quality-assurance scan and image check",
+    "Check helium level, cold head and chiller status",
+    "Inspect coils, cables and patient table",
+    "Verify RF room integrity and ventilation (including the quench pipe)",
+    "Scheduled manufacturer service"
+  ],
+  "safety_notes": [
+    "The magnetic field is always on: keep ferromagnetic objects out of the scan room",
+    "Screen every person and implant before entering the scan zone",
+    "A magnet quench is an emergency: follow the site's emergency procedure and keep people clear"
+  ]
+}

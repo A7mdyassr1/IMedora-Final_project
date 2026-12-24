@@ -13,6 +13,8 @@ class MaintenanceEvent(BaseModel):
 
     record_id: str
     device_id: str
+    hospital_id: Optional[str] = Field(default=None, description="Tenant scope: hospital that owns this record.")
+    organization_id: Optional[str] = Field(default=None, description="Tenant scope: organization that owns the hospital.")
     maintenance_type: MaintenanceType
     description: str
     performed_at: datetime
@@ -27,6 +29,8 @@ class MaintenanceSchedule(BaseModel):
 
     schedule_id: str
     device_id: str
+    hospital_id: Optional[str] = Field(default=None, description="Tenant scope: hospital that owns this record.")
+    organization_id: Optional[str] = Field(default=None, description="Tenant scope: organization that owns the hospital.")
     maintenance_type: MaintenanceType
     frequency_days: int
     next_due_date: Optional[str] = None

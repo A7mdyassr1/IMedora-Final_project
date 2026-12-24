@@ -1,0 +1,81 @@
+{
+  "category": "Defibrillator",
+  "aliases": [
+    "defibrillator",
+    "defib",
+    "aed",
+    "cardiac defibrillator",
+    "lifepak"
+  ],
+  "description": "Device that delivers a controlled electric shock to the heart to restore a normal rhythm during cardiac arrest or certain arrhythmias; many units also monitor ECG and pace.",
+  "intended_use": "Emergency resuscitation and cardioversion in emergency departments, wards, ambulances and public areas.",
+  "key_components": [
+    "Energy storage and high-voltage circuit",
+    "Battery pack and charger",
+    "Paddles or electrode pads and cable",
+    "ECG monitor and display",
+    "Printer or data recorder"
+  ],
+  "common_issues": [
+    {
+      "issue": "Failed self-test or battery warning",
+      "typical_causes": [
+        "Battery near end of life",
+        "Charger or contact fault",
+        "Internal fault"
+      ],
+      "first_checks": [
+        "Replace or recharge the battery",
+        "Rerun the self-test",
+        "If the failure persists, take the unit out of service and escalate"
+      ]
+    },
+    {
+      "issue": "Pads or cable fault message",
+      "typical_causes": [
+        "Expired or dried-out pads",
+        "Damaged or loose cable and connector"
+      ],
+      "first_checks": [
+        "Replace the pads and check expiry dates",
+        "Inspect the cable and connector",
+        "Test with the manufacturer's test load"
+      ]
+    },
+    {
+      "issue": "Unit does not charge to the selected energy",
+      "typical_causes": [
+        "Weak battery",
+        "High-voltage section fault"
+      ],
+      "first_checks": [
+        "Test with a fresh battery",
+        "Run the manufacturer's energy-delivery test with a defibrillator analyzer",
+        "Escalate to authorised service"
+      ]
+    },
+    {
+      "issue": "Printer or recorder not working",
+      "typical_causes": [
+        "Out of paper or misloaded paper",
+        "Printer head or door fault"
+      ],
+      "first_checks": [
+        "Reload paper",
+        "Clean the print head per the manual"
+      ]
+    }
+  ],
+  "routine_checks": [
+    "Daily or per-shift readiness check and self-test",
+    "Check battery charge and spare battery",
+    "Check pads and supplies and their expiry dates",
+    "Periodic energy-delivery and safety testing with a defibrillator analyzer",
+    "Review the self-test log"
+  ],
+  "safety_notes": [
+    "Defibrillators deliver dangerous energy: only trained staff should operate or service them",
+    "A unit that fails a readiness check must be replaced with a working unit immediately",
+    "Keep the device clean and dry and never use it near flammable gases without the manufacturer's guidance"
+  ]
+}

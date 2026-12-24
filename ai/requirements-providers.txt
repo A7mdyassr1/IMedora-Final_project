@@ -1,0 +1,6 @@
+# IMedora AI service - LLM provider SDKs (needed for LLM_PROVIDER=openai / anthropic; the mock needs neither).
+# The OpenAI SDK also serves OpenAI-compatible servers (Ollama, vLLM, llama.cpp, LM Studio) via LLM_BASE_URL.
+# Install with the lock:  pip install -r ai/requirements-providers.txt -c ai/constraints.txt
+# The code was verified against these exact releases (anthropic 2.3.0, openai 3.42.1: ai/constraints.txt).
+anthropic>=2.3.0,<3.0
+openai>=3.42.1,<4.0

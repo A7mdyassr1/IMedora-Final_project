@@ -10,6 +10,7 @@ class InventoryContext(BaseModel):
     part_number: str
     hospital_id: str
     hospital_name: Optional[str] = None
+    organization_id: Optional[str] = None
     quantity_on_hand: int
     reorder_threshold: Optional[int] = None
 

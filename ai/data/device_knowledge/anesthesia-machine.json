@@ -1,0 +1,81 @@
+{
+  "category": "Anesthesia Machine",
+  "aliases": [
+    "anesthesia machine",
+    "anaesthesia machine",
+    "anesthesia workstation",
+    "anaesthesia",
+    "anesthetic machine"
+  ],
+  "description": "Workstation that delivers a controlled mix of oxygen, medical gases and volatile anesthetic agent to a patient and supports their breathing during surgery.",
+  "intended_use": "General anesthesia and ventilation in operating rooms and procedure rooms.",
+  "key_components": [
+    "Gas supply and pressure regulators",
+    "Flowmeters or electronic gas control",
+    "Vaporizers",
+    "Breathing system and CO2 absorber",
+    "Ventilator",
+    "Gas monitoring and alarms",
+    "Scavenging system"
+  ],
+  "common_issues": [
+    {
+      "issue": "Failed leak test",
+      "typical_causes": [
+        "Loose or worn seals and connections",
+        "Damaged breathing circuit",
+        "Absorber canister not seated"
+      ],
+      "first_checks": [
+        "Reseat canister, circuit and connections",
+        "Replace worn seals or tubing",
+        "Repeat the manufacturer's leak test"
+      ]
+    },
+    {
+      "issue": "Oxygen sensor error",
+      "typical_causes": [
+        "Sensor cell depleted",
+        "Calibration fault"
+      ],
+      "first_checks": [
+        "Calibrate the sensor",
+        "Replace the cell if calibration fails"
+      ]
+    },
+    {
+      "issue": "Low gas pressure alarm",
+      "typical_causes": [
+        "Supply pipeline or cylinder problem",
+        "Hose or connector fault"
+      ],
+      "first_checks": [
+        "Check pipeline and cylinder pressures",
+        "Inspect hoses and connectors"
+      ]
+    },
+    {
+      "issue": "Ventilator bellows or driving-gas fault",
+      "typical_causes": [
+        "Bellows leak",
+        "Valve fault"
+      ],
+      "first_checks": [
+        "Inspect the bellows assembly",
+        "Contact service if the fault persists"
+      ]
+    }
+  ],
+  "routine_checks": [
+    "Complete the manufacturer's pre-use checkout before every case or day as required",
+    "Check backup oxygen cylinder and suction",
+    "Inspect absorber, circuit and vaporizer levels",
+    "Calibrate or verify gas sensors",
+    "Scheduled preventive maintenance and vaporizer service by authorised staff"
+  ],
+  "safety_notes": [
+    "Never use the machine if the pre-use checkout fails",
+    "Keep a backup way to ventilate the patient and a backup oxygen supply",
+    "Only authorised engineers should service gas and vaporizer systems"
+  ]
+}
