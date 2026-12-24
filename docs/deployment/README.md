@@ -18,7 +18,7 @@ health, shutdown, logging and rollback - is in [ai-service.md](ai-service.md).
 | `backend` | `backend/Dockerfile` target `runtime` | default + `ai_internal` | `8000` | one uvicorn worker (Decision 7 ledger is per process); container health `/health` = **process only**, database via `/health/db` |
 | `ai` | `ai/Dockerfile` | `ai_internal` only | **no** | production mode, fail closed; health `/health/ready` |
 | `ai-index` | `ai/Dockerfile` | none | no | profile `tools`: builds the document index into the `ai_index` volume |
-| `frontend` | — | — | — | profile `frontend`; **no application exists yet** (empty scaffold, no Dockerfile) |
+| `frontend` | `frontend/Dockerfile` (nginx, uid 101) | default | `3000` | profile `frontend`, not started by default; serves the web app and forwards `/api` to `backend` (`frontend/nginx.conf`); **not built or run yet** |
 
 Volumes: `db_data` (database), `attachments` (uploaded photos; back up with the database), `ai_index` (document
 index). Every application container runs as a non-root user with a read-only root filesystem, no capabilities and
@@ -244,7 +244,8 @@ upstream entrypoint and has **not** been observed on a running container here (r
   test database (`imedora_integration_test`, 2026-12-08). That server is **PostgreSQL 17.11** (read with
   `SHOW server_version`, 2026-12-08), so the run on `postgres:16`, the version the compose file uses, is still open
   (see "Operator decisions").
-- The `frontend` service is a placeholder until the web application exists.
+- The `frontend` image has not been built or run. Its nginx forwards `/api` for the web app only; it is not the deferred
+  general reverse proxy and does not end TLS.
 
 ## Operator decisions before the first start
 
@@ -253,7 +254,7 @@ stays as it is.
 
 | Item | Current state (from the files) | Decision needed |
 |---|---|---|
-| `CORS_ORIGINS` | Not set in compose. The backend default is `http://localhost:3000` (`backend/app/core/config.py`). With `APP_ENV=production`, `*` is refused. The Flutter app is not a browser and needs no entry. | Choose the exact web origin(s) (`scheme://host[:port]`) when a web frontend exists. Until then, keep the default or set it explicitly, through the backend's `environment:` allowlist or an override file. |
+| `CORS_ORIGINS` | Not set in compose. The backend default is `http://localhost:3000` (`backend/app/core/config.py`). With `APP_ENV=production`, `*` is refused. The Flutter app is not a browser and needs no entry. | None for the `frontend` service: it forwards `/api`, so the browser sees one origin. If the web app is served from another address, set the exact origin(s) (`scheme://host[:port]`) through the backend's `environment:` allowlist or an override file. |
 | `API_DOCS_ENABLED` | Not set in compose, so the default `true` applies: `/docs`, `/redoc` and `/openapi.json` are served on the published port 8000. | Decide whether people who can reach port 8000 may browse the API description. If not, set `API_DOCS_ENABLED=false` for the backend. |
 | Ollama connectivity | `ai` is only on `ai_internal`, and compose defines no `extra_hosts`. Inside the container, `localhost` is the container itself. Ollama listens on `127.0.0.1:11434` by default, which containers cannot reach. | Choose host Ollama (an override with `host.docker.internal:host-gateway`, Ollama bound to a reachable address and firewalled) or an Ollama container on `ai_internal`. Then set `LLM_BASE_URL` in `deploy/ai/.env`. Details and caveats: [ai-service.md §7](ai-service.md#7-provider-connectivity). |
 | PostgreSQL 16 migration validation | The migration chain has not been run against `postgres:16` (see "Known limits"). The image tag is `postgres:16`, not pinned by digest. | Run "First start" step 3 on an empty `db_data` volume in staging and confirm that `migrate` exits 0 at head `0006_phase6_hardening`. Then decide whether to pin the image by digest. |

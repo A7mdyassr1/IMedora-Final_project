@@ -13,7 +13,7 @@ reference documents.
 | Backend API (`backend/`) | Implemented: FastAPI + SQLAlchemy on PostgreSQL. Covers organizations and hospitals, users, devices and catalog, tickets, maintenance, parts, notifications, attachments, risk and QA records, device history, analytics, imports, staff, audit logs, and the AI chat proxy. |
 | AI service (`ai/`) | Implemented as a standalone service: chatbot agent, tool calls into hospital data, document retrieval (RAG), grounding checks, and deterministic answer verification (QVL v1.0). |
 | Database (`database/`) | PostgreSQL schema owned by Alembic migrations (`database/migrations`). |
-| Web frontend (`frontend/`) | Empty scaffold. No framework has been chosen and no application exists yet. |
+| Web frontend (`frontend/`) | React and TypeScript application connected to the backend API ([frontend/README.md](frontend/README.md)). Its container has not been built or run. |
 | Mobile app (`mobile/`, Flutter) | Runs on mock data and is **not yet connected** to the backend ([integration status](docs/api/mobile-integration-status.md)). |
 | Deployment | Docker Compose files are prepared, but **no image has been built and no container has run** (see [Validation status](#validation-status)). |
 
@@ -69,9 +69,9 @@ outcome, decided in code without any extra model call. The approved catalogue ha
 Scope of v1:
 - Chat replies only. Reports and exports are not verified; a future contract for them is documented but not
   implemented.
-- The backend returns the outcome as an additive `verification` field of `POST /api/v1/ai/chat`. **No client reads
-  it yet**: there is no web frontend and the Flutter app is not connected. The reply text alone is safe to show,
-  because the notice or the fixed `BLOCK` message is part of the text.
+- The backend returns the outcome as an additive `verification` field of `POST /api/v1/ai/chat`. The web and
+  Flutter apps show it with the answer. The reply text alone is also safe to show, because the notice
+  or the fixed `BLOCK` message is part of the text.
 - No second model reviews the answer, and nothing is corrected automatically.
 
 Details: [docs/ai/quality-verification-layer.md](docs/ai/quality-verification-layer.md).
@@ -87,7 +87,7 @@ The Compose file defines these services:
 | `backend` | the API on port `8000` (plain HTTP, no reverse proxy) | yes |
 | `ai` | the AI service, on `ai_internal` only | yes |
 | `ai-index` | one-off job that builds the document index into the `ai_index` volume (profile `tools`) | no |
-| `frontend` | placeholder (profile `frontend`); no application yet | no |
+| `frontend` | the web app on port `3000`, forwarding `/api` to the backend (profile `frontend`) | no |
 
 **Prerequisites** (details in the deployment guide):
 - A Linux host with Docker and Compose v2.24+.
@@ -147,8 +147,7 @@ Exact commands and counts: [docs/release/FINAL_QA_REPORT.md](docs/release/FINAL_
 - **Container-to-Ollama connectivity.** The AI container has not reached a model server.
 - **Other open items:**
   - approval of an embedding model (the P18 evaluation is not closed);
-  - TLS or a reverse proxy;
-  - the frontend and Flutter integration.
+  - TLS or a reverse proxy.
 
 ## Documentation
 

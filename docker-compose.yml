@@ -12,7 +12,7 @@
 #     (BEFORE the first start of `ai`; deliberately not a dependency of `ai`, so a normal restart never re-indexes)
 #
 # Environment (Phase AI-11.2): no service receives the root .env and nothing is interpolated from it.
-# - frontend: nothing (and no application yet: profile "frontend", not started by default).
+# - frontend: nothing (profile "frontend", not started by default).
 # - backend: an explicit allowlist; secrets (JWT key, database URL) only as files under /run/secrets.
 # - ai: its runtime configuration, including the LLM API key, comes ONLY from the dedicated, gitignored
 #   ./deploy/ai/.env (template: deploy/ai/env.example).
@@ -21,8 +21,8 @@
 
 services:
   frontend:
-    # The web frontend is an empty scaffold (frontend/package.json has no build): no Dockerfile exists yet.
-    # Kept for the topology; `docker compose --profile frontend` once the application exists.
+    # The web app: static files, and /api forwarded to the backend (frontend/nginx.conf). Not built or run yet;
+    # opt-in until then: `docker compose --profile frontend up -d`.
     profiles: ["frontend"]
     build:
       context: ./frontend
@@ -30,6 +30,14 @@ services:
       - "3000:3000"
     depends_on:
       - backend
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - "no-new-privileges:true"
+    restart: unless-stopped
 
   migrate:
     # One-shot `alembic upgrade head` before the API starts (backend/Dockerfile, target `migrate`).
