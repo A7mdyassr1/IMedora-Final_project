@@ -29,6 +29,7 @@ deployment.
 | Linux host permissions for secrets and keys (least-privilege ownership) | BLOCKED (external) |
 | AI container → Ollama (or another model server) connectivity | BLOCKED (external) |
 | Memory and CPU limits measured | BLOCKED (external) |
+| Local native-Windows run (backend + AI + local model, one synthetic user, no Docker) | DONE (local development only, 2026-12-10): [AI_BACKEND_LOCAL_VALIDATION.md](AI_BACKEND_LOCAL_VALIDATION.md), with the production backlog B-1…B-12 |
 
 Procedure: [docs/deployment/README.md, "Runtime verification"](../deployment/README.md#runtime-verification-pending--do-this-on-linux-with-docker).
 

@@ -38,7 +38,10 @@ DART_ENUMS = {
                         "Power issue", "Other"},                                  # the labels, as in ProblemCategoryX
 }
 ROLES = {"admin", "biomedical_engineer", "technician", "department_user"}
-NOTIFICATION_TYPES = {"ticket_created", "ticket_assigned", "ticket_status_changed", "ticket_resolved", "device_alert"}
+NOTIFICATION_TYPES = {"ticket_created", "ticket_assigned", "ticket_status_changed", "ticket_resolved", "device_alert",
+                      # docs/api/mobile-contract.md (notifications): admins also get password_reset_requested; B13 adds
+                      # the reminders of app/services/notification_service.py for technicians and engineers
+                      "password_reset_requested", "risk_level_changed", "maintenance_due", "qa_due"}
 
 # Dart field -> (OpenAPI schema, JSON path, nullable in the API). "a.b" = nested object.
 MOBILE_MODELS = {
@@ -48,6 +51,10 @@ MOBILE_MODELS = {
         "email": ("UserResponse", "email", False), "hospitalName": ("UserResponse", "hospital_name", False),
         "departmentName": ("UserResponse", "department_name", True),   # staff without a department: null
         "role": ("UserResponse", "role", False),
+        "organizationId": ("UserResponse", "organization_id", False), "hospitalId": ("UserResponse", "hospital_id", False),
+        "departmentId": ("UserResponse", "department_id", True), "isActive": ("UserResponse", "is_active", False),
+        "createdAt": ("UserResponse", "created_at", False),
+        "avatarUrl": ("CurrentUserResponse", "avatar_url", True),      # B14: login and /auth/me only; null = no picture
     },
     "Device": {
         "id": ("DeviceResponse", "id", False), "deviceCode": ("DeviceResponse", "device_code", False),
@@ -58,6 +65,15 @@ MOBILE_MODELS = {
         "criticality": ("DeviceResponse", "criticality", False),
         "installationDate": ("DeviceResponse", "installation_date", True),
         "warrantyExpiry": ("DeviceResponse", "warranty_expiry", True),
+        "hospitalId": ("DeviceResponse", "hospital_id", False), "hospitalName": ("DeviceResponse", "hospital_name", False),
+        "departmentId": ("DeviceResponse", "department_id", False),
+        "serialNumber": ("DeviceResponse", "serial_number", True),
+        "currentRiskLevel": ("DeviceResponse", "current_risk_level", True),
+        "nextMaintenanceDueDate": ("DeviceResponse", "next_maintenance_due_date", True),
+        "isArchived": ("DeviceResponse", "is_archived", False),
+    },
+    "DeviceLimited": {   # Device.isLimited: only the limited view (DeviceSummaryResponse) has "access": "limited"
+        "isLimited": ("DeviceSummaryResponse", "access", True),
     },
     "Ticket": {
         "id": ("TicketResponse", "id", False), "number": ("TicketResponse", "number", False),
@@ -66,24 +82,38 @@ MOBILE_MODELS = {
         "category": ("TicketResponse", "category", False), "description": ("TicketResponse", "description", False),
         "priority": ("TicketResponse", "priority", False), "status": ("TicketResponse", "status", False),
         "createdAt": ("TicketResponse", "created_at", False), "resolvedAt": ("TicketResponse", "resolved_at", True),
+        "deviceDepartmentName": ("TicketResponse", "device.department_name", False),
+        "updatedAt": ("TicketResponse", "updated_at", False), "hospitalId": ("TicketResponse", "hospital_id", False),
+        "isDeleted": ("TicketResponse", "is_deleted", False), "reportedBy": ("TicketResponse", "reported_by", False),
+        "assignees": ("TicketResponse", "assignees", False),
     },
     "TicketDetail": {   # Ticket.updates / Ticket.attachments: GET /tickets/{id} only
         "updates": ("TicketDetailResponse", "timeline", False),
         "attachments": ("TicketDetailResponse", "attachments", False),
     },
     "TicketUpdate": {"status": ("TicketTimelineItem", "status", False), "message": ("TicketTimelineItem", "message", False),
-                     "at": ("TicketTimelineItem", "at", False)},
+                     "at": ("TicketTimelineItem", "at", False), "kind": ("TicketTimelineItem", "kind", False),
+                     "actor": ("TicketTimelineItem", "actor", True)},
     "TicketAttachment": {"id": ("AttachmentResponse", "id", False),
                          "fileName": ("AttachmentResponse", "file_name", True),   # the app always sends a name
-                         "fileUrl": ("AttachmentResponse", "file_url", False)},
+                         "fileUrl": ("AttachmentResponse", "file_url", False),
+                         "mimeType": ("AttachmentResponse", "mime_type", True),
+                         "sizeBytes": ("AttachmentResponse", "file_size_bytes", True),
+                         "uploadedBy": ("AttachmentResponse", "uploaded_by", False),
+                         "createdAt": ("AttachmentResponse", "created_at", False)},
     "AppNotification": {
         "id": ("NotificationResponse", "id", False), "type": ("NotificationResponse", "type", True),  # null/unknown -> other
         "title": ("NotificationResponse", "title", False), "body": ("NotificationResponse", "body", True),
         "relatedTicketId": ("NotificationResponse", "related_ticket_id", True),
         "isRead": ("NotificationResponse", "is_read", False), "createdAt": ("NotificationResponse", "created_at", False),
         "readAt": ("NotificationResponse", "read_at", True),
+        "ticketNumber": ("NotificationResponse", "ticket_number", True),
     },
-    "AiReply": {"text": ("AiChatResponse", "text", False), "followUps": ("AiChatResponse", "follow_ups", False)},  # B9
+    "AiReply": {"text": ("AiChatResponse", "text", False), "followUps": ("AiChatResponse", "follow_ups", False),  # B9
+                "source": ("AiChatResponse", "source_type", False), "dataAvailable": ("AiChatResponse", "data_available", False),
+                # QVL v1: REVIEW_REQUIRED -> needsReview, BLOCK -> blocked (the text is then the fixed withheld message)
+                "needsReview": ("AiChatResponse", "verification.outcome", False),
+                "blocked": ("AiChatResponse", "verification.outcome", False)},
 }
 
 # Not "required" in OpenAPI (pydantic default_factory=list) but always serialized, at worst as []:
@@ -162,11 +192,20 @@ def test_the_contract_enums_are_the_dart_enums():
     assert api_values == NOTIFICATION_TYPES
 
 
+def test_every_notification_type_the_backend_sends_is_in_the_contract():
+    """The module-level type constants of the notification service are exactly the contract's types, so a new
+    kind of notification fails here until the contract (and so the app's enum check above) knows it."""
+    from app.services import notification_service as ns
+    sent = {v for k, v in vars(ns).items() if k.isupper() and isinstance(v, str) and re.fullmatch(r"[a-z]+(_[a-z]+)+", v)}
+    assert sent == NOTIFICATION_TYPES
+
+
 def test_the_contract_maps_every_dart_field():
     """Every `final` field of the app's models is mapped (a new Dart field fails here until the contract
     says where it comes from), and no mapping names a field the app does not have."""
     mapped = {model: set(fields) for model, fields in MOBILE_MODELS.items()}
     mapped["Ticket"] |= mapped.pop("TicketDetail")
+    mapped["Device"] |= mapped.pop("DeviceLimited")
     for model, (key, cls) in DART_CLASSES.items():
         assert _dart_fields(_dart(key), cls) == mapped[model], model
 
@@ -233,7 +272,8 @@ def test_the_mobile_flow(client, tickets):
     r = client.post(f"{API}/auth/login", json={"identifier": w["staff"], "password": PW})
     assert r.status_code == 200, r.text
     _check(r.json(), "AuthSession")
-    _check(r.json()["user"], "AuthUser", nullable_ok=False)            # a department user has a department
+    _check(r.json()["user"], "AuthUser")
+    assert r.json()["user"]["department_name"] and r.json()["user"]["department_id"]   # a department user has one
     assert r.json()["user"]["role"] in ROLES
     me = {"Authorization": f"Bearer {r.json()['token']}"}
     bad = client.post(f"{API}/auth/login", json={"identifier": w["staff"], "password": "wrong"})
