@@ -3,6 +3,7 @@ export interface CurrentOrganization {
   name: string
   code: string
   is_active: boolean
+  logo_version?: string | null
 }
 
 export interface HospitalRecord {
@@ -11,6 +12,7 @@ export interface HospitalRecord {
   code: string
   address: string | null
   is_active: boolean
+  logo_version?: string | null
 }
 
 export interface DepartmentRecord {

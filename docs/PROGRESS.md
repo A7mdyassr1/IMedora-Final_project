@@ -11,7 +11,7 @@ If the work stops, read this file and continue from the first step that is not "
 | Phase | Status | Notes |
 |---|---|---|
 | 1. Collapsible sidebar group | done | Tested in a browser, Arabic and English, desktop, icons only and 390 px |
-| 2. Settings page | in progress | |
+| 2. Settings page | done | Tested in a browser with real saving. Date format, 12/24 hours and first weekday were removed: nothing in the app used them |
 | 3. Maintenance companies | not started | |
 | 4. Contracts | not started | |
 | 5. Protocol document | not started | |

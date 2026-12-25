@@ -1,7 +1,8 @@
 
 import { lazy, Suspense } from 'react'
 import {
-  BrowserRouter,
+  createBrowserRouter,
+  RouterProvider,
   Routes,
   Route,
   Navigate,
@@ -60,11 +61,10 @@ function ProtectedRoute({ children }: { children: React.ReactNode }) {
   return <>{children}</>
 }
 
-function AppRouter() {
+function AppRoutes() {
   const { language, t } = useLanguage()
   const loading = (label: string) => <div dir={getLanguageDirection(language)}><LoadingState variant="page" label={`${t('loadingPage')} ${label}`} /></div>
   return (
-    <BrowserRouter>
       <Routes>
         <Route path="/login" element={<LoginPage />} />
 
@@ -239,8 +239,14 @@ function AppRouter() {
 
         <Route path="*" element={<Navigate to="/dashboard" replace />} />
       </Routes>
-    </BrowserRouter>
   )
+}
+
+// A data router, so that a page can ask before it is left with unsaved changes (useBlocker).
+const router = createBrowserRouter([{ path: '*', element: <AppRoutes /> }])
+
+function AppRouter() {
+  return <RouterProvider router={router} />
 }
 
 export default AppRouter

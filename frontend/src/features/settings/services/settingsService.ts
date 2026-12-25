@@ -1,4 +1,4 @@
-import { apiGet, apiSend } from '../../../services/apiClient'
+import { apiGet, apiSend, apiUpload } from '../../../services/apiClient'
 import { referenceService } from '../../../services/reference.service'
 import type { CurrentOrganization, DepartmentRecord, HospitalRecord, LocationInput, LocationRecord } from '../types'
 
@@ -11,6 +11,10 @@ const locationFields = (input: LocationInput) => ({
 export const settingsService = {
   getOrganization: () => apiGet<CurrentOrganization>('/organizations/current'),
   updateOrganization: (name: string) => apiSend<CurrentOrganization>('PATCH', '/organizations/current', { name: name.trim() }),
+  uploadOrganizationLogo: (file: File) => apiUpload<CurrentOrganization>('/organizations/current/logo', file),
+  deleteOrganizationLogo: () => apiSend<CurrentOrganization>('DELETE', '/organizations/current/logo'),
+  uploadHospitalLogo: (id: string, file: File) => apiUpload<HospitalRecord>(`/hospitals/${encodeURIComponent(id)}/logo`, file),
+  deleteHospitalLogo: (id: string) => apiSend<HospitalRecord>('DELETE', `/hospitals/${encodeURIComponent(id)}/logo`),
   listHospitals: (): Promise<HospitalRecord[]> => referenceService.hospitals(),
   listDepartments: (): Promise<DepartmentRecord[]> => referenceService.departments(),
   createDepartment: (input: { name: string; hospital_id: string }) =>

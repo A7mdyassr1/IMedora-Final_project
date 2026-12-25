@@ -12,6 +12,8 @@ export interface AuthContextType {
   retryRestore: () => void
   login: (credentials: LoginCredentials) => Promise<void>
   logout: () => void
+  /** After the user changed their own profile (photo). */
+  updateUser: (user: AuthUser) => void
 }
 
 export const AuthContext = createContext<AuthContextType | undefined>(undefined)

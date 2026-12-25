@@ -8,11 +8,16 @@ from app.schemas.common import Code50, Name255, reject_explicit_nulls
 
 
 # ---- organization ------------------------------------------------------------
+LOGO_VERSION = Field(default=None, description="Changes with every new logo; null = no logo. The picture itself: "
+                                                "`GET .../logo`.")
+
+
 class OrganizationResponse(BaseModel):
     id: uuid.UUID
     name: str
     code: str
     is_active: bool
+    logo_version: Optional[str] = LOGO_VERSION
 
 
 class OrganizationUpdate(BaseModel):
@@ -45,6 +50,7 @@ class HospitalResponse(BaseModel):
     code: str
     address: Optional[str] = None
     is_active: bool
+    logo_version: Optional[str] = LOGO_VERSION
     created_at: datetime
 
 

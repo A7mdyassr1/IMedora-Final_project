@@ -1,13 +1,11 @@
 import { createContext } from 'react'
-import type { NotificationPreferenceKey, NotificationPreferences, RegionalPreferences, ThemePreference } from './preferencesStore'
+import type { NotificationPreferences, ThemePreference } from './preferencesStore'
 
 export type PreferencesContextValue = {
   theme: ThemePreference
   setTheme: (theme: ThemePreference) => void
   notifications: NotificationPreferences
-  setNotification: (key: NotificationPreferenceKey, enabled: boolean) => void
-  regional: RegionalPreferences
-  setRegional: (patch: Partial<RegionalPreferences>) => void
+  saveNotifications: (next: NotificationPreferences) => void
 }
 
 export const PreferencesContext = createContext<PreferencesContextValue | null>(null)

@@ -1,7 +1,7 @@
 import uuid
 from typing import Optional
 
-from fastapi import APIRouter, Depends, Query, Response
+from fastapi import APIRouter, Depends, File, Query, Request, Response, UploadFile
 from sqlalchemy.orm import Session
 
 from app.api.deps import AdminOnly, CurrentUser, Pagination, pagination_params
@@ -13,6 +13,8 @@ from app.schemas.structure import (
     DepartmentCreate, DepartmentResponse, DepartmentUpdate, HospitalCreate, HospitalResponse, HospitalUpdate,
     LocationCreate, LocationResponse, LocationUpdate, OrganizationResponse, OrganizationUpdate,
 )
+from app.api.logos import LOGO_RESPONSES, LOGO_UPLOAD_NOTE, logo_response, read_logo
+from app.services.logo_service import LogoService
 from app.services.structure_service import StructureService
 
 org_router = APIRouter(prefix="/organizations", tags=["organizations"])
@@ -34,6 +36,24 @@ def get_organization(user: User = CurrentUser, db: Session = Depends(get_db)):
 @org_router.patch("/current", response_model=OrganizationResponse, summary="Rename your organization")
 def rename_organization(body: OrganizationUpdate, admin: User = AdminOnly, db: Session = Depends(get_db)):
     return OrganizationResponse.model_validate(StructureService(db).rename_organization(admin.organization_id, body.name, actor=admin), from_attributes=True)
+
+
+@org_router.get("/current/logo", summary="Your organization's logo", response_class=Response, responses=LOGO_RESPONSES)
+def get_organization_logo(request: Request, user: User = CurrentUser, db: Session = Depends(get_db)):
+    return logo_response(request, LogoService(db).read(StructureService(db).get_organization(user.organization_id)))
+
+
+@org_router.post("/current/logo", response_model=OrganizationResponse, summary="Upload or replace the organization's logo",
+                 description=LOGO_UPLOAD_NOTE)
+def upload_organization_logo(file: UploadFile = File(...), admin: User = AdminOnly, db: Session = Depends(get_db)):
+    org = StructureService(db).get_organization(admin.organization_id)
+    return OrganizationResponse.model_validate(LogoService(db).upload(admin, org, read_logo(file)), from_attributes=True)
+
+
+@org_router.delete("/current/logo", response_model=OrganizationResponse, summary="Remove the organization's logo")
+def delete_organization_logo(admin: User = AdminOnly, db: Session = Depends(get_db)):
+    org = StructureService(db).get_organization(admin.organization_id)
+    return OrganizationResponse.model_validate(LogoService(db).remove(admin, org), from_attributes=True)
 
 
 # ---- hospitals --------------------------------------------------------------------
@@ -62,6 +82,25 @@ def get_hospital(hospital_id: uuid.UUID, user: User = CurrentUser, db: Session =
 @hospital_router.patch("/{hospital_id}", response_model=HospitalResponse, summary="Update / deactivate a hospital")
 def update_hospital(hospital_id: uuid.UUID, body: HospitalUpdate, admin: User = AdminOnly, db: Session = Depends(get_db)):
     return HospitalResponse.model_validate(StructureService(db).update_hospital(admin.organization_id, hospital_id, body, actor=admin), from_attributes=True)
+
+
+@hospital_router.get("/{hospital_id}/logo", summary="A hospital's logo", response_class=Response, responses=LOGO_RESPONSES)
+def get_hospital_logo(hospital_id: uuid.UUID, request: Request, user: User = CurrentUser, db: Session = Depends(get_db)):
+    return logo_response(request, LogoService(db).read(StructureService(db).read_hospital(scope_for(user), hospital_id)))
+
+
+@hospital_router.post("/{hospital_id}/logo", response_model=HospitalResponse, summary="Upload or replace a hospital's logo",
+                      description=LOGO_UPLOAD_NOTE)
+def upload_hospital_logo(hospital_id: uuid.UUID, file: UploadFile = File(...), admin: User = AdminOnly,
+                         db: Session = Depends(get_db)):
+    hospital = StructureService(db).get_hospital(admin.organization_id, hospital_id)
+    return HospitalResponse.model_validate(LogoService(db).upload(admin, hospital, read_logo(file)), from_attributes=True)
+
+
+@hospital_router.delete("/{hospital_id}/logo", response_model=HospitalResponse, summary="Remove a hospital's logo")
+def delete_hospital_logo(hospital_id: uuid.UUID, admin: User = AdminOnly, db: Session = Depends(get_db)):
+    hospital = StructureService(db).get_hospital(admin.organization_id, hospital_id)
+    return HospitalResponse.model_validate(LogoService(db).remove(admin, hospital), from_attributes=True)
 
 
 # ---- departments -----------------------------------------------------------------------

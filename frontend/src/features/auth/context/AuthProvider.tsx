@@ -55,8 +55,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(null)
   }, [])
 
+  const updateUser = useCallback((next: AuthUser) => setUser(next), [])
+
   return (
-    <AuthContext.Provider value={{ user, isAuthenticated: Boolean(user), isLoading, restoreFailed, sessionExpired, retryRestore, login, logout }}>
+    <AuthContext.Provider value={{ user, isAuthenticated: Boolean(user), isLoading, restoreFailed, sessionExpired, retryRestore, login, logout, updateUser }}>
       {children}
     </AuthContext.Provider>
   )
