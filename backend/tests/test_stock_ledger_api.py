@@ -279,14 +279,15 @@ def test_stock_count(client, inv):
 
 def test_totals_filters_sorting_and_pages(client, inv):
     h, world = inv["h"], inv["world"]
-    names = ["A1", "A2", "A3", "A4", "A5"]
+    # The part numbers end in random hexadecimal digits, which can spell "a2" but never "p2": the search below finds one part.
+    names = ["P1", "P2", "P3", "P4", "P5"]
     rows = {}
     for i, n in enumerate(names):
         rows[n] = inv["stock_row"](inv["part"](n)["id"], quantity=0, threshold=2)
         if i:
             inv["receive"](rows[n], i, D("33.33") * i)  # 1 @ 33.33, 2 @ 66.66, 3 @ 99.99, 4 @ 133.32
     inv["stock_row"](inv["part"]("H2only")["id"], "h2", quantity=7)
-    client.patch(f"{API}/inventory/{rows['A5']['id']}", headers=h["eng_h1"], json={"store": "Main", "bin": "B-7"})
+    client.patch(f"{API}/inventory/{rows['P5']['id']}", headers=h["eng_h1"], json={"store": "Main", "bin": "B-7"})
     expected = sum((i * D("33.33") * i for i in range(1, 5)), D(0))
     s = client.get(f"{API}/inventory/summary", headers=h["eng_h1"]).json()
     assert (s["parts"], s["available"], s["low_stock"], s["out_of_stock"]) == (5, 2, 2, 1)
@@ -295,11 +296,11 @@ def test_totals_filters_sorting_and_pages(client, inv):
              for p in (1, 2, 3)]
     listed = [i for p in pages for i in p["items"]]
     assert {p["total"] for p in pages} == {5} and sum(D(i["value"] or 0) for i in listed) == expected
-    assert [i["part"]["name"] for i in listed] == ["A5", "A4", "A3", "A2", "A1"]
+    assert [i["part"]["name"] for i in listed] == ["P5", "P4", "P3", "P2", "P1"]
     everything = client.get(f"{API}/inventory/summary", headers=h["admin"]).json()
     assert everything["parts"] == 6 and everything["unpriced"] == 1
     for params, n in (({"status": "low_stock"}, 2), ({"status": "out_of_stock"}, 1), ({"status": "available"}, 2), ({"low_stock": True}, 3),
-                      ({"place": "b-7"}, 1), ({"q": "A2"}, 1), ({"category": "battery"}, 0), ({"hospital_id": world["h2"]}, 0), ({"unpriced": True}, 0)):
+                      ({"place": "b-7"}, 1), ({"q": "P2"}, 1), ({"category": "battery"}, 0), ({"hospital_id": world["h2"]}, 0), ({"unpriced": True}, 0)):
         listed = client.get(f"{API}/inventory", headers=h["eng_h1"], params=params).json()
         s = client.get(f"{API}/inventory/summary", headers=h["eng_h1"], params=params).json()
         assert listed["total"] == s["parts"] == n, params

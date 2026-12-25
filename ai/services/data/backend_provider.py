@@ -377,22 +377,19 @@ class BackendDataProvider(DataProvider):
             raise BackendDataUnavailable("The data service answer could not be read.") from None
 
     def _events_unchecked(self, records: Iterable[dict]) -> List[MaintenanceEvent]:
-        out, skipped = [], 0
+        out = []
         for r in records:
-            kind = self._maintenance_type((r.get("maintenance_type") or {}).get("name"), r.get("schedule_id"),
-                                          r.get("ticket_id"))
-            if kind is None:
-                skipped += 1
-                continue
+            name = (r.get("maintenance_type") or {}).get("name")
+            kind = self._maintenance_type(name, r.get("schedule_id"), r.get("ticket_id"))
+            # A record of another type is kept: without it, a maintained device would look as if it never had maintenance.
             out.append(MaintenanceEvent(
                 record_id=r["id"], device_id=r["device"]["id"], hospital_id=r["hospital_id"], maintenance_type=kind,
+                type_name=None if kind else name,
                 description=r["description"], performed_at=_dt(r["performed_at"]),
                 performed_by=(r.get("performed_by") or {}).get("name"), ticket_id=r.get("ticket_id"),
                 schedule_id=r.get("schedule_id"),
                 parts_used=[p["part"]["name"] for p in r.get("parts") or [] if isinstance(p, dict)],
             ))
-        if skipped:
-            logger.warning("backend data: %s maintenance record(s) of an unknown type left out", skipped)
         return out
 
     def _schedule(self, s: dict) -> Optional[MaintenanceSchedule]:
@@ -542,8 +539,10 @@ class BackendDataProvider(DataProvider):
         if department:
             rows = [r for r in rows if _same((r.get("device") or {}).get("department_name"), department)]
         events = self._events(rows)
-        return {"total": len(events), "preventive": sum(e.maintenance_type == "preventive" for e in events),
-                "corrective": sum(e.maintenance_type == "corrective" for e in events)}
+        counts = {"total": len(events), "preventive": sum(e.maintenance_type == "preventive" for e in events),
+                  "corrective": sum(e.maintenance_type == "corrective" for e in events)}
+        other = len(events) - counts["preventive"] - counts["corrective"]
+        return {**counts, "other_types": other} if other else counts
 
     # ---- tickets ------------------------------------------------------------------------------------------
     def search_tickets(self, query: str, limit: int = 20) -> List[TicketContext]:

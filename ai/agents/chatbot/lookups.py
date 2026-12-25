@@ -257,3 +257,117 @@ def covers_tickets(tool: str, arguments: Mapping[str, Any], result: ToolResult, 
     if tool == "get_device_tickets":
         return about_one_device
     return not any(v is not None and k != "hospital_id" for k, v in arguments.items())
+
+
+# ---- earlier maintenance -----------------------------------------------------------------------------------
+# A schedule's `last_performed_date` is only set by work that was linked to that schedule. Empty, it does not mean that the
+# device had no maintenance, but a model reads it that way. So the empty field is not shown to the model, and a reply that
+# says there was no earlier maintenance needs a lookup of the device's maintenance records (agent.py).
+LAST_MAINTENANCE, MAINTENANCE_HISTORY = "get_last_maintenance", "get_maintenance_history"
+_CORRECTIVE_HISTORY = "get_corrective_maintenance_history"
+MAINTENANCE_FOUND = "The last recorded {kind}maintenance of {device} was performed on {day}."
+MAINTENANCE_FOUND_AR = "آخر صيانة {kind}مسجلة {device} كانت بتاريخ {day}."
+MAINTENANCE_NOT_CHECKED = ("I could not check the maintenance records of {device}, so I can't say whether it had "
+                           "earlier maintenance.")
+MAINTENANCE_NOT_CHECKED_AR = ("تعذر التحقق من سجلات الصيانة {device}، لذلك لا أستطيع تأكيد وجود صيانة سابقة أو عدم وجودها.")
+NO_MAINTENANCE = "No maintenance records are registered in IMedora for {device}."
+NO_MAINTENANCE_AR = "لا توجد سجلات صيانة مسجلة في IMedora {device}."
+_KIND_AR = {"preventive": "وقائية ", "corrective": "تصحيحية "}
+
+_EN_WORK = r"(?:maintenance|servicing|service|repairs?)"
+_EN_PAST = r"(?:last|latest|previous|prior|past|earlier|recorded|completed|performed)"
+_EN_NEVER_DONE = re.compile(
+    rf"\bno\b[^,:;]{{0,40}}?\b{_EN_PAST}\b[^,:;]{{0,25}}?\b{_EN_WORK}\b"
+    rf"|\b(?:no|not have any|without any|n['’]t (?:have )?any)\b[^,:;]{{0,25}}?\b{_EN_WORK}\b"
+    r"(?:\s+(?:history|records?|work|visits?|events?|dates?|activity|activities)\b)?"
+    rf"|\b{_EN_PAST}\b[^,:;]{{0,25}}?\b{_EN_WORK}\b[^,:;]{{0,50}}?\b(?:not|never|none|unknown|empty|unavailable|isn['’]t|hasn['’]t|wasn['’]t)\b"
+    rf"|\b{_EN_WORK}\b(?:\s+(?:history|records?|work))?\s+(?:has|have|was|were|is|are)\s+(?:not|never)\b"
+    r"|\b(?:never|not)\s+(?:yet\s+)?been\s+(?:serviced|maintained|repaired)\b")
+_EN_OTHER_CLAIM = re.compile(
+    rf"\b(?:next|upcoming|future|scheduled?|schedules|planned|due|overdue|required?|needed|contracts?|devices|equipment|under|since|during|"
+    rf"between|after|20\d\d|whether|(?:last|past|this)\s+(?:\w+\s+)?(?:days?|weeks?|months?|years?))\b|\b{_EN_TICKETS}\b")
+_AR_WORK = _ar("صيانه|صيانات|اصلاح", suffix="")
+_AR_GAP = r"(?:\s+[^\s،؛:]+)"
+_AR_NEVER_DONE = re.compile(
+    rf"{_AR_NONE}{_AR_GAP}{{0,5}}?\s+{_AR_WORK}"
+    rf"|(?<!\w)(?:و|ف)?لم\s+(?:يسبق|تجر|يجر|تجري|يجري|تتم|يتم|تنفذ|ينفذ|تسجل|يسجل|تخضع|يخضع){_AR_GAP}{{0,5}}?\s+{_AR_WORK}"
+    rf"|(?<!\w)(?:و|ف)?لم\s+(?:يصن|تصن)(?!\w)"
+    rf"|(?:اخر|سجل|سجلات|تاريخ){_AR_GAP}{{0,2}}?\s+{_AR_WORK}{_AR_GAP}{{0,5}}?\s+(?:غير\s+(?:متوفر|متاح|مسجل|موجود|محدد|معروف)|(?:لم|لا|ليس)(?!\w))"
+    rf"|{_AR_WORK}\s+(?:ال)?سابق\S*{_AR_GAP}{{0,5}}?\s+(?:غير\s+(?:متوفر|متاح|مسجل|موجود)|(?:لم|لا|ليس)(?!\w))")
+_AR_OTHER_CLAIM = re.compile(
+    r"قادم|مقبل|تالي|مجدول|جدول|موعد|مستحق|متاخر|مطلوب|عقد|عقود|منذ|خلال|(?<!\w)بعد(?!\w)|(?<!من )(?<!\w)قبل(?!\w)|20\d\d"
+    rf"|(?<!\w)(?:تحت|قيد|اجهزه|ما\s+اذا)(?!\w)|{_AR_NONE}\s+(?:اي\s+)?(?:جهاز|معلومات|صلاحيه)(?!\w)|{_AR_TICKETS}")
+_KINDS = (("preventive", re.compile(r"\bpreventi\w+|وقائي")), ("corrective", re.compile(r"\bcorrective\b|تصحيحي|اصلاح|\brepair")))
+_TAIL = re.compile(r"[^,:;،؛]{0,40}")
+
+
+def maintenance_denials(reply: str) -> Sequence[tuple]:
+    """(sentence, kind) for each sentence that says a device had no earlier maintenance. `kind`: "preventive" or
+    "corrective" when only that is denied, else None. What is said about coming maintenance, a period, tickets or several
+    devices is another claim and is left alone."""
+    found = []
+    for sentence in (s for s in _SENTENCE.split(reply or "") if s.strip()):
+        for text, denial, other in ((sentence.casefold(), _EN_NEVER_DONE, _EN_OTHER_CLAIM),
+                                    (normalise_arabic(sentence), _AR_NEVER_DONE, _AR_OTHER_CLAIM)):
+            claims = [m.group() + _TAIL.match(text, m.end()).group() for m in denial.finditer(text)]
+            claims = [c for c in claims if not other.search(c)]
+            if claims:
+                found.append((sentence.strip(), next((k for k, p in _KINDS if p.search(claims[0])), None)))
+                break
+    return found
+
+
+def maintenance_records(tool: str, arguments: Mapping[str, Any], result: ToolResult, kind: Optional[str]) -> Optional[list]:
+    """The device's records (of `kind`) from one lookup, newest first; None when that lookup cannot show there are none."""
+    data = result.data
+    if not result.success or not isinstance(data, Mapping):
+        return None
+    if tool == LAST_MAINTENANCE:
+        rows = [data["item"]] if data.get("item") else []
+        if rows and kind and rows[0].get("maintenance_type") != kind:
+            return None  # an older record may be of that kind
+    elif tool in (MAINTENANCE_HISTORY, _CORRECTIVE_HISTORY):
+        rows = data.get("items") or []
+        if set(arguments) != {"device_id"} and not rows:
+            return None  # filtered
+        if tool == _CORRECTIVE_HISTORY and kind != "corrective" and not rows:
+            return None
+    else:
+        return None
+    return [r for r in rows if kind is None or r.get("maintenance_type") == kind]
+
+
+def without_empty_visit_date(data: Any) -> Any:
+    """A maintenance schedule without its empty `last_performed_date` (see above)."""
+    if isinstance(data, Mapping):
+        return {k: without_empty_visit_date(v) for k, v in data.items() if not (k == "last_performed_date" and v is None)}
+    return [without_empty_visit_date(v) for v in data] if isinstance(data, list) else data
+
+
+def about_maintenance(question: str) -> bool:
+    return re.search(rf"\b{_EN_WORK}\b", question, re.I) is not None or re.search(_AR_WORK, normalise_arabic(question)) is not None
+
+
+def _device_words(code: Optional[str], arabic: bool) -> str:
+    return (f"للجهاز {code}" if code else "لهذا الجهاز") if arabic else (f"device {code}" if code else "this device")
+
+
+def no_maintenance(code: Optional[str], arabic: bool) -> str:
+    """Only for a device whose records were looked up and are empty."""
+    return (NO_MAINTENANCE_AR if arabic else NO_MAINTENANCE).format(device=_device_words(code, arabic))
+
+
+def correct_denial(reply: str, denials: Sequence[tuple], code: Optional[str],
+                   records: Optional[Sequence[Mapping[str, Any]]], arabic: bool) -> str:
+    """The reply without the sentences in `denials`, and with what the records show instead (None: not checked)."""
+    for sentence, _ in denials:
+        reply = re.sub(rf"[ \t]*{re.escape(sentence)}[.!؟?؛;]*", "", reply)
+    device = _device_words(code, arabic)
+    if records is None:
+        line = (MAINTENANCE_NOT_CHECKED_AR if arabic else MAINTENANCE_NOT_CHECKED).format(device=device)
+    else:
+        kind = denials[0][1]
+        name = (_KIND_AR[kind] if arabic else f"{kind} ") if kind else ""
+        line = (MAINTENANCE_FOUND_AR if arabic else MAINTENANCE_FOUND).format(
+            kind=name, device=device, day=str(records[0].get("performed_at"))[:10])
+    return "\n".join(part for part in (re.sub(r"\n{3,}", "\n\n", reply).strip(), line) if part)

@@ -435,6 +435,17 @@ class ChatbotAgent:
             if has_foreign_script(message, prompt):  # a small model sometimes slips into another alphabet: ask once more
                 message, incomplete = self._answer(prompt, system)
                 message = without_foreign_script(message, prompt)
+            before = len(executed)
+            message, cut = self._check_maintenance_denial(
+                message, question, device_id, executed, offered, session,
+                lambda: self._answer(self._answer_prompt(question, device_id, history, boundary, system, issues, executed),
+                                     system))
+            incomplete = incomplete if cut is None else cut
+            if len(executed) > before:  # the added lookup is judged, scope-checked and cited like every other one
+                results = [e.result for e in executed]
+                issues = self._tool_issues(executed) + find_issues(
+                    [(e.call.tool, e.call.arguments, e.result) for e in executed])
+                source_type, sources, available = classify_sources(self.registry, results)
             records = source_type in (SourceType.structured_data, SourceType.mixed)
             message = tidy(message, terms=not records, disclaimers=source_type != SourceType.mixed)
             if not message:
@@ -457,6 +468,8 @@ class ChatbotAgent:
             if unresolved:
                 message = f"{message}\n\n{lookups.unresolved_message(unresolved, question)}"
             fixed = self._unproven_ticket_denial(reply, question, one_device or bool(both), executed, offered)
+            if fixed and wanted is None:  # the model called the missing maintenance records "tickets"
+                fixed = self._no_maintenance(question, device_id, executed) or fixed
             listed = None if fixed else self._tickets_denied(reply, question, one_device, executed)
             if listed:  # nothing of the reply is left, only the records
                 incomplete, details = False, []
@@ -812,6 +825,82 @@ class ChatbotAgent:
                 done.append(_Executed(ToolCall(tool=tool, arguments=args), session.execute(tool, args), True))
         return done
 
+    # ---- earlier maintenance (lookups.py) ----
+    def _check_maintenance_denial(self, message: str, question: str, device_id: Optional[str], executed: List[_Executed],
+                                  offered: Iterable[str], session: ToolSession,
+                                  ask_again: Callable[[], Tuple[str, bool]]) -> Tuple[str, Optional[bool]]:
+        """(message, cut off? or None when the model was not asked again). A reply that says a device had no earlier
+        maintenance stands only when that device's records show it. Otherwise they are looked up (through the session: the
+        user's own permissions and hospitals; the lookup is added to `executed`) and the model is asked once more. If it
+        still denies them, the sentence is replaced by what the records show."""
+        cut: Optional[bool] = None
+        for attempt in range(2):
+            wrong: Dict[Optional[str], Tuple[list, Optional[list]]] = {}
+            looked_up = False
+            for denial in lookups.maintenance_denials(message):
+                target = self._denied_device(denial[0], question, device_id, executed)
+                if target is None:
+                    continue  # not about one known device
+                did, code = target
+                records = self._maintenance_records(did, denial[1], executed)
+                if records is None and attempt == 0:
+                    tool = lookups.MAINTENANCE_HISTORY if denial[1] else lookups.LAST_MAINTENANCE
+                    if tool in offered:
+                        wanted = code if code and self._is_device_code(code) else did
+                        made = self._execute(ToolCall(tool=tool, arguments={"device_id": wanted}), session, executed)
+                        executed += made
+                        looked_up = looked_up or bool(made)
+                        records = self._maintenance_records(did, denial[1], executed)
+                if records is None or records:
+                    wrong.setdefault(code, ([], records))[0].append(denial)
+            if not wrong:
+                return message, cut
+            if attempt == 0 and looked_up and any(records for _, records in wrong.values()):
+                message, cut = ask_again()
+                continue
+            break
+        arabic = detect_language(question) != "en"
+        for code, (denials, records) in wrong.items():
+            message = lookups.correct_denial(message, denials, code, records, arabic)
+        return message, cut
+
+    def _no_maintenance(self, question: str, device_id: Optional[str], executed: Sequence[_Executed]) -> Optional[str]:
+        """The fixed answer for a maintenance question about one device whose records were looked up and are empty."""
+        target = self._denied_device("", question, device_id, executed) if lookups.about_maintenance(question) else None
+        if target is None or self._maintenance_records(target[0], None, executed) != []:
+            return None
+        return lookups.no_maintenance(target[1], detect_language(question) != "en")
+
+    @staticmethod
+    def _maintenance_records(device_id: str, kind: Optional[str], executed: Sequence[_Executed]) -> Optional[list]:
+        """The device's maintenance records found so far; [] when a complete lookup found none; None when unknown."""
+        seen = [lookups.maintenance_records(e.call.tool, e.call.arguments, e.result, kind) for e in executed
+                if e.call.arguments.get("device_id") == device_id]
+        seen = [rows for rows in seen if rows is not None]
+        return max(seen, key=len) if seen else None
+
+    @staticmethod
+    def _denied_device(sentence: str, question: str, device_id: Optional[str],
+                       executed: Sequence[_Executed]) -> Optional[Tuple[str, Optional[str]]]:
+        """(id, code) of the one device a sentence is about: named in it, else the only one named in the question, opened
+        in the app or looked up. None when that is not certain."""
+        codes: Dict[str, str] = {}
+        for e in executed:
+            data = e.result.data if e.result.success and isinstance(e.result.data, dict) else {}
+            for row in [data.get("item"), *(data.get("items") or [])]:
+                if isinstance(row, dict) and isinstance(row.get("device_id"), str) and row.get("device_code"):
+                    codes[row["device_id"]] = row["device_code"]
+
+        def named(text: str) -> List[str]:
+            return [did for did, code in codes.items()
+                    if re.search(rf"(?<![\w-]){re.escape(code)}(?![\w-])", text, re.I)]
+
+        looked_up = {e.call.arguments.get("device_id") for e in executed if e.result.success} - {None}
+        for ids in (named(sentence), named(question), [device_id] if device_id else [], list(looked_up)):
+            if ids:
+                return (ids[0], codes.get(ids[0])) if len(ids) == 1 and isinstance(ids[0], str) else None
+        return None
+
     # ---- grounding (AI-10) ----
     def _ground(self, message: str, executed: Sequence[_Executed], question: str, history: Sequence[ChatMessage],
                 issues: Sequence[ResponseIssue], device_id: Optional[str]) -> GroundingResult:
@@ -953,7 +1042,7 @@ class ChatbotAgent:
             if for_planner:
                 payload = planner_view(payload)
             else:
-                payload["data"] = without_internal_ids(payload.get("data"), keep=question)
+                payload["data"] = without_internal_ids(lookups.without_empty_visit_date(payload.get("data")), keep=question)
             header = f"call: {e.call.tool} {json.dumps(e.call.arguments, ensure_ascii=False, default=str)[:300]}"
             if e.cross_check:
                 header += " (cross-check made by IMedora)"

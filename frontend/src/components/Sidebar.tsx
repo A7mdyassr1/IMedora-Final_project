@@ -28,6 +28,7 @@ import { useLanguage } from '../locales/languageStore'
 import type { TranslationKey } from '../locales/translations'
 import { displayHospitalName } from '../locales/displayLabels'
 import { canManageSystemSettings, canManageTechnicians, canManageUsers } from '../features/adminPermissions'
+import { canReadMaintenance } from '../utils/maintenancePermissions'
 import SidebarSubmenu from './SidebarSubmenu'
 import './Sidebar.css'
 
@@ -106,8 +107,8 @@ const menuGroups: SidebarMenuGroup[] = [
   },
 ]
 
-/** The backend refuses these to department users. */
-const STAFF_ONLY = new Set(['/maintenance/contracts', '/maintenance/companies'])
+/** The backend refuses everything on these pages to department users: the whole maintenance group and quality assurance. */
+const STAFF_ONLY = new Set(['/maintenance', '/quality-assurance'])
 
 const navGroupKeys: TranslationKey[] = ['navMain', 'navOperations', 'navQuality', 'navSystem']
 const navPathKeys: Record<string, TranslationKey> = {
@@ -131,6 +132,7 @@ function Sidebar({
     groupIndex,
     items: group.items.filter((item) =>
       (item.path !== '/risk-management' || user?.role !== 'department_user') &&
+      (!STAFF_ONLY.has(item.path) || (user ? canReadMaintenance(user.role) : false)) &&
       (item.path !== '/users' || canManageUsers(user?.role)) &&
       (item.path !== '/technicians' || canManageTechnicians(user?.role)) &&
       (item.path !== '/admin/organization' || canManageSystemSettings(user?.role)) &&
@@ -199,7 +201,7 @@ function Sidebar({
                         icon={Icon}
                         collapsed={collapsed}
                         onNavigate={onClose}
-                        items={item.children.filter((child) => !STAFF_ONLY.has(child.path) || user?.role !== 'department_user').map((child) => ({
+                        items={item.children.map((child) => ({
                           path: child.path, end: child.end, title: language === 'ar' ? child.title : t(child.key),
                         }))}
                       />
