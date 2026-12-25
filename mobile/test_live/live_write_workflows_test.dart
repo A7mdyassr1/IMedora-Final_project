@@ -37,10 +37,12 @@ import 'package:imedora_mobile/features/tickets/domain/ticket.dart';
 
 import '../test/test_fakes.dart';
 
-const _mark = '[SYNTHETIC DEMO] WF-20261224';
 const _device = 'Demo Bedside Monitor 2';
 const _code = 'DEMO-MON-02';
 final _env = Platform.environment;
+
+/// A new marker (IMEDORA_LIVE_MARK) makes a fresh run on a throwaway copy.
+final _mark = '[SYNTHETIC DEMO] ${_env['IMEDORA_LIVE_MARK'] ?? 'WF-20261224'}';
 final _base = _env['IMEDORA_LIVE_BASE_URL'] ?? 'http://127.0.0.1:8000/api/v1';
 
 void _log(String s) => stdout.writeln('WF | $s');
@@ -221,6 +223,7 @@ void main() {
     final d = await a.device();
     if (await a.ticket() == null) {
       await a.go('/devices');
+      await a.see(find.text(_device), 'device list'); // `.first` throws while the list is loading
       await a.tap(find.text(_device).first, 'device in the list');
       await a.tap(_button('Report problem').last, 'Report problem');
       await a.tap(find.widgetWithText(ChoiceChip, 'Power issue'), 'category');
@@ -337,7 +340,9 @@ void main() {
     await a.tab('Risk', 3);
     expect(find.text('New risk assessment'), findsNothing);
     await a.tab('Maintenance', 1);
-    await a.tap(find.text('Preventive - Demo Technician'), 'record in the technical file');
+    // Newest first: older preventive records of this device may be listed below.
+    await a.see(find.text('Preventive - Demo Technician'), 'records in the technical file');
+    await a.tap(find.text('Preventive - Demo Technician').first, 'record in the technical file');
     await a.see(find.textContaining('$_mark Preventive'), 'record page');
     _log('4 OK: preventive record saved and shown; technician has no risk button');
     await a.stop();
