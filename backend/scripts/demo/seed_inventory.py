@@ -36,6 +36,7 @@ from app.services.part_photo_service import PartPhotoService
 from app.services.stock_count_service import StockCountService
 from scripts.demo.drawings import part_photo
 from scripts.demo.seed_contracts import COMPANIES, Stop
+from scripts.demo import protected_database
 
 GREEN, BLUE, PURPLE = "#0f766e", "#1d4ed8", "#6d28d9"
 # number, Arabic name, English name, category, unit, photo colour (None = no photo), minimum, target, target price,
@@ -154,6 +155,9 @@ def main(argv=None) -> int:
     p.add_argument("--apply", action="store_true", help="write; without it only the plan is shown")
     p.add_argument("--database", help="name of the connected database, required with --apply")
     args = p.parse_args(argv)
+    if refused := protected_database():
+        print(f"Stopped: '{refused}' is a protected demo database.", file=sys.stderr)
+        return 2
     with get_session_factory()() as db:
         name = db.scalar(select(func.current_database()))
         if args.apply and args.database != name:

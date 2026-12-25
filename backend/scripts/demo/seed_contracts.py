@@ -35,6 +35,7 @@ from app.services.contract_service import ContractService
 from app.services.logo_service import LogoService
 from app.services.maintenance_service import MaintenanceService
 from scripts.demo.drawings import company_logo
+from scripts.demo import protected_database
 
 ADDRESS = "1 شارع البيانات التجريبية"
 COMPANIES = {
@@ -171,6 +172,9 @@ def main(argv=None) -> int:
     p.add_argument("--database", help="name of the connected database, required with --apply")
     p.add_argument("--fill-address", action="store_true", help="write a made-up address if the hospital has none")
     args = p.parse_args(argv)
+    if refused := protected_database():
+        print(f"Stopped: '{refused}' is a protected demo database.", file=sys.stderr)
+        return 2
     with get_session_factory()() as db:
         name = db.scalar(select(func.current_database()))
         if args.apply and args.database != name:

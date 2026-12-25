@@ -20,3 +20,21 @@ def test_protected_databases_are_refused(script, url):
     run = subprocess.run([sys.executable, str(SEEDS / script)], env={**os.environ, "DATABASE_URL": url}, input="",
                          capture_output=True, text=True, timeout=60)
     assert run.returncode != 0 and "protected demo database" in run.stderr
+
+
+@pytest.mark.parametrize("database", ["imedora_demo", "imedora_integration_test"])
+@pytest.mark.parametrize("name", ["contracts", "devices", "inventory"])
+def test_demo_commands_never_connect_to_them(name, database, monkeypatch, capsys):
+    from importlib import import_module
+
+    from app.core.config import get_settings
+    module = import_module(f"scripts.demo.seed_{name}")
+    monkeypatch.setenv("DATABASE_URL", f"postgresql+psycopg2://u:p@127.0.0.1:1/{database}")
+    monkeypatch.setattr(module, "get_session_factory", lambda: pytest.fail("connected"))
+    get_settings.cache_clear()
+    try:
+        assert module.main(["--hospital", "x", "--admin", "x"]) == 2
+    finally:
+        monkeypatch.undo()
+        get_settings.cache_clear()
+    assert "protected demo database" in capsys.readouterr().err

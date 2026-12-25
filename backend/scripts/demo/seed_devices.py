@@ -26,6 +26,7 @@ from app.services.catalog_service import CatalogService
 from app.services.device_service import DeviceService
 from app.services.maintenance_service import MaintenanceService
 from scripts.demo.seed_contracts import Stop
+from scripts.demo import protected_database
 
 MANUFACTURER = "Demo MedTech (synthetic)"
 # code, name, category, model, serial number, criticality, installed (days ago), warranty (days from today),
@@ -88,6 +89,9 @@ def main(argv=None) -> int:
     p.add_argument("--apply", action="store_true", help="write; without it only the plan is shown")
     p.add_argument("--database", help="name of the connected database, required with --apply")
     args = p.parse_args(argv)
+    if refused := protected_database():
+        print(f"Stopped: '{refused}' is a protected demo database.", file=sys.stderr)
+        return 2
     with get_session_factory()() as db:
         name = db.scalar(select(func.current_database()))
         if args.apply and args.database != name:
