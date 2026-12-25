@@ -1,5 +1,6 @@
 
 import type { UserRole } from '../types/auth.types'
+import { lookup, unknownText } from './lookup'
 
 export type Permission =
   | 'read_organization_data'
@@ -47,5 +48,5 @@ export function getRoleLabel(role: UserRole): string {
     department_user: 'مستخدم القسم',
   }
 
-  return labels[role]
+  return lookup(labels, role, 'role') ?? unknownText('ar')
 }

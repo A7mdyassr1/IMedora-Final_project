@@ -1,3 +1,4 @@
+import { createElement } from 'react'
 import { Link } from 'react-router-dom'
 import {
   AlertTriangle,
@@ -19,6 +20,7 @@ import type {
 } from '../../../types/notification.types'
 import { useLanguage } from '../../../locales/languageStore'
 import { getLanguageLocale } from '../../../locales/direction.utils'
+import { lookup } from '../../../utils/lookup'
 import { displayNotificationMessage, displayNotificationTitle } from '../../../locales/displayLabels'
 
 const categoryIcons: Record<NotificationCategory, typeof Bell> = {
@@ -87,7 +89,7 @@ function NotificationItemCard({
   const { language, text } = useLanguage()
   const isEn = language === 'en'
   const locale = getLanguageLocale(language)
-  const Icon = notification.severity === 'critical' ? AlertTriangle : categoryIcons[notification.category]
+  const icon = notification.severity === 'critical' ? AlertTriangle : lookup(categoryIcons, notification.category, 'notification category') ?? Bell
   const ArrowIcon = language === 'ar' ? ArrowUpLeft : ArrowUpRight
 
   return (
@@ -102,9 +104,9 @@ function NotificationItemCard({
         <span
           className={`grid shrink-0 place-items-center rounded-xl ring-1 ring-inset ${
             compact ? 'h-9 w-9' : 'h-10 w-10'
-          } ${severityStyles[notification.severity]}`}
+          } ${lookup(severityStyles, notification.severity, 'notification severity') ?? ''}`}
         >
-          <Icon size={compact ? 16 : 18} aria-hidden="true" />
+          {createElement(icon, { size: compact ? 16 : 18, 'aria-hidden': true })}
         </span>
 
         <div className="min-w-0 flex-1">

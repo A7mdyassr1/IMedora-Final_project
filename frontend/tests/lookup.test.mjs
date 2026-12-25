@@ -80,3 +80,16 @@ test('a failing page is replaced inside the dashboard layout, with the details o
   assert.match(router, /<DashboardLayout \/>\s*<\/ProtectedRoute>\s*\}\s*>\s*<Route errorElement=\{<PageError \/>\}>/)
   assert.match(readFileSync(root + 'src/components/ui/PageError.tsx', 'utf8'), /import\.meta\.env\.DEV \?/)
 })
+
+test('a notification of an unknown category or severity is still shown', async () => {
+  const Card = (await loader.load('/src/features/notifications/components/NotificationItemCard.tsx')).default
+  const { MemoryRouter } = await import('react-router-dom')
+  const value = { language: 'en', setLanguage() {}, t: (key) => key, text: (ar, en) => en }
+  const notification = { id: '1', title: 'T', message: 'M', category: 'new_kind', severity: 'new_level', is_read: false, created_at: '2026-12-25T10:00:00Z' }
+  const real = console.warn
+  console.warn = () => {}
+  try {
+    const html = renderToStaticMarkup(createElement(LanguageContext.Provider, { value }, createElement(MemoryRouter, null, createElement(Card, { notification, onMarkRead() {} }))))
+    assert.ok(html.includes('<svg') && !html.includes('undefined'))
+  } finally { console.warn = real }
+})

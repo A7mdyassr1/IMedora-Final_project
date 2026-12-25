@@ -13,6 +13,7 @@ import type {
 import type { RiskCallerContext, RiskSummary } from '../types/risk.types'
 import type { PaginatedTicketResponse, Ticket, TicketCallerContext } from '../types/ticket.types'
 import { getLocalDateString, toLocalDateKey } from '../features/maintenance/dashboard/utils/maintenanceDate'
+import { lookup, unknownText } from '../utils/lookup'
 import { canReadMaintenance } from '../utils/maintenancePermissions'
 import {
   OPEN_TICKET_STATUSES,
@@ -184,8 +185,8 @@ export function createDashboardService(
           number: ticket.number,
           title: ticket.description,
           department: `${ticket.device.name} · ${ticket.device.department_name}`,
-          priority: TICKET_PRIORITY_LABELS[ticket.priority],
-          status: TICKET_STATUS_LABELS[ticket.status],
+          priority: lookup(TICKET_PRIORITY_LABELS, ticket.priority, 'ticket priority') ?? unknownText('ar'),
+          status: lookup(TICKET_STATUS_LABELS, ticket.status, 'ticket status') ?? unknownText('ar'),
         })),
       }
     },
