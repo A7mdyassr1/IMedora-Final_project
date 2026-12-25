@@ -1,5 +1,6 @@
+import LoadingState from '../../../../components/ui/loading-state'
 import { useEffect, useRef, useState } from 'react'
-import { ClipboardList, LoaderCircle } from 'lucide-react'
+import { ClipboardList } from 'lucide-react'
 
 import { useAuth } from '../../../auth/context/AuthContext'
 import { maintenanceService } from '../../../../services/maintenance.service'
@@ -135,15 +136,12 @@ function RecentMaintenanceRecords({ reloadKey, onRetry }: RecentMaintenanceRecor
           <h2 className="text-lg font-bold tracking-tight text-slate-900">{text('سجلات الصيانة الأخيرة', 'Recent maintenance records')}</h2>
           <p className="mt-1 text-sm text-slate-500">{text('آخر عمليات الصيانة المسجلة على الأجهزة.', 'Latest maintenance operations recorded on devices.')}</p>
         </div>
-        <span className="rounded-full bg-teal-50 px-2.5 py-1 text-[11px] font-semibold text-teal-800">{text('سجل النشاط', 'Activity log')}</span>
+        <span className="rounded-full bg-teal-50 px-2.5 py-1 text-xs font-semibold text-teal-800">{text('سجل النشاط', 'Activity log')}</span>
       </div>
 
       <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm shadow-slate-900/[0.03]">
         {isLoading ? (
-          <div role="status" className="flex items-center justify-center gap-2 p-8 text-sm text-slate-500">
-            <LoaderCircle className="h-5 w-5 animate-spin text-teal-700" />
-            {text('جاري تحميل سجلات الصيانة...', 'Loading maintenance records...')}
-          </div>
+          <LoadingState label={text('جاري تحميل سجلات الصيانة...', 'Loading maintenance records...')} />
         ) : error ? (
           <div role="alert" className="flex flex-col items-center gap-3 p-6 text-center text-sm text-rose-700">
             <p>{error}</p>

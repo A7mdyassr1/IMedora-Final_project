@@ -102,7 +102,7 @@ function TicketCard({ ticket }: { ticket: Ticket }) {
             {ticket.number}
           </span>
         </div>
-        <span className={`shrink-0 rounded-full px-3 py-1.5 text-[11px] font-extrabold ${priorityStyles[ticket.priority]}`}>
+        <span className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-extrabold ${priorityStyles[ticket.priority]}`}>
           {getTicketPriorityLabel(ticket.priority, language)}
         </span>
       </div>
@@ -121,12 +121,12 @@ function TicketCard({ ticket }: { ticket: Ticket }) {
           <div className="min-w-0 flex-1">
             <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1">
               <span className="min-w-0 flex-1 text-sm font-extrabold leading-6 text-[#173b50]">{displayDeviceName(ticket.device.name, language)}</span>
-              <span className="shrink-0 rounded-full bg-[#edf1f3] px-2.5 py-1 text-[10px] font-bold text-slate-700" dir="ltr">
+              <span className="shrink-0 rounded-full bg-[#edf1f3] px-2.5 py-1 text-[11px] font-bold text-slate-700" dir="ltr">
                 {ticket.device.device_code}
               </span>
             </div>
             {ticket.device.department_name.trim() && (
-              <p className="mt-1 text-[11px] text-slate-600">
+              <p className="mt-1 text-xs text-slate-600">
                 <span className="font-bold text-slate-500">{text('القسم', 'Department')}</span>
                 <span className="mx-1.5 text-slate-400" aria-hidden="true">·</span>
                 {displayDepartmentName(ticket.device.department_name, language)}
@@ -140,16 +140,16 @@ function TicketCard({ ticket }: { ticket: Ticket }) {
         <div className={`grid min-w-0 flex-1 gap-x-4 gap-y-2 ${assigneeNames.length > 0 ? 'grid-cols-2' : 'grid-cols-1'}`}>
           {ticket.reported_by.name.trim() && (
             <div className="min-w-0">
-              <p className="flex items-center gap-1 text-[10px] font-bold text-slate-500">
-                <UserRound size={12} aria-hidden="true" />{text('مقدّم البلاغ', 'Reported by')}
+              <p className="flex items-center gap-1 text-[11px] font-bold text-slate-500">
+                <UserRound size={14} aria-hidden="true" />{text('مقدّم البلاغ', 'Reported by')}
               </p>
               <p className="mt-0.5 truncate text-xs font-semibold text-slate-800">{displayDemoPersonName(ticket.reported_by.name, language)}</p>
             </div>
           )}
           {assigneeNames.length > 0 && (
             <div className="min-w-0">
-              <p className="flex items-center gap-1 text-[10px] font-bold text-slate-500">
-              <UserRoundCheck size={12} aria-hidden="true" />{assigneeLabel(ticket, text)}
+              <p className="flex items-center gap-1 text-[11px] font-bold text-slate-500">
+              <UserRoundCheck size={14} aria-hidden="true" />{assigneeLabel(ticket, text)}
               </p>
               <p className="mt-0.5 truncate text-xs font-semibold text-slate-800">{assigneeNames.join(language === 'ar' ? '، ' : ', ')}</p>
             </div>
@@ -157,8 +157,8 @@ function TicketCard({ ticket }: { ticket: Ticket }) {
         </div>
 
         {createdDate && (
-          <p className="flex shrink-0 items-center gap-1.5 text-[10px] text-slate-600">
-            <CalendarDays size={13} className="text-slate-500" aria-hidden="true" />
+          <p className="flex shrink-0 items-center gap-1.5 text-[11px] text-slate-600">
+            <CalendarDays size={14} className="text-slate-500" aria-hidden="true" />
             <span className="font-semibold">{text('تاريخ البلاغ', 'Created')}</span>
             <time className="font-bold text-slate-700" dateTime={ticket.created_at}>{createdDate}</time>
           </p>

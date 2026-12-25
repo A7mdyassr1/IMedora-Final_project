@@ -22,7 +22,7 @@ function StatCard({
     <div className="rounded-2xl border border-[#79a5b1]/20 bg-white p-5 shadow-sm">
       <div className="flex items-start justify-between">
         <div>
-          <p className="text-sm font-semibold text-[#687d89]">
+          <p className="text-sm font-semibold text-slate-500">
             {title}
           </p>
 
@@ -32,11 +32,11 @@ function StatCard({
         </div>
 
         <div className={`flex h-12 w-12 items-center justify-center rounded-xl ${iconBackground} ${iconColor}`}>
-          <Icon size={23} />
+          <Icon size={24} />
         </div>
       </div>
 
-      <p className="mt-4 text-xs text-[#687d89]">
+      <p className="mt-4 text-xs text-slate-500">
         {description}
       </p>
     </div>

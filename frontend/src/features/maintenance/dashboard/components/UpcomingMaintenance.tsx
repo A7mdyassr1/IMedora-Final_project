@@ -1,4 +1,5 @@
-import { CalendarClock, LoaderCircle } from 'lucide-react'
+import LoadingState from '../../../../components/ui/loading-state'
+import { CalendarClock } from 'lucide-react'
 import { Link } from 'react-router-dom'
 
 import type { MaintenanceScheduleResponse } from '../../../../types/maintenance.types'
@@ -23,16 +24,16 @@ function UpcomingMaintenance({ schedules, isLoading, error }: UpcomingMaintenanc
         <div>
           <div className="flex flex-wrap items-center gap-2">
             <h2 id="upcoming-maintenance-title" className="text-lg font-bold tracking-tight text-[#173b50]">{text('الصيانة القادمة', 'Upcoming maintenance')}</h2>
-            <span className="rounded-full bg-sky-50 px-2.5 py-1 text-[11px] font-semibold text-sky-700">{text('للتخطيط', 'Planning')}</span>
+            <span className="rounded-full bg-sky-50 px-2.5 py-1 text-xs font-semibold text-sky-700">{text('للتخطيط', 'Planning')}</span>
           </div>
           <p className="mt-1 text-sm text-slate-500">{text('أقرب مواعيد الجداول النشطة التي لم يحن موعدها بعد.', 'Nearest active schedule dates not yet due.')}</p>
         </div>
-        <Link to="/maintenance/schedules" className="text-xs font-semibold text-[#149978] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#149978]">{text('كل الجداول', 'All schedules')}</Link>
+        <Link to="/maintenance/schedules" className="text-xs font-semibold text-[#0e7560] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#149978]">{text('كل الجداول', 'All schedules')}</Link>
       </div>
 
       <div className="overflow-hidden rounded-xl border border-sky-200 bg-white">
         {isLoading ? (
-          <div role="status" className="flex items-center justify-center gap-2 p-5 text-sm text-slate-500"><LoaderCircle className="h-4 w-4 animate-spin text-sky-600" /> {text('جاري تحميل المواعيد...', 'Loading schedules...')}</div>
+          <LoadingState label={text('جاري تحميل المواعيد...', 'Loading schedules...')} count={2} />
         ) : error ? (
           <p className="px-4 py-3 text-sm text-slate-500">{text('تعذر عرض المواعيد حاليًا.', 'Unable to display schedules right now.')}</p>
         ) : schedules.length === 0 ? (
@@ -42,7 +43,7 @@ function UpcomingMaintenance({ schedules, isLoading, error }: UpcomingMaintenanc
               <p className="text-sm font-semibold text-slate-800">{text('لا توجد مواعيد صيانة قادمة', 'No upcoming maintenance schedules')}</p>
               <p className="mt-0.5 text-xs text-slate-500">{text('ستظهر هنا المواعيد النشطة بعد اليوم.', 'Active schedules due after today will appear here.')}</p>
             </div>
-            <Link to="/maintenance/schedules" className="text-xs font-semibold text-[#149978] hover:underline">{text('استعرض الجداول', 'Browse schedules')}</Link>
+            <Link to="/maintenance/schedules" className="text-xs font-semibold text-[#0e7560] hover:underline">{text('استعرض الجداول', 'Browse schedules')}</Link>
           </div>
         ) : (
           <>

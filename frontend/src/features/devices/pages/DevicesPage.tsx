@@ -1,4 +1,4 @@
-
+import LoadingState from '../../../components/ui/loading-state'
 import { useEffect, useMemo, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import {
@@ -72,7 +72,7 @@ function SelectField({
       </select>
 
       <ChevronDown
-        size={15}
+        size={16}
         className="pointer-events-none absolute end-3 top-1/2 -translate-y-1/2 text-slate-400"
       />
     </div>
@@ -330,13 +330,13 @@ function DevicesPage() {
       <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <SlidersHorizontal size={17} className="text-teal-700" />
+            <SlidersHorizontal size={18} className="text-teal-700" />
             <h2 className="text-sm font-bold text-slate-800">
               {t('deviceSearchFilter')}
             </h2>
 
             {activeFiltersCount > 0 && (
-              <span className="rounded-full bg-teal-50 px-2 py-0.5 text-[11px] font-semibold text-teal-700">
+              <span className="rounded-full bg-teal-50 px-2 py-0.5 text-xs font-semibold text-teal-700">
                 {activeFiltersCount} {t('activeFilters')}
               </span>
             )}
@@ -347,7 +347,7 @@ function DevicesPage() {
             onClick={resetFilters}
             className="flex items-center gap-1.5 text-xs font-medium text-slate-500 transition hover:text-teal-700"
           >
-            <RotateCcw size={13} />
+            <RotateCcw size={14} />
             {t('resetFilters')}
           </button>
         </div>
@@ -484,9 +484,9 @@ function DevicesPage() {
                 className="flex h-10 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-600 transition hover:border-teal-300 hover:bg-teal-50 hover:text-teal-700"
               >
                 {order === 'asc' ? (
-                  <ArrowUp size={15} />
+                  <ArrowUp size={16} />
                 ) : (
-                  <ArrowDown size={15} />
+                  <ArrowDown size={16} />
                 )}
                 {order === 'asc' ? t('ascending') : t('descending')}
               </button>
@@ -511,12 +511,7 @@ function DevicesPage() {
 
       {/* Loading */}
       {isLoading && (
-        <div className="rounded-2xl border border-slate-200 bg-white py-16 text-center">
-          <div className="mx-auto mb-3 h-8 w-8 animate-spin rounded-full border-2 border-teal-100 border-t-teal-700" />
-          <p className="text-sm text-slate-500">
-            {t('loadingDevices')}
-          </p>
-        </div>
+        <LoadingState variant="cards" label={t('loadingDevices')} />
       )}
 
       {/* Products */}
@@ -542,7 +537,7 @@ function DevicesPage() {
           {visibleDevices.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-slate-300 bg-white px-5 py-16 text-center">
               <Search
-                size={30}
+                size={32}
                 className="mx-auto mb-3 text-slate-300"
               />
               <h3 className="font-semibold text-slate-700">
@@ -567,22 +562,22 @@ function DevicesPage() {
   role="link"
   tabIndex={0}
               aria-label={language === 'ar' ? `عرض بروفايل ${displayDeviceName(device.name, language)}` : `View profile for ${displayDeviceName(device.name, language)}`}
-  className="group cursor-pointer overflow-hidden rounded-2xl border border-slate-200 bg-white transition duration-200 hover:-translate-y-1 hover:border-teal-300 hover:shadow-lg focus:outline-none focus:ring-2 focus:ring-teal-600"
+  className="group cursor-pointer overflow-hidden rounded-2xl border border-slate-200 bg-white transition duration-200 hover:-translate-y-0.5 hover:border-teal-300 hover:shadow-lg focus:outline-none focus:ring-2 focus:ring-teal-600"
 >
                   {/* Product image */}
                   <div className="relative flex h-56 items-center justify-center overflow-hidden bg-[#f7f9fa] p-5">
                     <DeviceImage modelName={device.model_name} alt={displayDeviceName(device.name, language)} className="h-full w-full object-contain transition duration-300 group-hover:scale-105" />
-                    {device.is_archived && <span className="absolute start-3 top-3 rounded-full bg-slate-800/90 px-3 py-1 text-[11px] font-bold text-white">{t('deviceArchived')}</span>}
+                    {device.is_archived && <span className="absolute start-3 top-3 rounded-full bg-slate-800/90 px-3 py-1 text-xs font-bold text-white">{t('deviceArchived')}</span>}
 
                     <span
-                      className={`absolute end-3 top-3 rounded-full px-3 py-1 text-[11px] font-bold ${statusStyles[device.status]}`}
+                      className={`absolute end-3 top-3 rounded-full px-3 py-1 text-xs font-bold ${statusStyles[device.status]}`}
                     >
                       {device.status === 'active' ? t('deviceWorking') : device.status === 'under_maintenance' ? t('deviceUnderMaintenance') : device.status === 'out_of_service' ? t('deviceOutOfService') : t('deviceArchived')}
                     </span>
 
                     <span
                       dir="ltr"
-                      className="absolute bottom-3 end-3 rounded-md border border-slate-200 bg-white/95 px-2.5 py-1 font-mono text-[11px] font-semibold text-slate-500"
+                      className="absolute bottom-3 end-3 rounded-md border border-slate-200 bg-white/95 px-2.5 py-1 font-mono text-xs font-semibold text-slate-500"
                     >
                       {device.device_code}
                     </span>
@@ -595,7 +590,7 @@ function DevicesPage() {
                         {displayDeviceCategory(device.category_name, language)}
                       </span>
 
-                      <span className="text-[11px] text-slate-400">
+                      <span className="text-xs text-slate-400">
                         {device.manufacturer_name}
                       </span>
                     </div>
@@ -617,7 +612,7 @@ function DevicesPage() {
                       </div>
 
                       <span
-                        className={`shrink-0 rounded-full px-2.5 py-1 text-[10px] font-semibold ${
+                        className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-semibold ${
                           device.criticality === 'critical'
                             ? 'bg-rose-50 text-rose-700'
                             : device.criticality === 'high'
@@ -632,13 +627,13 @@ function DevicesPage() {
                     </div>
 
                     <div className="mt-3 flex items-center justify-between border-t border-slate-100 pt-3">
-                      <span className="text-[11px] text-slate-400">
+                      <span className="text-xs text-slate-400">
                         {t('serialNumber')}
                       </span>
 
                       <span
                         dir="ltr"
-                        className="max-w-[65%] truncate font-mono text-[11px] font-medium text-slate-600"
+                        className="max-w-[65%] truncate font-mono text-xs font-medium text-slate-600"
                       >
                         {device.serial_number || t('notAvailable')}
                       </span>

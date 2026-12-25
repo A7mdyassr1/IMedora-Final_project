@@ -95,23 +95,23 @@ const greeting =
 {/* PERSONAL WELCOME */}
 <section
   dir={language === 'ar' ? 'rtl' : 'ltr'}
-  className="relative flex min-h-[120px] items-center justify-between gap-3 px-4 py-4 sm:min-h-[155px] sm:px-6 sm:py-5 overflow-hidden rounded-[22px] bg-gradient-to-l from-[#176B66] to-[#214E5B] text-white shadow-sm"
+  className="relative flex min-h-[120px] items-center justify-between gap-3 px-4 py-4 sm:min-h-[155px] sm:px-6 sm:py-5 overflow-hidden rounded-2xl bg-gradient-to-l from-[#176B66] to-[#214E5B] text-white shadow-sm"
 >
   <div className="relative z-10 min-w-0 flex-1">
-    <div className="mb-2 flex items-center gap-2 text-[10px] text-white/75 sm:mb-3 sm:text-xs">
-      <CalendarDays size={15} />
+    <div className="mb-2 flex items-center gap-2 text-[11px] text-white sm:mb-3 sm:text-xs">
+      <CalendarDays size={16} />
       <span>{today}</span>
     </div>
 
     <h1 className="text-base font-bold leading-snug sm:text-xl md:text-2xl">
-      {firstName ? `${greeting}${language === 'ar' ? '، ' : ', '}${displayDemoPersonName(firstName, language)} 👋` : `${greeting} 👋`}
+      {firstName ? `${greeting}${language === 'ar' ? '، ' : ', '}${displayDemoPersonName(firstName, language)}` : `${greeting}`}
     </h1>
 
-    <p className="mt-1 text-xs leading-relaxed text-white/85 sm:mt-2 sm:text-sm">
+    <p className="mt-1 text-xs leading-relaxed text-white sm:mt-2 sm:text-sm">
       {dailyMessage}
     </p>
 
-    <p className="mt-2 hidden text-[11px] text-white/60 sm:block">
+    <p className="mt-2 hidden text-xs text-white sm:block">
       {t('dashboardWish')}
     </p>
   </div>
@@ -141,13 +141,13 @@ const greeting =
           <h2 className="mt-1 text-xl font-extrabold text-[#193B4D]">
             {t('overview')}
           </h2>
-          <p className="mt-1 text-[11px] text-slate-400">
+          <p className="mt-1 text-xs text-slate-400">
             {t('dashboardSummary')}
           </p>
         </div>
 
-        <div className="flex items-center gap-2 rounded-xl border border-[#DCEFE9] bg-[#EFF9F5] px-4 py-2.5 text-xs font-bold text-[#168C72]">
-          <Monitor size={17} />
+        <div className="flex items-center gap-2 rounded-xl border border-[#DCEFE9] bg-[#EFF9F5] px-4 py-2.5 text-xs font-bold text-[#0e7560]">
+          <Monitor size={18} />
           {dashboardStats ? total : '—'} {t('registeredDeviceCount')}
         </div>
       </section>
@@ -159,7 +159,7 @@ const greeting =
         >
           <span>{error ? t('loadDashboardError') : t('loadingDashboard')}</span>
           {error && (
-            <button type="button" onClick={retry} className="font-bold text-[#149978] underline">
+            <button type="button" onClick={retry} className="font-bold text-[#0e7560] underline">
               {t('retry')}
             </button>
           )}
@@ -167,15 +167,15 @@ const greeting =
       )}
 
       {/* STATS */}
-<section className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-        <article className="relative min-h-[140px] overflow-hidden rounded-[20px] sm:min-h-[170px] sm:rounded-[23px] bg-gradient-to-br from-[#167F75] to-[#105B61] p-4 text-white shadow-sm transition duration-300 hover:-translate-y-1 hover:shadow-lg">
+<section className="motion-stagger grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+        <article className="relative min-h-[140px] overflow-hidden rounded-2xl sm:min-h-[170px] bg-gradient-to-br from-[#167F75] to-[#105B61] p-4 text-white shadow-sm transition duration-300 hover:-translate-y-0.5 hover:shadow-lg">
           <div className="absolute -left-5 -top-7 h-28 w-28 rounded-full bg-white/5" />
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-semibold leading-snug sm:text-xs text-white/85">
+            <span className="text-xs font-semibold leading-snug sm:text-xs text-white">
               {t('totalDevices')}
             </span>
             <div className="grid h-9 w-9 sm:h-11 sm:w-11 place-items-center rounded-2xl bg-white/15">
-              <Monitor size={21} />
+              <Monitor size={20} />
             </div>
           </div>
 
@@ -183,19 +183,19 @@ const greeting =
             {dashboardStats?.totalDevices ?? '—'}
           </strong>
 
-          <div className="mt-3 flex items-center justify-between text-[10px] text-white/65">
+          <div className="mt-3 flex items-center justify-between text-[11px] text-white">
             <span>{t('registeredDevices')}</span>
-            <ScanLine size={25} className="opacity-40" />
+            <ScanLine size={24} className="opacity-70" aria-hidden="true" />
           </div>
         </article>
 
-        <article className="relative min-h-[132px] overflow-hidden rounded-[23px] border border-[#D9EEE3] bg-gradient-to-br from-[#F1FBF5] to-[#DDF3E7] p-4 text-[#176D57] transition duration-300 hover:-translate-y-1 hover:shadow-lg sm:min-h-[170px]">
+        <article className="relative min-h-[140px] overflow-hidden rounded-2xl border border-[#D9EEE3] bg-gradient-to-br from-[#F1FBF5] to-[#DDF3E7] p-4 text-[#176D57] transition duration-300 hover:-translate-y-0.5 hover:shadow-lg sm:min-h-[170px]">
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-semibold leading-snug sm:text-xs">
+            <span className="text-xs font-semibold leading-snug sm:text-xs">
               {t('operational')}
             </span>
             <div className="grid h-9 w-9 sm:h-11 sm:w-11 place-items-center rounded-2xl bg-white/80">
-              <CheckCircle2 size={21} />
+              <CheckCircle2 size={20} />
             </div>
           </div>
 
@@ -203,8 +203,8 @@ const greeting =
             {dashboardStats?.operationalDevices ?? '—'}
           </strong>
 
-          <div className="mt-4 flex items-center justify-between text-[10px]">
-            <span className="text-[#6C9B86]">{t('fromTotal')}</span>
+          <div className="mt-4 flex items-center justify-between text-[11px]">
+            <span className="text-[#3f6f5b]">{t('fromTotal')}</span>
             <strong>{dashboardStats ? `${operationalPercentage.toFixed(1)}%` : '—'}</strong>
           </div>
 
@@ -216,33 +216,33 @@ const greeting =
           </div>
         </article>
 
-        <article className="relative min-h-[140px] overflow-hidden rounded-[20px] sm:min-h-[170px] sm:rounded-[23px] border border-[#F0E3C4] bg-gradient-to-br from-[#FFF9E9] to-[#F8EAC9] p-4 text-[#9A6A18] transition duration-300 hover:-translate-y-1 hover:shadow-lg">
+        <article className="relative min-h-[140px] overflow-hidden rounded-2xl sm:min-h-[170px] border border-[#F0E3C4] bg-gradient-to-br from-[#FFF9E9] to-[#F8EAC9] p-4 text-[#7d530d] transition duration-300 hover:-translate-y-0.5 hover:shadow-lg">
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-semibold leading-snug sm:text-xs">
+            <span className="text-xs font-semibold leading-snug sm:text-xs">
               {t('maintenanceNeeded')}
             </span>
             <div className="grid h-9 w-9 sm:h-11 sm:w-11 place-items-center rounded-2xl bg-white/80">
-              <Wrench size={21} />
+              <Wrench size={20} />
             </div>
           </div>
 
-          <strong className="mt-5 block text-[30px] sm:text-[26px] font-extrabold sm:text-[38px]">
+          <strong className="mt-5 block text-[26px] font-extrabold sm:text-[38px]">
             {dashboardStats?.maintenanceDevices ?? '—'}
           </strong>
 
-          <div className="mt-4 flex items-center justify-between text-[10px] text-[#A98A4F]">
+          <div className="mt-4 flex items-center justify-between text-[11px] text-[#76591c]">
             <span>{t('needsTechnician')}</span>
-            <Activity size={25} className="opacity-50" />
+            <Activity size={24} className="opacity-70" aria-hidden="true" />
           </div>
         </article>
 
-        <article className="relative min-h-[132px] overflow-hidden rounded-[23px] border border-[#F0DADA] bg-gradient-to-br from-[#FFF4F2] to-[#F8DFDF] p-3 text-[#B24D55] transition duration-300 hover:-translate-y-1 hover:shadow-lg sm:min-h-[170px]">
+        <article className="relative min-h-[140px] overflow-hidden rounded-2xl border border-[#F0DADA] bg-gradient-to-br from-[#FFF4F2] to-[#F8DFDF] p-4 text-[#a13f45] transition duration-300 hover:-translate-y-0.5 hover:shadow-lg sm:min-h-[170px]">
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-semibold leading-snug sm:text-xs">
+            <span className="text-xs font-semibold leading-snug sm:text-xs">
               {t('outOfService')}
             </span>
             <div className="grid h-9 w-9 sm:h-11 sm:w-11 place-items-center rounded-2xl bg-white/80">
-              <CircleAlert size={21} />
+              <CircleAlert size={20} />
             </div>
           </div>
 
@@ -250,9 +250,9 @@ const greeting =
             {dashboardStats?.outOfServiceDevices ?? '—'}
           </strong>
 
-          <div className="mt-4 flex items-center justify-between text-[10px] text-[#B87B80]">
+          <div className="mt-4 flex items-center justify-between text-[11px] text-[#96434a]">
             <span>{t('unavailable')}</span>
-            <Siren size={25} className="opacity-50" />
+            <Siren size={24} className="opacity-70" aria-hidden="true" />
           </div>
         </article>
       </section>
@@ -261,19 +261,19 @@ const greeting =
       <section className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-2 xl:grid-cols-[1.35fr_1fr]">
 
         {/* DONUT CHART */}
-        <article className="overflow-hidden rounded-[25px] border border-[#E9EFF0] bg-white p-4 shadow-[0_5px_20px_rgba(23,59,80,0.035)] md:p-6">
+        <article className="overflow-hidden rounded-2xl border border-[#E9EFF0] bg-white p-4 shadow-[0_5px_20px_rgba(23,59,80,0.035)] md:p-6">
           <div className="flex items-start justify-between">
             <div>
               <h3 className="mt-1 text-base font-extrabold text-[#193B4D]">
                 {t('deviceStatus')}
               </h3>
-              <p className="mt-1 text-[11px] text-slate-400">
+              <p className="mt-1 text-xs text-slate-400">
                 {t('statusDistribution')}
               </p>
             </div>
 
-            <div className="grid h-9 w-9 sm:h-11 sm:w-11 place-items-center rounded-2xl bg-[#E7F6F0] text-[#159B79]">
-              <Activity size={21} />
+            <div className="grid h-9 w-9 sm:h-11 sm:w-11 place-items-center rounded-2xl bg-[#E7F6F0] text-[#0e7560]">
+              <Activity size={20} />
             </div>
           </div>
 
@@ -295,7 +295,7 @@ const greeting =
                 <strong className="text-[34px] font-extrabold text-[#193B4D]">
                   {dashboardStats ? total : '—'}
                 </strong>
-                <span className="mt-1 text-[10px] text-slate-400">
+                <span className="mt-1 text-[11px] text-slate-400">
                   {t('totalDevices')}
                 </span>
               </div>
@@ -311,7 +311,7 @@ const greeting =
                       {dashboardStats?.operationalDevices ?? '—'}
                     </strong>
                   </div>
-                  <div className="mt-1 text-[10px] text-slate-400">
+                  <div className="mt-1 text-[11px] text-slate-400">
                     {dashboardStats ? `${operationalPercentage.toFixed(1)}%` : '—'} {t('total')}
                   </div>
                 </div>
@@ -326,7 +326,7 @@ const greeting =
                       {dashboardStats?.maintenanceDevices ?? '—'}
                     </strong>
                   </div>
-                  <div className="mt-1 text-[10px] text-slate-400">
+                  <div className="mt-1 text-[11px] text-slate-400">
                     {dashboardStats ? `${maintenancePercentage.toFixed(1)}%` : '—'} {t('total')}
                   </div>
                 </div>
@@ -341,7 +341,7 @@ const greeting =
                       {dashboardStats?.outOfServiceDevices ?? '—'}
                     </strong>
                   </div>
-                  <div className="mt-1 text-[10px] text-slate-400">
+                  <div className="mt-1 text-[11px] text-slate-400">
                     {dashboardStats ? `${outPercentage.toFixed(1)}%` : '—'} {t('total')}
                   </div>
                 </div>
@@ -351,7 +351,7 @@ const greeting =
         </article>
 
 {/* OPERATIONAL FOLLOW-UP */}
-<article className="min-w-0 rounded-[22px] border border-slate-200 bg-white p-4 shadow-sm">
+<article className="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
 
   <div className="mb-5">
     <h3 className="text-base font-bold text-[#193B4D]">
@@ -365,58 +365,58 @@ const greeting =
   <div className="flex flex-col">
 
     <div className="flex items-start gap-2 border-b border-slate-100 py-4 sm:items-center sm:gap-3">
-      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#FCEBE9] text-[#BD6258]">
-        <ClipboardList size={19} />
+      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#FCEBE9] text-[#a5383e]">
+        <ClipboardList size={18} />
       </div>
 
       <div className="min-w-0 flex-1">
         <h4 className="text-sm font-bold text-[#193B4D]">
           {t('openTickets')}
         </h4>
-        <p className="mt-1 text-[11px] text-slate-500">
+        <p className="mt-1 text-xs text-slate-500">
           {t('ticketsNotClosed')}
         </p>
       </div>
 
-      <strong className="shrink-0 text-lg font-bold text-[#BD6258] sm:text-xl">
+      <strong className="shrink-0 text-lg font-bold text-[#a5383e] sm:text-xl">
         {dashboardStats?.openTickets ?? '—'}
       </strong>
     </div>
 
     <div className="flex items-start gap-2 border-b border-slate-100 py-4 sm:items-center sm:gap-3">
-      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#FFF4E2] text-[#B17A22]">
-        <CircleAlert size={19} />
+      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#FFF4E2] text-[#855507]">
+        <CircleAlert size={18} />
       </div>
 
       <div className="min-w-0 flex-1">
         <h4 className="text-sm font-bold text-[#193B4D]">
         {t('criticalRiskDevices')}
         </h4>
-        <p className="mt-1 text-[11px] text-slate-500">
+        <p className="mt-1 text-xs text-slate-500">
           {t('currentRisk')}
         </p>
       </div>
 
-      <strong className="shrink-0 text-lg font-bold text-[#B17A22] sm:text-xl">
+      <strong className="shrink-0 text-lg font-bold text-[#855507] sm:text-xl">
         {canReadOperational ? criticalRiskCount : '—'}
       </strong>
     </div>
 
     <div className="flex items-start gap-2 py-4 sm:items-center sm:gap-3">
-      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#EAF3FC] text-[#557DB2]">
-        <Wrench size={19} />
+      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#EAF3FC] text-[#3a6096]">
+        <Wrench size={18} />
       </div>
 
       <div className="min-w-0 flex-1">
         <h4 className="text-sm font-bold text-[#193B4D]">
           {t('maintenanceDue')}
         </h4>
-        <p className="mt-1 text-[11px] text-slate-500">
+        <p className="mt-1 text-xs text-slate-500">
           {t('activeOverdueSchedules')}
         </p>
       </div>
 
-      <strong className="shrink-0 text-lg font-bold text-[#557DB2] sm:text-xl">
+      <strong className="shrink-0 text-lg font-bold text-[#3a6096] sm:text-xl">
         {canReadOperational ? (dashboardStats?.pendingMaintenance ?? '—') : '—'}
       </strong>
     </div>
@@ -430,19 +430,19 @@ const greeting =
       <section className="grid min-w-0 grid-cols-1 gap-4 xl:grid-cols-2">
 
         {/* MAINTENANCE */}
-        <article className="min-w-0 overflow-hidden rounded-[25px] border border-[#E9EFF0] bg-white p-4 shadow-[0_5px_20px_rgba(23,59,80,0.035)] md:p-6">
+        <article className="min-w-0 overflow-hidden rounded-2xl border border-[#E9EFF0] bg-white p-4 shadow-[0_5px_20px_rgba(23,59,80,0.035)] md:p-6">
           <div className="flex items-center justify-between gap-3">
             <div>
               <h3 className="mt-1 text-base font-extrabold text-[#193B4D]">
                 {t('recentMaintenance')}
               </h3>
-              <p className="mt-1 text-[11px] text-slate-400">
+              <p className="mt-1 text-xs text-slate-400">
                 {t('recentOperations')}
               </p>
             </div>
 
-            <div className="grid h-9 w-9 sm:h-11 sm:w-11 place-items-center rounded-2xl bg-[#E7F6F0] text-[#159B79]">
-              <Wrench size={21} />
+            <div className="grid h-9 w-9 sm:h-11 sm:w-11 place-items-center rounded-2xl bg-[#E7F6F0] text-[#0e7560]">
+              <Wrench size={20} />
             </div>
           </div>
 
@@ -460,7 +460,7 @@ const greeting =
                 key={item.id}
                 className="flex items-start gap-2 py-4 sm:items-center sm:gap-3"
               >
-                <div className="grid h-9 w-9 sm:h-11 sm:w-11 shrink-0 place-items-center rounded-[15px] bg-[#EDF7F3] text-[#168D75]">
+                <div className="grid h-9 w-9 sm:h-11 sm:w-11 shrink-0 place-items-center rounded-[15px] bg-[#EDF7F3] text-[#0e7560]">
                   <Monitor size={20} />
                 </div>
 
@@ -468,21 +468,21 @@ const greeting =
                   <strong className="block truncate text-xs font-bold text-[#193B4D]">
                     {displayDeviceName(item.deviceName, language)}
                   </strong>
-                  <span className="mt-1 block text-[10px] text-slate-400">
+                  <span className="mt-1 block text-[11px] text-slate-400">
                     {item.deviceCode} · {displayDepartmentName(item.department, language)}
                   </span>
-                  <span className="mt-1 block text-[10px] text-slate-400">
+                  <span className="mt-1 block text-[11px] text-slate-400">
                     {displayMaintenanceType(item.maintenanceType, language)} · {item.date}
                   </span>
                 </div>
 
                 <span
-                  className={`shrink-0 rounded-full px-2 py-1 text-[9px] sm:px-2.5 sm:py-1.5 font-bold ${
+                  className={`shrink-0 rounded-full px-2 py-1 text-[11px] sm:px-2.5 sm:py-1.5 font-bold ${
                     item.status === 'مكتملة'
-                      ? 'bg-[#E4F5EB] text-[#21845E]'
+                      ? 'bg-[#E4F5EB] text-[#176D57]'
                       : item.status === 'قيد التنفيذ'
-                        ? 'bg-[#FFF2D9] text-[#B17A22]'
-                        : 'bg-[#EAF1FC] text-[#557DB2]'
+                        ? 'bg-[#FFF2D9] text-[#855507]'
+                        : 'bg-[#EAF1FC] text-[#3a6096]'
                   }`}
                 >
                   {language === 'ar'
@@ -501,19 +501,19 @@ const greeting =
         </article>
 
         {/* TICKETS */}
-        <article className="min-w-0 overflow-hidden rounded-[25px] border border-[#E9EFF0] bg-white p-4 shadow-[0_5px_20px_rgba(23,59,80,0.035)] md:p-6">
+        <article className="min-w-0 overflow-hidden rounded-2xl border border-[#E9EFF0] bg-white p-4 shadow-[0_5px_20px_rgba(23,59,80,0.035)] md:p-6">
           <div className="flex items-center justify-between gap-3">
             <div>
               <h3 className="mt-1 text-base font-extrabold text-[#193B4D]">
                 {t('ticketsTitle')}
               </h3>
-              <p className="mt-1 text-[11px] text-slate-400">
+              <p className="mt-1 text-xs text-slate-400">
                 {t('recentTickets')}
               </p>
             </div>
 
-            <div className="grid h-9 w-9 sm:h-11 sm:w-11 place-items-center rounded-2xl bg-[#EAF3FC] text-[#557DB2]">
-              <ClipboardList size={21} />
+            <div className="grid h-9 w-9 sm:h-11 sm:w-11 place-items-center rounded-2xl bg-[#EAF3FC] text-[#3a6096]">
+              <ClipboardList size={20} />
             </div>
           </div>
 
@@ -533,18 +533,18 @@ const greeting =
                 className="flex items-start justify-between gap-2 py-4 transition hover:bg-slate-50/70 sm:items-center sm:gap-3"
               >
                 <div className="flex min-w-0 items-start gap-3">
-                  <div className="mt-1 grid h-10 w-10 shrink-0 place-items-center rounded-[14px] bg-[#F0F4FA] text-[#6484AD]">
-                    <ClipboardList size={19} />
+                  <div className="mt-1 grid h-10 w-10 shrink-0 place-items-center rounded-[14px] bg-[#F0F4FA] text-[#3a6096]">
+                    <ClipboardList size={18} />
                   </div>
 
                   <div className="min-w-0">
-                    <span className="block text-[9px] font-bold text-[#6D8EB6]">
+                    <span className="block text-[11px] font-bold text-[#3a6096]">
                       {ticket.number}
                     </span>
                     <strong className="mt-1 block truncate text-xs font-bold text-[#193B4D]">
                       {displayDemoTicketText(ticket.title, language)}
                     </strong>
-                    <span className="mt-1 block text-[10px] text-slate-400">
+                    <span className="mt-1 block text-[11px] text-slate-400">
                       {displayDemoTicketText(ticket.department, language)}
                     </span>
                   </div>
@@ -552,18 +552,18 @@ const greeting =
 
                 <div className="flex shrink-0 flex-col items-end gap-2">
                   <span
-                    className={`rounded-full px-2.5 py-1 text-[9px] font-bold ${
+                    className={`rounded-full px-2.5 py-1 text-[11px] font-bold ${
                       ticket.priority === 'حرجة' || ticket.priority === 'مرتفعة' || ticket.priority === 'عالية'
-                        ? 'bg-[#FCE9E8] text-[#C65C5C]'
+                        ? 'bg-[#FCE9E8] text-[#a5383e]'
                         : ticket.priority === 'متوسطة'
-                          ? 'bg-[#FFF3DF] text-[#B17A22]'
-                          : 'bg-[#EAF3FC] text-[#557DB2]'
+                          ? 'bg-[#FFF3DF] text-[#855507]'
+                          : 'bg-[#EAF3FC] text-[#3a6096]'
                     }`}
                   >
                     {displayTicketPriority(ticket.priority, language)}
                   </span>
 
-                  <span className="text-[9px] text-slate-400">
+                  <span className="text-[11px] text-slate-400">
                     {displayTicketStatus(ticket.status, language)}
                   </span>
                 </div>
@@ -574,8 +574,8 @@ const greeting =
       </section>
 
       {/* FOOTER */}
-      <div className="flex min-w-0 flex-wrap items-center justify-center gap-2 rounded-2xl bg-[#F0F7F5] px-4 py-3 text-center text-[10px] text-[#6F9186]">
-        <HeartPulse size={15} />
+      <div className="flex min-w-0 flex-wrap items-center justify-center gap-2 rounded-2xl bg-[#F0F7F5] px-4 py-3 text-center text-[11px] text-[#47695f]">
+        <HeartPulse size={16} />
         {t('dashboardAutoUpdated')}
       </div>
     </main>

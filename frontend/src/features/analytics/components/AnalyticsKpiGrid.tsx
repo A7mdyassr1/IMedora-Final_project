@@ -136,14 +136,14 @@ export default function AnalyticsKpiGrid({ kpis }: { kpis: AnalyticsKpis }) {
             className="flex min-w-0 items-start gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm shadow-slate-900/[0.02]"
           >
             <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl ${card.tone}`}>
-              <Icon size={19} aria-hidden="true" />
+              <Icon size={18} aria-hidden="true" />
             </span>
             <div className="min-w-0 flex-1">
               <p className="text-xs font-bold text-slate-600">{card.label}</p>
               <p className="mt-1.5 text-2xl font-extrabold tabular-nums text-[#173b50]">
                 {card.value}
               </p>
-              <p className="mt-1 truncate text-[11px] text-slate-500" title={card.subtitle}>
+              <p className="mt-1 truncate text-xs text-slate-500" title={card.subtitle}>
                 {card.subtitle}
               </p>
             </div>

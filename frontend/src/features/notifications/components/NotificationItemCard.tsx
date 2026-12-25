@@ -110,12 +110,12 @@ function NotificationItemCard({
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-bold text-slate-600">
+              <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-bold text-slate-600">
                 {getCategoryLabel(notification.category, isEn)}
               </span>
               {!notification.is_read && (
-                <span className="inline-flex items-center gap-1 rounded-full bg-teal-100 px-2 py-0.5 text-[11px] font-bold text-teal-900">
-                  <span className="h-1.5 w-1.5 rounded-full bg-[#149978]" aria-hidden="true" />
+                <span className="inline-flex items-center gap-1 rounded-full bg-teal-100 px-2 py-0.5 text-xs font-bold text-teal-900">
+                  <span className="h-1.5 w-1.5 rounded-full bg-[#117d64]" aria-hidden="true" />
                   {text('جديد', 'New')}
                 </span>
               )}
@@ -123,7 +123,7 @@ function NotificationItemCard({
 
             <time
               dateTime={notification.created_at}
-              className="text-[11px] text-slate-500"
+              className="text-xs text-slate-500"
             >
               {formatTimestamp(notification.created_at, locale, text('غير محدد', 'Not set'))}
             </time>
@@ -156,9 +156,9 @@ function NotificationItemCard({
                 type="button"
                 disabled={busy}
                 onClick={() => onMarkAsRead(notification.id)}
-                className="inline-flex items-center gap-1 rounded-lg bg-[#149978] px-2.5 py-1.5 text-xs font-bold text-white transition hover:bg-[#0e7560] disabled:opacity-50"
+                className="inline-flex items-center gap-1 rounded-lg bg-[#117d64] px-2.5 py-1.5 text-xs font-bold text-white transition hover:bg-[#0e7560] disabled:opacity-70"
               >
-                <Check size={13} aria-hidden="true" />
+                <Check size={14} aria-hidden="true" />
                 <span>{text('تحديد كمقروء', 'Mark as read')}</span>
               </button>
             )}

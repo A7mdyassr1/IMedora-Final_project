@@ -82,13 +82,13 @@ export default function ConversationSidebar({
                 className="flex min-w-0 flex-1 items-center gap-2 text-start"
               >
                 <MessageSquare
-                  size={15}
+                  size={16}
                   aria-hidden="true"
-                  className={`shrink-0 ${isActive ? 'text-[#149978]' : 'text-slate-400'}`}
+                  className={`shrink-0 ${isActive ? 'text-[#0e7560]' : 'text-slate-400'}`}
                 />
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-xs font-medium">{resolvedTitle}</p>
-                  <p className="mt-0.5 truncate text-[10px] text-slate-400">
+                  <p className="mt-0.5 truncate text-[11px] text-slate-400">
                     {text(`${conv.messages.length} رسالة`, `${conv.messages.length} message(s)`)} · {formatDate(conv.updated_at, locale)}
                   </p>
                 </div>
@@ -99,7 +99,7 @@ export default function ConversationSidebar({
                 disabled={disabled}
                 onClick={() => onDelete(conv.id)}
                 aria-label={text(`حذف المحادثة ${resolvedTitle}`, `Delete conversation ${resolvedTitle}`)}
-                className="grid h-7 w-7 shrink-0 place-items-center rounded-lg text-slate-400 transition hover:bg-rose-50 hover:text-rose-700 disabled:opacity-50"
+                className="grid h-7 w-7 shrink-0 place-items-center rounded-lg text-slate-400 transition hover:bg-rose-50 hover:text-rose-700 disabled:opacity-70"
               >
                 <Trash2 size={14} aria-hidden="true" />
               </button>
@@ -126,7 +126,7 @@ export default function ConversationSidebar({
                 onClick={onToggle}
                 title={text('طي سجل المحادثات', 'Collapse conversation history')}
                 aria-label={text('طي سجل المحادثات', 'Collapse conversation history')}
-                className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-slate-500 transition hover:bg-white hover:text-[#149978]"
+                className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-slate-500 transition hover:bg-white hover:text-[#0e7560]"
               >
                 <ToggleIcon size={18} aria-hidden="true" />
               </button>
@@ -139,9 +139,9 @@ export default function ConversationSidebar({
                 onClick={onCreate}
                 title={text('محادثة جديدة', 'New chat')}
                 aria-label={text('محادثة جديدة', 'New chat')}
-                className="inline-flex h-8 shrink-0 items-center gap-1 rounded-lg px-2 text-xs font-semibold text-[#149978] transition hover:bg-white disabled:opacity-50"
+                className="inline-flex h-8 shrink-0 items-center gap-1 rounded-lg px-2 text-xs font-semibold text-[#0e7560] transition hover:bg-white disabled:opacity-70"
               >
-                <Plus size={15} aria-hidden="true" />
+                <Plus size={16} aria-hidden="true" />
                 <span>{text('جديد', 'New')}</span>
               </button>
             </div>
@@ -154,7 +154,7 @@ export default function ConversationSidebar({
               onClick={onToggle}
               title={text('فتح سجل المحادثات', 'Expand conversation history')}
               aria-label={text('فتح سجل المحادثات', 'Expand conversation history')}
-              className="grid h-8 w-8 place-items-center rounded-lg text-slate-500 transition hover:bg-white hover:text-[#149978]"
+              className="grid h-8 w-8 place-items-center rounded-lg text-slate-500 transition hover:bg-white hover:text-[#0e7560]"
             >
               <Menu size={18} aria-hidden="true" />
             </button>
@@ -164,9 +164,9 @@ export default function ConversationSidebar({
               onClick={onCreate}
               title={text('محادثة جديدة', 'New chat')}
               aria-label={text('محادثة جديدة', 'New chat')}
-              className="grid h-8 w-8 place-items-center rounded-lg bg-[#149978] text-white transition hover:bg-[#0e7560] disabled:opacity-50"
+              className="grid h-8 w-8 place-items-center rounded-lg bg-[#117d64] text-white transition hover:bg-[#0e7560] disabled:opacity-70"
             >
-              <Plus size={17} aria-hidden="true" />
+              <Plus size={18} aria-hidden="true" />
             </button>
           </div>
         )}
@@ -193,9 +193,9 @@ export default function ConversationSidebar({
                   onClick={onCreate}
                   title={text('محادثة جديدة', 'New chat')}
                   aria-label={text('محادثة جديدة', 'New chat')}
-                  className="inline-flex h-8 items-center gap-1 rounded-lg px-2 text-xs font-semibold text-[#149978] transition hover:bg-white disabled:opacity-50"
+                  className="inline-flex h-8 items-center gap-1 rounded-lg px-2 text-xs font-semibold text-[#0e7560] transition hover:bg-white disabled:opacity-70"
                 >
-                  <Plus size={15} aria-hidden="true" />
+                  <Plus size={16} aria-hidden="true" />
                   <span>{text('محادثة جديدة', 'New chat')}</span>
                 </button>
                 <button
@@ -205,7 +205,7 @@ export default function ConversationSidebar({
                   aria-label={text('إغلاق سجل المحادثات', 'Close conversation history')}
                   className="grid h-8 w-8 place-items-center rounded-lg text-slate-500 hover:bg-white"
                 >
-                  <X size={17} aria-hidden="true" />
+                  <X size={18} aria-hidden="true" />
                 </button>
               </div>
             </div>

@@ -255,7 +255,7 @@ function MaintenanceSchedulesPage() {
             onClick={openCreateForm}
             className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-teal-700 px-4 text-sm font-semibold text-white transition hover:bg-teal-800"
           >
-            <Plus size={17} aria-hidden="true" />
+            <Plus size={18} aria-hidden="true" />
             {t('addSchedule')}
           </button>
         )}

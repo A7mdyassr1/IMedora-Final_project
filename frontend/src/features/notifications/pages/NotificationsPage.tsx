@@ -1,3 +1,4 @@
+import LoadingState from '../../../components/ui/loading-state'
 import { useState } from 'react'
 import { Bell, CheckCheck, RotateCw } from 'lucide-react'
 
@@ -74,9 +75,9 @@ export default function NotificationsPage() {
             type="button"
             disabled={loading || actionBusy || unreadCount === 0}
             onClick={() => void handleMarkAllAsRead()}
-            className="inline-flex min-h-10 items-center justify-center gap-2 rounded-lg bg-[#149978] px-4 text-sm font-bold text-white transition hover:bg-[#0e7560] disabled:cursor-not-allowed disabled:opacity-50"
+            className="inline-flex min-h-10 items-center justify-center gap-2 rounded-lg bg-[#117d64] px-4 text-sm font-bold text-white transition hover:bg-[#0e7560] disabled:cursor-not-allowed disabled:opacity-70"
           >
-            <CheckCheck size={17} aria-hidden="true" />
+            <CheckCheck size={18} aria-hidden="true" />
             <span>{text('تحديد الكل كمقروء', 'Mark all as read')}</span>
           </button>
         }
@@ -99,7 +100,7 @@ export default function NotificationsPage() {
             }`}
           >
             <span>{text('الكل', 'All')}</span>
-            <span className="rounded-full bg-black/10 px-2 py-0.5 tabular-nums text-[11px]">
+            <span className="rounded-full bg-black/10 px-2 py-0.5 tabular-nums text-xs">
               {loading ? '—' : filter === 'all' ? total : '•'}
             </span>
           </button>
@@ -117,7 +118,7 @@ export default function NotificationsPage() {
           >
             <span>{text('غير المقروءة', 'Unread')}</span>
             <span
-              className={`rounded-full px-2 py-0.5 tabular-nums text-[11px] ${
+              className={`rounded-full px-2 py-0.5 tabular-nums text-xs ${
                 unreadCount > 0
                   ? 'bg-teal-100 text-teal-900'
                   : 'bg-slate-100 text-slate-600'
@@ -151,14 +152,7 @@ export default function NotificationsPage() {
       )}
 
       {loading ? (
-        <div
-          role="status"
-          aria-live="polite"
-          className="flex min-h-48 flex-col items-center justify-center rounded-2xl border border-slate-200 bg-white text-center shadow-sm"
-        >
-          <span className="mb-3 h-8 w-8 animate-spin rounded-full border-2 border-teal-100 border-t-teal-700" aria-hidden="true" />
-          <span className="text-sm font-semibold text-slate-600">{text('جارٍ تحميل الإشعارات...', 'Loading notifications...')}</span>
-        </div>
+        <LoadingState label={text('جارٍ تحميل الإشعارات...', 'Loading notifications...')} className="rounded-2xl border border-slate-200 bg-white shadow-sm" />
       ) : error ? (
         <section
           role="alert"
@@ -168,7 +162,7 @@ export default function NotificationsPage() {
           <button
             type="button"
             onClick={retry}
-            className="mt-4 inline-flex h-10 items-center gap-2 rounded-lg bg-[#149978] px-4 text-sm font-semibold text-white transition hover:bg-[#0e7560]"
+            className="mt-4 inline-flex h-10 items-center gap-2 rounded-lg bg-[#117d64] px-4 text-sm font-semibold text-white transition hover:bg-[#0e7560]"
           >
             <RotateCw size={16} aria-hidden="true" />
             <span>{text('إعادة المحاولة', 'Retry')}</span>
@@ -177,7 +171,7 @@ export default function NotificationsPage() {
       ) : items.length === 0 ? (
         <section className="rounded-2xl border border-dashed border-slate-300 bg-white px-5 py-14 text-center">
           <span className="mx-auto mb-3 grid h-12 w-12 place-items-center rounded-2xl bg-teal-50 text-teal-700">
-            <Bell size={23} aria-hidden="true" />
+            <Bell size={24} aria-hidden="true" />
           </span>
           <h2 className="text-base font-extrabold text-[#173b50]">
             {filter === 'unread' ? text('لا توجد إشعارات غير مقروءة', 'No unread notifications') : text('لا توجد إشعارات مطابقة', 'No matching notifications')}

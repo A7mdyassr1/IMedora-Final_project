@@ -58,7 +58,7 @@ function MaintenanceScheduleFilters({ value, devices, maintenanceTypes, onChange
           {t('searchDevice')}
           <span className="relative mt-1.5 block">
             <Search size={16} aria-hidden="true" className="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 text-slate-400" />
-            <input value={value.search} onChange={(event) => update('search', event.target.value)} placeholder={t('deviceNameOrCode')} className={`${selectClassName} mt-0 ps-9`} />
+            <input value={value.search} onChange={(event) => update('search', event.target.value)} placeholder={t('deviceNameOrCode')} className={`${selectClassName} !mt-0 ps-9`} />
           </span>
         </label>
 

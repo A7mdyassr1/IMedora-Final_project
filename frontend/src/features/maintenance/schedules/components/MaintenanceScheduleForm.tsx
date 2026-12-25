@@ -54,7 +54,7 @@ function MaintenanceScheduleForm({ schedule, devices, maintenanceTypes, saving, 
             </h2>
             <p className="mt-1 text-sm text-slate-500">{t('scheduleFormHelp')}</p>
           </div>
-          <button type="button" onClick={onCancel} disabled={saving} aria-label={t('closeForm')} className="grid h-9 w-9 shrink-0 place-items-center rounded-lg text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 disabled:opacity-50">
+          <button type="button" onClick={onCancel} disabled={saving} aria-label={t('closeForm')} className="grid h-9 w-9 shrink-0 place-items-center rounded-lg text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 disabled:opacity-70">
             <X size={18} aria-hidden="true" />
           </button>
         </div>
@@ -107,11 +107,11 @@ function MaintenanceScheduleForm({ schedule, devices, maintenanceTypes, saving, 
           {error && <p role="alert" className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">{error}</p>}
 
           <div className="flex flex-col-reverse gap-2 border-t border-slate-100 pt-4 sm:flex-row">
-            <button type="submit" disabled={saving || !devices.length && !schedule || !maintenanceTypes.length && !schedule} className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-teal-700 px-5 text-sm font-semibold text-white transition hover:bg-teal-800 disabled:cursor-not-allowed disabled:opacity-60">
+            <button type="submit" disabled={saving || !devices.length && !schedule || !maintenanceTypes.length && !schedule} className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-teal-700 px-5 text-sm font-semibold text-white transition hover:bg-teal-800 disabled:cursor-not-allowed disabled:opacity-70">
               {saving && <LoaderCircle size={16} className="animate-spin" aria-hidden="true" />}
               {saving ? t('saving') : schedule ? t('saveChanges') : t('addScheduleAction')}
             </button>
-            <button type="button" onClick={onCancel} disabled={saving} className="h-10 rounded-lg border border-slate-200 px-5 text-sm font-semibold text-slate-600 transition hover:bg-slate-50 disabled:opacity-60">{t('cancel')}</button>
+            <button type="button" onClick={onCancel} disabled={saving} className="h-10 rounded-lg border border-slate-200 px-5 text-sm font-semibold text-slate-600 transition hover:bg-slate-50 disabled:opacity-70">{t('cancel')}</button>
           </div>
         </form>
       </section>

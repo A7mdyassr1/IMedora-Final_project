@@ -1,4 +1,5 @@
-import { ChevronLeft, ChevronRight, Eye, LoaderCircle, Wrench } from 'lucide-react'
+import LoadingState from '../../../../components/ui/loading-state'
+import { ChevronLeft, ChevronRight, Eye, Wrench } from 'lucide-react'
 
 import type { MaintenanceRecordResponse } from '../../../../types/maintenance.types'
 import { useLanguage } from '../../../../locales/languageStore'
@@ -43,23 +44,23 @@ function MaintenanceRecordTable({ records, totalRecords, totalPages, page, pageS
   return (
     <section className="overflow-hidden rounded-xl border border-slate-200 bg-white" dir={direction} aria-label={text('قائمة سجلات الصيانة', 'Maintenance records list')}>
       {loading ? (
-        <div role="status" className="flex items-center justify-center gap-2 p-10 text-sm text-slate-500"><LoaderCircle className="h-4 w-4 animate-spin text-[#149978]" /> {text('جارٍ تحميل سجلات الصيانة...', 'Loading maintenance records...')}</div>
+        <LoadingState label={text('جارٍ تحميل سجلات الصيانة...', 'Loading maintenance records...')} />
       ) : error ? (
         <div className="flex flex-col items-center gap-2 p-8 text-center">
           <p role="alert" className="text-sm text-rose-700">{text('تعذر تحميل سجلات الصيانة.', 'Could not load maintenance records.')}</p>
-          <button type="button" onClick={onRetry} className="text-sm font-semibold text-[#149978] hover:underline">{t('retry')}</button>
+          <button type="button" onClick={onRetry} className="text-sm font-semibold text-[#0e7560] hover:underline">{t('retry')}</button>
         </div>
       ) : !hasRecords ? (
         <div className="flex flex-col items-center gap-2 px-5 py-8 text-center">
-          <span className="grid h-10 w-10 place-items-center rounded-lg bg-[#e8f8f6] text-[#149978]"><Wrench size={19} aria-hidden="true" /></span>
+          <span className="grid h-10 w-10 place-items-center rounded-lg bg-[#e8f8f6] text-[#0e7560]"><Wrench size={18} aria-hidden="true" /></span>
           <p className="text-sm font-bold text-[#173b50]">{text('لا توجد سجلات صيانة بعد', 'No maintenance records yet')}</p>
           <p className="text-xs text-slate-500">{canCreate ? text('سجّل العمل المنفذ لبدء حفظ سجل الصيانة.', 'Log completed work to start recording maintenance history.') : text('ستظهر السجلات هنا عند توفرها.', 'Records will appear here once available.')}</p>
-          {canCreate && <button type="button" onClick={onCreate} className="mt-1 h-9 rounded-lg bg-[#149978] px-3 text-xs font-semibold text-white hover:bg-[#117d64]">{text('تسجيل صيانة منفذة', 'Log maintenance')}</button>}
+          {canCreate && <button type="button" onClick={onCreate} className="mt-1 h-9 rounded-lg bg-[#117d64] px-3 text-xs font-semibold text-white hover:bg-[#0e7560]">{text('تسجيل صيانة منفذة', 'Log maintenance')}</button>}
         </div>
       ) : records.length === 0 ? (
         <div className="flex flex-col items-center gap-2 px-5 py-7 text-center">
           <p className="text-sm font-semibold text-slate-700">{text('لا توجد نتائج مطابقة', 'No matching results')}</p>
-          <button type="button" onClick={onResetFilters} className="text-xs font-semibold text-[#149978] hover:underline">{t('clearFilters')}</button>
+          <button type="button" onClick={onResetFilters} className="text-xs font-semibold text-[#0e7560] hover:underline">{t('clearFilters')}</button>
         </div>
       ) : (
         <>
@@ -95,9 +96,9 @@ function MaintenanceRecordTable({ records, totalRecords, totalPages, page, pageS
           <div className="flex flex-col gap-3 border-t border-slate-100 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
             <p className="text-xs text-slate-500">{text(`عرض ${firstItem}–${lastItem} من ${totalRecords} سجل`, `Showing ${firstItem}–${lastItem} of ${totalRecords} records`)}</p>
             <nav aria-label={text('صفحات سجلات الصيانة', 'Maintenance records pagination')} className="flex items-center gap-2">
-              <button type="button" onClick={() => onPageChange(page - 1)} disabled={page <= 1} className="inline-flex h-8 items-center gap-1 rounded-lg border border-slate-200 px-2.5 text-xs font-semibold text-slate-600 disabled:cursor-not-allowed disabled:opacity-40"><PrevChevron size={15} aria-hidden="true" />{text('السابق', 'Previous')}</button>
+              <button type="button" onClick={() => onPageChange(page - 1)} disabled={page <= 1} className="inline-flex h-8 items-center gap-1 rounded-lg border border-slate-200 px-2.5 text-xs font-semibold text-slate-600 disabled:cursor-not-allowed disabled:opacity-70"><PrevChevron size={16} aria-hidden="true" />{text('السابق', 'Previous')}</button>
               <span aria-live="polite" className="min-w-16 text-center text-xs text-slate-600">{text(`صفحة ${page} من ${totalPages}`, `Page ${page} of ${totalPages}`)}</span>
-              <button type="button" onClick={() => onPageChange(page + 1)} disabled={page >= totalPages} className="inline-flex h-8 items-center gap-1 rounded-lg border border-slate-200 px-2.5 text-xs font-semibold text-slate-600 disabled:cursor-not-allowed disabled:opacity-40">{text('التالي', 'Next')}<NextChevron size={15} aria-hidden="true" /></button>
+              <button type="button" onClick={() => onPageChange(page + 1)} disabled={page >= totalPages} className="inline-flex h-8 items-center gap-1 rounded-lg border border-slate-200 px-2.5 text-xs font-semibold text-slate-600 disabled:cursor-not-allowed disabled:opacity-70">{text('التالي', 'Next')}<NextChevron size={16} aria-hidden="true" /></button>
             </nav>
           </div>
         </>

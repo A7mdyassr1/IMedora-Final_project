@@ -80,7 +80,7 @@ function MaintenanceRecordForm({ record, devices, schedules, types, saving, erro
             <h2 id="maintenance-record-form-title" className="text-lg font-bold text-[#173b50]">{record ? text('تعديل سجل الصيانة', 'Edit maintenance record') : text('تسجيل صيانة منفذة', 'Log maintenance record')}</h2>
             <p className="mt-1 text-sm text-slate-500">{record ? text('يمكن تعديل وصف العمل وتاريخ التنفيذ وفق ارتباط السجل.', 'You can edit the work description and execution date based on schedule linkage.') : text('أدخل بيانات الجهاز والعمل المنفذ وتاريخه.', 'Enter the device, work performed, and date.')}</p>
           </div>
-          <button type="button" onClick={onCancel} disabled={saving} aria-label={t('closeForm')} className="grid h-9 w-9 shrink-0 place-items-center rounded-lg text-slate-500 transition hover:bg-slate-100 disabled:opacity-50"><X size={18} aria-hidden="true" /></button>
+          <button type="button" onClick={onCancel} disabled={saving} aria-label={t('closeForm')} className="grid h-9 w-9 shrink-0 place-items-center rounded-lg text-slate-500 transition hover:bg-slate-100 disabled:opacity-70"><X size={18} aria-hidden="true" /></button>
         </div>
 
         <form onSubmit={submit} className="space-y-4">
@@ -130,11 +130,11 @@ function MaintenanceRecordForm({ record, devices, schedules, types, saving, erro
           {!record && (!devices.length || !types.length) && <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">{text('يلزم توفر جهاز ونوع صيانة لإضافة السجل.', 'A device and maintenance type are required to add a record.')}</p>}
 
           <div className="flex flex-col-reverse gap-2 border-t border-slate-100 pt-4 sm:flex-row">
-            <button type="submit" disabled={saving || !workPerformed.trim() || (!record && (!devices.length || !types.length))} className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-[#149978] px-5 text-sm font-semibold text-white transition hover:bg-[#117d64] disabled:cursor-not-allowed disabled:opacity-60">
+            <button type="submit" disabled={saving || !workPerformed.trim() || (!record && (!devices.length || !types.length))} className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-[#117d64] px-5 text-sm font-semibold text-white transition hover:bg-[#0e7560] disabled:cursor-not-allowed disabled:opacity-70">
               {saving && <LoaderCircle size={16} className="animate-spin" aria-hidden="true" />}
               {saving ? t('saving') : record ? t('saveChanges') : text('تسجيل الصيانة', 'Save record')}
             </button>
-            <button type="button" onClick={onCancel} disabled={saving} className="h-10 rounded-lg border border-slate-200 px-5 text-sm font-semibold text-slate-600 transition hover:bg-slate-50 disabled:opacity-60">{t('cancel')}</button>
+            <button type="button" onClick={onCancel} disabled={saving} className="h-10 rounded-lg border border-slate-200 px-5 text-sm font-semibold text-slate-600 transition hover:bg-slate-50 disabled:opacity-70">{t('cancel')}</button>
           </div>
         </form>
       </section>

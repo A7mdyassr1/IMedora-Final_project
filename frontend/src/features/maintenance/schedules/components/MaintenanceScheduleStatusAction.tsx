@@ -19,7 +19,7 @@ function MaintenanceScheduleStatusAction({ schedule, pending, onToggle }: Mainte
       onClick={onToggle}
       disabled={pending}
       aria-label={actionLabel}
-      className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 text-xs font-semibold text-slate-600 transition hover:border-slate-300 hover:bg-slate-50 disabled:cursor-wait disabled:opacity-60"
+      className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 text-xs font-semibold text-slate-600 transition hover:border-slate-300 hover:bg-slate-50 disabled:cursor-wait disabled:opacity-70"
     >
       {pending ? (
         <LoaderCircle size={14} className="animate-spin" aria-hidden="true" />

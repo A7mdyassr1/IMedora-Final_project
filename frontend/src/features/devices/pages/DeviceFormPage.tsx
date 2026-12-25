@@ -1,3 +1,4 @@
+import LoadingState from '../../../components/ui/loading-state'
 import { useEffect, useState, type FormEvent } from 'react'
 import { ArrowLeft, ArrowRight, Save } from 'lucide-react'
 import { useNavigate, useParams } from 'react-router-dom'
@@ -154,7 +155,7 @@ function DeviceFormPage() {
   }
 
   if (!allowed) return <main dir={direction} className="py-16 text-center text-sm text-slate-600">{text('ليس لديك صلاحية إدارة الأجهزة.', 'You do not have permission to manage devices.')}</main>
-  if (loading) return <main dir={direction} className="py-16 text-center text-sm text-slate-500">{text('جارٍ تحميل بيانات الجهاز...', 'Loading device details...')}</main>
+  if (loading) return <main dir={direction}><LoadingState variant="page" label={text('جارٍ تحميل بيانات الجهاز...', 'Loading device details...')} /></main>
   if (editing && device?.is_archived) {
     return (
       <main dir={direction} className="space-y-4 py-12 text-center">
@@ -181,7 +182,7 @@ function DeviceFormPage() {
 
   return (
     <main dir={direction} className="mx-auto max-w-4xl space-y-5 pb-10 text-slate-800">
-      <button type="button" onClick={() => navigate(editing && deviceId ? `/devices/${deviceId}` : '/devices')} className="flex items-center gap-2 text-sm font-semibold text-slate-500 hover:text-teal-700"><BackArrow size={17} />{text('العودة', 'Back')}</button>
+      <button type="button" onClick={() => navigate(editing && deviceId ? `/devices/${deviceId}` : '/devices')} className="flex items-center gap-2 text-sm font-semibold text-slate-500 hover:text-teal-700"><BackArrow size={18} />{text('العودة', 'Back')}</button>
       <header><h1 className="text-2xl font-bold text-slate-900">{editing ? text('تعديل بيانات الجهاز', 'Edit device details') : text('إضافة جهاز', 'Add device')}</h1><p className="mt-1 text-sm text-slate-500">{text('أدخل بيانات الجهاز الأساسية ومعلومات موقعه.', 'Enter the device details and location information.')}</p></header>
       {error && <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">{error}</div>}
       {success && <div role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-700">{success}</div>}
@@ -209,8 +210,8 @@ function DeviceFormPage() {
           </div>
         </section>
         <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-start">
-          <button type="submit" disabled={saving || (editing && !device)} className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-teal-700 px-5 text-sm font-semibold text-white transition hover:bg-teal-800 disabled:cursor-not-allowed disabled:opacity-60"><Save size={16} />{saving ? text('جارٍ الحفظ...', 'Saving...') : text('حفظ البيانات', 'Save device')}</button>
-          <button type="button" disabled={saving} onClick={() => navigate(editing && deviceId ? `/devices/${deviceId}` : '/devices')} className="h-10 rounded-lg border border-slate-200 px-5 text-sm font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-60">{text('إلغاء', 'Cancel')}</button>
+          <button type="submit" disabled={saving || (editing && !device)} className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-teal-700 px-5 text-sm font-semibold text-white transition hover:bg-teal-800 disabled:cursor-not-allowed disabled:opacity-70"><Save size={16} />{saving ? text('جارٍ الحفظ...', 'Saving...') : text('حفظ البيانات', 'Save device')}</button>
+          <button type="button" disabled={saving} onClick={() => navigate(editing && deviceId ? `/devices/${deviceId}` : '/devices')} className="h-10 rounded-lg border border-slate-200 px-5 text-sm font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-70">{text('إلغاء', 'Cancel')}</button>
         </div>
       </form>}
     </main>

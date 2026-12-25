@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Globe } from 'lucide-react'
+import { ChevronDown, Globe } from 'lucide-react'
 import { useLanguage } from '../locales/languageStore'
 
 export default function LanguageSwitcher() {
@@ -33,9 +33,9 @@ export default function LanguageSwitcher() {
         aria-haspopup="menu"
         aria-expanded={open}
       >
-        <Globe size={17} aria-hidden="true" />
-        {language === 'ar' ? 'العربية' : 'English'}
-        <span className="language-chevron" aria-hidden="true">⌄</span>
+        <Globe size={16} aria-hidden="true" />
+        <span>{language === 'ar' ? 'العربية' : 'English'}</span>
+        <ChevronDown size={16} className="language-chevron" aria-hidden="true" />
       </button>
       {open && (
         <div className="language-menu" role="menu" aria-label={language === 'ar' ? 'اختيار اللغة' : 'Choose language'}>

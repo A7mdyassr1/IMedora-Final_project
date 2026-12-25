@@ -45,13 +45,13 @@ function MaintenanceRecordFilters({ value, devices, types, records, onChange, on
     <section aria-label={text('البحث وتصفية سجلات الصيانة', 'Search and filter maintenance records')} className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5" dir={direction}>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <span className="grid h-8 w-8 place-items-center rounded-lg bg-[#e8f8f6] text-[#149978]"><SlidersHorizontal size={16} aria-hidden="true" /></span>
+          <span className="grid h-8 w-8 place-items-center rounded-lg bg-[#e8f8f6] text-[#0e7560]"><SlidersHorizontal size={16} aria-hidden="true" /></span>
           <div>
             <h2 className="text-sm font-bold text-[#173b50]">{text('البحث وتصفية النتائج', 'Search and filter results')}</h2>
             <p className="mt-0.5 text-xs text-slate-500">{text('ابحث في الجهاز أو وصف العمل، أو حدّد معايير السجل.', 'Search by device or work description, or choose record criteria.')}</p>
           </div>
         </div>
-        {hasFilters && <button type="button" onClick={onReset} className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#149978] hover:underline"><X size={14} aria-hidden="true" />{text('مسح الفلاتر', 'Clear filters')}</button>}
+        {hasFilters && <button type="button" onClick={onReset} className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0e7560] hover:underline"><X size={14} aria-hidden="true" />{text('مسح الفلاتر', 'Clear filters')}</button>}
       </div>
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
@@ -59,7 +59,7 @@ function MaintenanceRecordFilters({ value, devices, types, records, onChange, on
           {text('بحث عام', 'Search')}
           <span className="relative mt-1.5 block">
             <Search size={16} aria-hidden="true" className={`pointer-events-none absolute ${direction === 'rtl' ? 'right-3' : 'left-3'} top-1/2 -translate-y-1/2 text-slate-400`} />
-            <input value={value.search} onChange={(event) => update('search', event.target.value)} placeholder={text('الجهاز، الرمز، المنفذ أو وصف العمل', 'Device, code, technician, or work description')} className={`${controlClass} ${direction === 'rtl' ? 'pr-9' : 'pl-9'}`} />
+            <input value={value.search} onChange={(event) => update('search', event.target.value)} placeholder={text('الجهاز، الرمز، المنفذ أو وصف العمل', 'Device, code, technician, or work description')} className={`${controlClass} !mt-0 ${direction === 'rtl' ? 'pr-9' : 'pl-9'}`} />
           </span>
         </label>
         <label className="block text-xs font-semibold text-slate-600">

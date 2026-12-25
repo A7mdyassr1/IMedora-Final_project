@@ -105,7 +105,7 @@ function DashboardLayout() {
           aria-label={aiOpen ? text('إغلاق مساعد IMedora', 'Close IMedora assistant') : text('فتح مساعد IMedora', 'Open IMedora assistant')}
           aria-expanded={aiOpen}
         >
-          {aiOpen ? <X size={25} /> : <Sparkles size={25} />}
+          {aiOpen ? <X size={24} /> : <Sparkles size={24} />}
         </button>
       )}
 
@@ -122,7 +122,7 @@ function DashboardLayout() {
           <header className="ai-assistant-header">
             <div className="ai-assistant-identity">
               <span className="ai-assistant-avatar">
-                <Sparkles size={19} />
+                <Sparkles size={18} />
               </span>
 
               <div>
@@ -144,7 +144,7 @@ function DashboardLayout() {
           <div className="ai-assistant-body">
             <div className="ai-welcome">
               <span className="ai-welcome-icon">
-                <Sparkles size={27} />
+                <Sparkles size={24} />
               </span>
 
               <h3>{text('أهلاً بك في مساعد IMedora', 'Welcome to the IMedora assistant')}</h3>
@@ -189,7 +189,7 @@ function DashboardLayout() {
               <Link
                 to="/ai-assistant"
                 onClick={() => setAiOpen(false)}
-                className="mt-1 inline-flex items-center justify-center rounded-lg border border-teal-200 bg-teal-50 px-3 py-2 text-xs font-bold text-[#149978] hover:bg-teal-100"
+                className="mt-1 inline-flex items-center justify-center rounded-lg border border-teal-200 bg-teal-50 px-3 py-2 text-xs font-bold text-[#0e7560] hover:bg-teal-100"
               >
                 {text('فتح صفحة المساعد الكاملة', 'Open the full assistant page')}
               </Link>
@@ -221,7 +221,7 @@ function DashboardLayout() {
               aria-label={text('إرسال السؤال', 'Send question')}
               title={text('فتح المحادثة في المساعد الذكي', 'Open conversation in the AI assistant')}
             >
-              <Send size={19} />
+              <Send size={18} />
             </button>
           </form>
 

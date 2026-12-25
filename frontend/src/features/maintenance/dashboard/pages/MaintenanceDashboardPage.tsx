@@ -31,16 +31,16 @@ function MaintenanceDashboardPage() {
           <div className="flex flex-wrap gap-2">
             <Link
               to="/maintenance/schedules"
-              className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-[#149978] px-4 text-sm font-semibold text-white transition hover:bg-[#117d64] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#149978] focus-visible:ring-offset-2"
+              className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-[#117d64] px-4 text-sm font-semibold text-white transition hover:bg-[#0e7560] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#149978] focus-visible:ring-offset-2"
             >
-              <CalendarDays size={17} aria-hidden="true" />
+              <CalendarDays size={18} aria-hidden="true" />
               {text('إنشاء جدول صيانة', 'Create maintenance schedule')}
             </Link>
             <Link
               to="/maintenance/schedules"
               className="inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-[#cdeee8] bg-[#e8f8f6] px-4 text-sm font-semibold text-[#173b50] transition hover:bg-[#d8f2ed] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#149978] focus-visible:ring-offset-2"
             >
-              <ListChecks size={17} aria-hidden="true" />
+              <ListChecks size={18} aria-hidden="true" />
               {text('عرض كل الجداول', 'View all schedules')}
             </Link>
           </div>

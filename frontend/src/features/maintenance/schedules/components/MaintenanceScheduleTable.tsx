@@ -1,4 +1,5 @@
-import { AlertCircle, CalendarClock, ClipboardList, LoaderCircle, Pencil, Search } from 'lucide-react'
+import LoadingState from '../../../../components/ui/loading-state'
+import { AlertCircle, CalendarClock, ClipboardList, Pencil, Search } from 'lucide-react'
 
 import type { MaintenanceScheduleResponse } from '../../../../types/maintenance.types'
 import { getLocalDateString } from '../../dashboard/utils/maintenanceDate'
@@ -66,26 +67,23 @@ function MaintenanceScheduleTable({
 
       {error && schedules.length > 0 && (
         <div role="alert" className="m-4 flex flex-col gap-3 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700 sm:flex-row sm:items-center sm:justify-between">
-          <span className="inline-flex items-center gap-2"><AlertCircle size={17} aria-hidden="true" />{t('scheduleLoadError')}</span>
+          <span className="inline-flex items-center gap-2"><AlertCircle size={18} aria-hidden="true" />{t('scheduleLoadError')}</span>
           <button type="button" onClick={onRetry} className="shrink-0 font-semibold underline underline-offset-2">{t('scheduleRetry')}</button>
         </div>
       )}
 
       {loading ? (
-        <div role="status" className="flex min-h-52 flex-col items-center justify-center gap-3 p-8 text-sm text-slate-500">
-          <LoaderCircle size={24} className="animate-spin text-teal-700" aria-hidden="true" />
-          {t('loadingSchedules')}
-        </div>
+        <LoadingState label={t('loadingSchedules')} />
       ) : error && schedules.length === 0 ? (
         <div className="flex min-h-44 flex-col items-center justify-center px-5 py-9 text-center">
-          <AlertCircle size={25} className="mb-3 text-rose-600" aria-hidden="true" />
+          <AlertCircle size={24} className="mb-3 text-rose-600" aria-hidden="true" />
           <p className="font-semibold text-slate-800">{t('scheduleDisplayError')}</p>
           <button type="button" onClick={onRetry} className="mt-3 text-sm font-semibold text-teal-700 hover:text-teal-900">{t('scheduleRetry')}</button>
         </div>
       ) : schedules.length === 0 ? (
         <div className="flex min-h-56 flex-col items-center justify-center px-5 py-10 text-center">
           <span className={`mb-3 grid h-12 w-12 place-items-center rounded-xl ${hasSchedules ? 'bg-amber-50 text-amber-700' : 'bg-teal-50 text-teal-700'}`}>
-            {hasSchedules ? <Search size={22} aria-hidden="true" /> : <CalendarClock size={22} aria-hidden="true" />}
+            {hasSchedules ? <Search size={24} aria-hidden="true" /> : <CalendarClock size={24} aria-hidden="true" />}
           </span>
           <h3 className="font-bold text-slate-800">
             {hasSchedules && hasFilters ? t('noFilteredSchedules') : t('noSchedulesYet')}

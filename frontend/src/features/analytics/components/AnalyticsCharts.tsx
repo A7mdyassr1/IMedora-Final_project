@@ -76,7 +76,7 @@ export function DonutChartCard({
               <strong className="text-2xl font-extrabold tabular-nums text-[#173b50]">
                 {total}
               </strong>
-              <span className="text-[11px] font-semibold text-slate-500">{centerLabel}</span>
+              <span className="text-xs font-semibold text-slate-500">{centerLabel}</span>
             </div>
           </div>
 
@@ -92,7 +92,7 @@ export function DonutChartCard({
                   {item.label}
                 </span>
                 <strong className="shrink-0 tabular-nums text-[#173b50]">{item.value}</strong>
-                <span className="w-11 shrink-0 text-end tabular-nums text-[11px] text-slate-500">
+                <span className="w-11 shrink-0 text-end tabular-nums text-xs text-slate-500">
                   {Math.round(item.pct)}%
                 </span>
               </li>
@@ -130,7 +130,7 @@ export function HorizontalBarChartCard({
           <p className="mt-0.5 text-xs text-slate-500">{subtitle}</p>
         </div>
         {total > 0 && (
-          <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-bold tabular-nums text-slate-600">
+          <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-bold tabular-nums text-slate-600">
             {text('الإجمالي:', 'Total:')} {total}
           </span>
         )}
@@ -233,9 +233,9 @@ export function TrendChartCard({
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3 text-[11px] font-bold">
+        <div className="flex flex-wrap items-center gap-3 text-xs font-bold">
           <span className="inline-flex items-center gap-1.5 text-[#173b50]">
-            <span className="h-2.5 w-2.5 rounded-full bg-[#149978]" aria-hidden="true" />
+            <span className="h-2.5 w-2.5 rounded-full bg-[#117d64]" aria-hidden="true" />
             {text('إجمالي البلاغات', 'Total tickets')}
           </span>
           <span className="inline-flex items-center gap-1.5 text-slate-600">
@@ -271,7 +271,7 @@ export function TrendChartCard({
                   <text
                     x={chartWidth - padRight + 8}
                     y={y + 4}
-                    fontSize="10"
+                    fontSize="11"
                     fill="var(--chart-label)"
                     textAnchor="start"
                   >
@@ -315,7 +315,7 @@ export function TrendChartCard({
                 <text
                   x={point.x}
                   y={point.yTotal - 8}
-                  fontSize="10"
+                  fontSize="11"
                   fontWeight="700"
                   fill="var(--chart-2)"
                   textAnchor="middle"
@@ -325,7 +325,7 @@ export function TrendChartCard({
                 <text
                   x={point.x}
                   y={chartHeight - 10}
-                  fontSize="10"
+                  fontSize="11"
                   fill="var(--chart-label)"
                   textAnchor="middle"
                 >
@@ -361,7 +361,7 @@ export function PartsConsumptionCard({
           </p>
         </div>
         {totalConsumed > 0 && (
-          <span className="rounded-full bg-teal-50 px-2.5 py-1 text-[11px] font-bold tabular-nums text-teal-900">
+          <span className="rounded-full bg-teal-50 px-2.5 py-1 text-xs font-bold tabular-nums text-teal-900">
             {text('إجمالي الوحدات:', 'Total units:')} {totalConsumed}
           </span>
         )}
@@ -378,12 +378,12 @@ export function PartsConsumptionCard({
                 <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                   <div className="min-w-0">
                     <span className="font-bold text-slate-800">{item.part_name}</span>
-                    <span dir="ltr" className="ms-2 font-mono text-[11px] text-slate-500">
+                    <span dir="ltr" className="ms-2 font-mono text-xs text-slate-500">
                       {item.part_number}
                     </span>
                   </div>
                   <div className="flex items-center gap-3 tabular-nums">
-                    <span className="font-extrabold text-[#149978]">
+                    <span className="font-extrabold text-[#0e7560]">
                       {text('مستهلك:', 'Consumed:')} {item.consumed_quantity}
                     </span>
                     {item.current_stock !== null && (
@@ -393,7 +393,7 @@ export function PartsConsumptionCard({
                 </div>
                 <div className="h-2 w-full overflow-hidden rounded-full bg-slate-200/80">
                   <div
-                    className="h-full rounded-full bg-[#149978]"
+                    className="h-full rounded-full bg-[#117d64]"
                     style={{ width: `${widthPct}%` }}
                   />
                 </div>

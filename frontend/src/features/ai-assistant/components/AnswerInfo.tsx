@@ -27,9 +27,9 @@ export default function AnswerInfo({ info }: { info: AssistantAnswerInfo }) {
   return (
     <div className="mt-3 space-y-1.5" data-verification={info.outcome}>
       <p className={`flex items-start gap-2 rounded-lg border px-3 py-2 text-xs font-semibold leading-5 ${check.style}`}>
-        <check.Icon size={15} className="mt-0.5 shrink-0" aria-hidden="true" />{check.label}
+        <check.Icon size={16} className="mt-0.5 shrink-0" aria-hidden="true" />{check.label}
       </p>
-      {source && <p className="flex items-start gap-2 px-1 text-[11px] leading-5 text-slate-500"><Info size={13} className="mt-0.5 shrink-0" aria-hidden="true" />{source}</p>}
+      {source && <p className="flex items-start gap-2 px-1 text-xs leading-5 text-slate-500"><Info size={14} className="mt-0.5 shrink-0" aria-hidden="true" />{source}</p>}
     </div>
   )
 }

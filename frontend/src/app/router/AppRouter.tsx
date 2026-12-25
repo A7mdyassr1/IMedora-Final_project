@@ -7,6 +7,7 @@ import {
   Navigate,
 } from 'react-router-dom'
 
+import LoadingState, { AppLoader } from '../../components/ui/loading-state'
 import DashboardLayout from '../../components/layout/DashboardLayout'
 import DashboardPage from '../../pages/Dashboard/DashboardPage'
 import DevicesPage from '../../features/devices/pages/DevicesPage'
@@ -49,7 +50,7 @@ function ProtectedRoute({ children }: { children: React.ReactNode }) {
   const { language, t } = useLanguage()
 
   if (isLoading) {
-    return <div dir={getLanguageDirection(language)} role="status">{t('checkingAuthentication')}</div>
+    return <div dir={getLanguageDirection(language)}><AppLoader label={t('checkingAuthentication')} /></div>
   }
 
   if (!isAuthenticated) {
@@ -61,7 +62,7 @@ function ProtectedRoute({ children }: { children: React.ReactNode }) {
 
 function AppRouter() {
   const { language, t } = useLanguage()
-  const loading = (label: string) => <div dir={getLanguageDirection(language)} role="status" className="p-6">{t('loadingPage')} {label}</div>
+  const loading = (label: string) => <div dir={getLanguageDirection(language)}><LoadingState variant="page" label={`${t('loadingPage')} ${label}`} /></div>
   return (
     <BrowserRouter>
       <Routes>

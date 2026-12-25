@@ -41,3 +41,26 @@ test('every hex colour in a class name has a dark counterpart', () => {
   }
   assert.deepEqual([...missing], [])
 })
+
+test('text colours reach 4.5:1 on their surface in both themes', () => {
+  const channel = (value) => (value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4)
+  const luminance = (hex) => [1, 3, 5].map((i) => channel(parseInt(hex.slice(i, i + 2), 16) / 255))
+    .reduce((sum, value, i) => sum + value * [0.2126, 0.7152, 0.0722][i], 0)
+  const contrast = (a, b) => { const [x, y] = [luminance(a), luminance(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05) }
+  const index = read('index.css')
+  const value = (css, name) => css.match(new RegExp(`${name}: (#[0-9a-f]{6})`))[1]
+  const light = index.slice(index.indexOf(':root {'), index.indexOf('.dark {'))
+  const dark = index.slice(index.indexOf('.dark {'))
+  const greys = index.slice(index.indexOf('@theme {'))
+  const darkPalette = read('theme-dark.css')
+  for (const name of ['--color-slate-400', '--color-slate-500']) {
+    for (const surface of ['#ffffff', '#f7fafb', '#f1f5f9']) assert.ok(contrast(value(greys, name), surface) >= 4.5, `light ${name} on ${surface}`)
+    for (const surface of ['#173b50', '#102a35', '#21404c']) assert.ok(contrast(value(darkPalette, name), surface) >= 4.5, `dark ${name} on ${surface}`)
+  }
+  for (const css of [light, dark]) {
+    for (const surface of ['--background', '--surface']) assert.ok(contrast(value(css, '--muted-text'), value(css, surface)) >= 4.5)
+    assert.ok(contrast(value(css, '--primary'), value(css, '--primary-foreground')) >= 4.5)
+    assert.ok(contrast(value(css, '--separator'), value(css, '--surface')) >= 1.2, 'separators are visible')
+  }
+  assert.ok(contrast(value(light, '--brand-strong'), '#ffffff') >= 4.5)
+})

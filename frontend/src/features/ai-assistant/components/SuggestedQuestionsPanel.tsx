@@ -21,8 +21,8 @@ export default function SuggestedQuestionsPanel({
       aria-label={text('الأسئلة المقترحة', 'Suggested questions')}
       className="mx-auto flex min-h-full w-full max-w-3xl flex-col items-center justify-center py-5 text-center sm:py-8"
     >
-      <span className="mb-4 grid h-12 w-12 place-items-center rounded-2xl bg-[#149978] text-white">
-        <MessageSquareText size={22} aria-hidden="true" />
+      <span className="mb-4 grid h-12 w-12 place-items-center rounded-2xl bg-[#117d64] text-white">
+        <MessageSquareText size={24} aria-hidden="true" />
       </span>
 
       <h2 className="text-xl font-bold tracking-tight text-[#173b50] sm:text-2xl">
@@ -42,11 +42,11 @@ export default function SuggestedQuestionsPanel({
             type="button"
             disabled={disabled}
             onClick={() => onSelect(item.text)}
-            className="flex min-h-16 items-center gap-3 rounded-2xl bg-slate-50 px-4 py-3 text-start transition hover:bg-teal-50 disabled:cursor-not-allowed disabled:opacity-50"
+            className="flex min-h-16 items-center gap-3 rounded-2xl bg-slate-50 px-4 py-3 text-start transition hover:bg-teal-50 disabled:cursor-not-allowed disabled:opacity-70"
           >
-            <HelpCircle size={17} className="shrink-0 text-[#149978]" aria-hidden="true" />
+            <HelpCircle size={18} className="shrink-0 text-[#0e7560]" aria-hidden="true" />
             <div className="min-w-0">
-              <span className="block text-[10px] font-semibold text-slate-400">{item.category}</span>
+              <span className="block text-[11px] font-semibold text-slate-400">{item.category}</span>
               <span className="mt-0.5 block text-xs font-semibold leading-5 text-[#173b50]">
                 {item.text}
               </span>

@@ -11,10 +11,10 @@
 .dark {
   --color-slate-50: #142f3b;
   --color-slate-100: #21404c;
-  --color-slate-200: #35545f;
-  --color-slate-300: #4a6873;
-  --color-slate-400: #a3b7be;
-  --color-slate-500: #a9bdc4;
+  --color-slate-200: #44697a;
+  --color-slate-300: #5f8291;
+  --color-slate-400: #b4c5cb;
+  --color-slate-500: #bccbd1;
   --color-slate-600: #c6d5da;
   --color-slate-700: #d7e3e7;
   --color-slate-800: #e6eff2;
@@ -123,8 +123,7 @@
   :where(.dark) [class~="bg-slate-900/40"] { background-color: rgb(4 14 19 / 0.6); }
 
   /* The brand green is too light behind white text: its darker shade is used. */
-  :where(.dark) :is([class~="bg-[#149978]"], [class~="bg-[#159B79]"]) { background-color: #117d64; }
-  :where(.dark) :is([class~="text-white/60"], [class~="text-white/65"], [class~="text-white/75"], [class~="text-white/85"]) { color: #fff; }
+  :where(.dark) :is([class~="bg-[#117d64]"], [class~="bg-[#159B79]"]) { background-color: #117d64; }
 
   /* Brand navy as a fill would vanish on the navy surface. */
   :where(.dark) [class~="bg-[#173b50]"] { background-color: #2d6a86; }
@@ -143,19 +142,17 @@
 
   /* Text and icons written as hex. */
   :where(.dark) :is([class~="text-[#173b50]"], [class~="text-[#193B4D]"]) { color: #e6eff2; }
-  :where(.dark) :is([class~="text-[#149978]"], [class~="text-[#159B79]"], [class~="text-[#0e7560]"], [class~="text-[#168C72]"],
-    [class~="text-[#168D75]"], [class~="text-[#176D57]"], [class~="text-[#21845E]"], [class~="text-[#6C9B86]"], [class~="text-[#6F9186]"]) { color: #6fdcc9; }
-  .dark [class~="hover:text-[#149978]"]:hover { color: #8be5d8; }
-  :where(.dark) :is([class~="text-[#285e91]"], [class~="text-[#557DB2]"], [class~="text-[#6484AD]"], [class~="text-[#6D8EB6]"]) { color: #a3cdf2; }
+  :where(.dark) :is([class~="text-[#0e7560]"], [class~="text-[#176D57]"], [class~="text-[#3f6f5b]"], [class~="text-[#47695f]"]) { color: #6fdcc9; }
+  .dark [class~="hover:text-[#0e7560]"]:hover { color: #8be5d8; }
+  :where(.dark) :is([class~="text-[#285e91]"], [class~="text-[#3a6096]"]) { color: #a3cdf2; }
   :where(.dark) [class~="text-[#5a4683]"] { color: #dccdff; }
-  :where(.dark) [class~="text-[#687d89]"] { color: var(--muted-text); }
-  :where(.dark) :is([class~="text-[#934b0b]"], [class~="text-[#9A6A18]"], [class~="text-[#A98A4F]"], [class~="text-[#B17A22]"]) { color: #f5c667; }
-  :where(.dark) :is([class~="text-[#B24D55]"], [class~="text-[#B87B80]"], [class~="text-[#BD6258]"], [class~="text-[#C65C5C]"], [class~="text-[#a13f45]"]) { color: #ffa9b4; }
+  :where(.dark) :is([class~="text-[#934b0b]"], [class~="text-[#7d530d]"], [class~="text-[#76591c]"], [class~="text-[#855507]"]) { color: #f5c667; }
+  :where(.dark) :is([class~="text-[#a13f45]"], [class~="text-[#a5383e]"], [class~="text-[#96434a]"]) { color: #ffa9b4; }
 
   /* Borders and rings written as hex. */
   :where(.dark) :is([class~="border-[#D9EEE3]"], [class~="border-[#DCEFE9]"], [class~="border-[#dcefe9]"], [class~="border-[#bae5dc]"],
     [class~="border-[#cdeee8]"]) { border-color: #2f6d70; }
-  :where(.dark) :is([class~="border-[#E9EFF0]"], [class~="border-[#cbd9df]"]) { border-color: rgb(255 255 255 / 0.14); }
+  :where(.dark) :is([class~="border-[#E9EFF0]"], [class~="border-[#cbd9df]"]) { border-color: rgb(255 255 255 / 0.2); }
   :where(.dark) [class~="border-[#F0DADA]"] { border-color: #7d4657; }
   :where(.dark) [class~="border-[#F0E3C4]"] { border-color: #75653a; }
   :where(.dark) :is([class~="ring-[#c7def5]"], [class~="ring-[#dcd0ef]"], [class~="ring-[#f3caca]"], [class~="ring-[#f5d1a6]"]) { --tw-ring-color: rgb(255 255 255 / 0.2); }
@@ -173,10 +170,7 @@
 .dark :where(input:not([type="checkbox"], [type="radio"], [type="file"]), select, textarea) {
   color: #f3f8f9;
   background-color: #142f3b;
-  border-color: rgb(255 255 255 / 0.2);
-}
-.dark :where(input, textarea)::placeholder {
-  color: #a7bbc2;
+  border-color: var(--field-line);
 }
 .dark option {
   color: #f3f8f9;

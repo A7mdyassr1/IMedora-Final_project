@@ -43,7 +43,7 @@ export default function SettingsPage() {
 
     <div className="grid items-start gap-5 lg:grid-cols-[220px_minmax(0,1fr)]">
       <nav aria-label={text('أقسام الإعدادات', 'Settings sections')} className="flex gap-2 overflow-x-auto rounded-xl border border-slate-200 bg-white p-2 lg:sticky lg:top-4 lg:flex-col">
-        {sections.map(({ id, icon: Icon, ar, en }) => <a key={id} href={`#${id}`} className="inline-flex min-h-10 shrink-0 items-center gap-2 rounded-lg px-3 text-sm font-semibold text-slate-700 hover:bg-teal-50 hover:text-teal-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal-700"><Icon size={17} aria-hidden="true" />{text(ar, en)}</a>)}
+        {sections.map(({ id, icon: Icon, ar, en }) => <a key={id} href={`#${id}`} className="inline-flex min-h-10 shrink-0 items-center gap-2 rounded-lg px-3 text-sm font-semibold text-slate-700 hover:bg-teal-50 hover:text-teal-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal-700"><Icon size={18} aria-hidden="true" />{text(ar, en)}</a>)}
       </nav>
 
       <div className="min-w-0 space-y-5">
@@ -110,7 +110,7 @@ export default function SettingsPage() {
 }
 
 function SectionTitle({ icon: Icon, title, description }: { icon: typeof Palette; title: string; description: string }) {
-  return <header className="mb-5"><h2 className="flex items-center gap-2 text-lg font-extrabold text-[#173b50]"><Icon size={19} aria-hidden="true" />{title}</h2><p className="mt-1 text-sm leading-6 text-slate-500">{description}</p></header>
+  return <header className="mb-5"><h2 className="flex items-center gap-2 text-lg font-extrabold text-[#173b50]"><Icon size={18} aria-hidden="true" />{title}</h2><p className="mt-1 text-sm leading-6 text-slate-500">{description}</p></header>
 }
 
 function ChoiceCard({ selected, title, detail, onClick }: { selected: boolean; title: string; detail: string; onClick: () => void }) {

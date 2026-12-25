@@ -6,6 +6,7 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 @import "./theme-dark.css";
+@import "./motion.css";
 
 @custom-variant dark (&:is(.dark *));
 
@@ -19,6 +20,7 @@
 
   /* IMedora Brand */
   --brand: #149978;
+  --brand-strong: #117d64; /* behind white text, and for text on light surfaces */
   --brand-hover: #0e7560;
   --brand-blue: light-dark(#173b50, #e6eff2);
   --brand-accent: #5bd6c4;
@@ -26,10 +28,16 @@
 
   /* Global colors */
   --text: #173b50;
-  --muted-text: #687d89;
+  --muted-text: #526672;
   --background: #f7fafb;
   --surface: #ffffff;
-  --line: rgba(121, 165, 177, 0.2);
+  --line: rgba(74, 118, 131, 0.24);
+  --separator: #e3eaed;
+  --field-line: #a9bbc3;
+  --row-hover: #f3f8f8;
+  --skeleton: #e6edef;
+  --skeleton-shine: #f5f8f9;
+  --select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23526672' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
   --shadow: 0 18px 50px rgba(28, 73, 94, 0.09);
 
   /* Radius */
@@ -45,14 +53,14 @@
   --popover: #ffffff;
   --popover-foreground: #173b50;
 
-  --primary: #149978;
+  --primary: #117d64;
   --primary-foreground: #ffffff;
 
   --secondary: #e8f8f6;
   --secondary-foreground: #0e7560;
 
   --muted: #f0f5f6;
-  --muted-foreground: #687d89;
+  --muted-foreground: #526672;
 
   --accent: #e8f8f6;
   --accent-foreground: #0e7560;
@@ -150,8 +158,14 @@ html[data-language="en"] select {
   --background: #102a35;
   --surface: #173b50;
   --text: #f3f8f9;
-  --muted-text: #a7bbc2;
-  --line: rgba(255, 255, 255, 0.14);
+  --muted-text: #b9cad0;
+  --line: rgba(255, 255, 255, 0.2);
+  --separator: #35596a;
+  --field-line: #6d8a96;
+  --row-hover: #1d4659;
+  --skeleton: #2a4f61;
+  --skeleton-shine: #3a6274;
+  --select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23c6d5da' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
   --shadow: 0 18px 50px rgba(0, 0, 0, 0.26);
   --foreground: #f3f8f9;
 
@@ -168,13 +182,13 @@ html[data-language="en"] select {
   --secondary-foreground: #d8f5ef;
 
   --muted: #21404c;
-  --muted-foreground: #a7bbc2;
+  --muted-foreground: #b9cad0;
 
   --accent: #214b58;
   --accent-foreground: #d8f5ef;
 
   --destructive: #f07171;
-  --border: rgba(255, 255, 255, 0.12);
+  --border: rgba(255, 255, 255, 0.18);
   --input: rgba(255, 255, 255, 0.16);
   --ring: #5bd6c4;
 
@@ -207,20 +221,15 @@ body {
   font-family: "Cairo", Tahoma, Arial, sans-serif;
 }
 
-button,
-input,
-textarea,
-select {
-  font: inherit;
-}
-
-button {
-  cursor: pointer;
-}
-
 
 #root {
   min-height: 100vh;
+}
+
+/* Light greys used for text: one step darker than the Tailwind defaults, so small text stays readable on tints. */
+@theme {
+  --color-slate-400: #5b6d79;
+  --color-slate-500: #4e606c;
 }
 
 @theme inline {
@@ -291,5 +300,63 @@ button {
 
   html {
     font-family: "Cairo", Tahoma, Arial, sans-serif;
+    scrollbar-color: var(--field-line) transparent;
   }
+
+  /* In the base layer, so the text size and weight classes of a button or a field apply. */
+  button,
+  input,
+  textarea,
+  select {
+    font: inherit;
+  }
+
+  button {
+    cursor: pointer;
+  }
+
+  input,
+  progress {
+    accent-color: var(--primary);
+  }
+
+  ::placeholder {
+    color: var(--muted-text);
+    opacity: 1;
+  }
+
+  :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+
+  tbody tr:not(:has(td[colspan])):hover {
+    background-color: var(--row-hover);
+  }
+}
+
+@layer utilities {
+  /* Separators and field borders stay visible on their surface in both themes. */
+  :root .border-slate-100 {
+    border-color: var(--separator);
+  }
+  :root .divide-slate-100 > * {
+    border-color: var(--separator);
+  }
+  :root :is(input, select, textarea):is(.border-slate-200, .border-slate-300):not(:focus) {
+    border-color: var(--field-line);
+  }
+}
+
+/* One arrow for every select (some pages drew their own, the others had the browser's). */
+select:not(.appearance-none):not([multiple]) {
+  appearance: none;
+  padding-inline-end: 2.25rem;
+  background-image: var(--select-arrow);
+  background-repeat: no-repeat;
+  background-position: right 0.75rem center;
+  background-size: 1rem;
+}
+html[dir="rtl"] select:not(.appearance-none):not([multiple]) {
+  background-position: left 0.75rem center;
 }

@@ -120,7 +120,7 @@ export default function TicketMaintenanceRecordModal({ ticket, caller, onClose, 
           <h2 id="ticket-maintenance-title" className="text-lg font-extrabold text-[#173b50]">{text('إنشاء سجل صيانة', 'Create maintenance record')}</h2>
           <p className="mt-1 text-sm text-slate-500">{text('أدخل نوع الصيانة ووصف العمل المنفذ لهذا البلاغ.', 'Enter the maintenance type and description of work performed for this ticket.')}</p>
         </div>
-        <button type="button" onClick={onClose} disabled={saving} aria-label={text('إغلاق النموذج', 'Close form')} className="grid h-9 w-9 shrink-0 place-items-center rounded-lg text-slate-500 transition hover:bg-slate-100 disabled:opacity-50"><X size={18} aria-hidden="true" /></button>
+        <button type="button" onClick={onClose} disabled={saving} aria-label={text('إغلاق النموذج', 'Close form')} className="grid h-9 w-9 shrink-0 place-items-center rounded-lg text-slate-500 transition hover:bg-slate-100 disabled:opacity-70"><X size={18} aria-hidden="true" /></button>
       </div>
 
       <form onSubmit={(event) => void submit(event)} className="space-y-4">
@@ -149,10 +149,10 @@ export default function TicketMaintenanceRecordModal({ ticket, caller, onClose, 
         {error && <p role="alert" className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800">{error}</p>}
 
         <div className="flex flex-col-reverse gap-2 border-t border-slate-100 pt-4 sm:flex-row">
-          <button type="submit" disabled={saving || typesLoading || typesError || !types.length || !typeId || !description.trim()} className="inline-flex min-h-10 items-center justify-center gap-2 rounded-lg bg-[#149978] px-5 text-sm font-semibold text-white transition hover:bg-[#117d64] disabled:cursor-not-allowed disabled:opacity-60">
+          <button type="submit" disabled={saving || typesLoading || typesError || !types.length || !typeId || !description.trim()} className="inline-flex min-h-10 items-center justify-center gap-2 rounded-lg bg-[#117d64] px-5 text-sm font-semibold text-white transition hover:bg-[#0e7560] disabled:cursor-not-allowed disabled:opacity-70">
             {saving && <LoaderCircle size={16} className="animate-spin" aria-hidden="true" />}{saving ? text('جارٍ الحفظ...', 'Saving...') : text('حفظ سجل الصيانة', 'Save maintenance record')}
           </button>
-          <button type="button" onClick={onClose} disabled={saving} className="min-h-10 rounded-lg border border-slate-200 px-5 text-sm font-semibold text-slate-600 transition hover:bg-slate-50 disabled:opacity-60">{text('إلغاء', 'Cancel')}</button>
+          <button type="button" onClick={onClose} disabled={saving} className="min-h-10 rounded-lg border border-slate-200 px-5 text-sm font-semibold text-slate-600 transition hover:bg-slate-50 disabled:opacity-70">{text('إلغاء', 'Cancel')}</button>
         </div>
       </form>
     </section>

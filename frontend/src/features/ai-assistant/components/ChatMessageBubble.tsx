@@ -30,12 +30,12 @@ export default function ChatMessageBubble({ message, disabled, onFollowUp }: Cha
       aria-label={isUser ? text('رسالة المستخدم', 'User message') : text('رد المساعد', 'Assistant reply')}
     >
       {!isUser && (
-        <span className="mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[#149978] text-white">
-          <Bot size={17} aria-hidden="true" />
+        <span className="mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[#117d64] text-white">
+          <Bot size={18} aria-hidden="true" />
         </span>
       )}
       <div className={`min-w-0 ${isUser ? 'max-w-[88%] sm:max-w-[78%]' : 'flex-1'}`}>
-        <div className={`mb-1.5 flex items-center gap-2 text-[11px] ${isUser ? 'justify-end' : ''}`}>
+        <div className={`mb-1.5 flex items-center gap-2 text-xs ${isUser ? 'justify-end' : ''}`}>
           {!isUser && <span className="font-bold text-[#173b50]">{text('مساعد IMedora', 'IMedora')}</span>}
           <time dateTime={message.created_at} className="text-slate-400">
             {formatTime(message.created_at, getLanguageLocale(language))}
@@ -54,7 +54,7 @@ export default function ChatMessageBubble({ message, disabled, onFollowUp }: Cha
             {message.info && message.info.follow_ups.length > 0 && (
               <div className="mt-3 flex flex-wrap gap-2">
                 {message.info.follow_ups.map((question) => (
-                  <button key={question} type="button" dir="auto" disabled={disabled} onClick={() => onFollowUp(question)} className="rounded-full border border-slate-200 bg-white px-3 py-1.5 text-start text-xs font-semibold text-[#0e7560] transition hover:bg-teal-50 disabled:opacity-50">{question}</button>
+                  <button key={question} type="button" dir="auto" disabled={disabled} onClick={() => onFollowUp(question)} className="rounded-full border border-slate-200 bg-white px-3 py-1.5 text-start text-xs font-semibold text-[#0e7560] transition hover:bg-teal-50 disabled:opacity-70">{question}</button>
                 ))}
               </div>
             )}

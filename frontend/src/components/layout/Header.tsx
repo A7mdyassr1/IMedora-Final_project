@@ -284,7 +284,7 @@ function Header({ mobileOpen, onMenuClick }: HeaderProps) {
           aria-label={mobileOpen ? t('closeMenu') : t('openMenu')}
           aria-expanded={mobileOpen}
         >
-          <Menu size={21} />
+          <Menu size={20} />
         </button>
 
         <Link to="/dashboard" className="header-brand" aria-label={text('الانتقال إلى لوحة التحكم', 'Go to dashboard')}>
@@ -342,7 +342,7 @@ function Header({ mobileOpen, onMenuClick }: HeaderProps) {
               aria-label={unreadCount > 0 ? `${t('notifications')} (${unreadCount})` : t('notifications')}
               aria-expanded={notificationsOpen}
             >
-              <Bell size={21} />
+              <Bell size={20} />
               {unreadCount > 0 && (
                 <span className="notification-badge">
                   {unreadCount > 99 ? '99+' : unreadCount}
@@ -361,7 +361,7 @@ function Header({ mobileOpen, onMenuClick }: HeaderProps) {
                   <div className="flex items-center gap-2">
                     <strong>{t('notifications')}</strong>
                     {unreadCount > 0 && (
-                      <span className="rounded-full bg-teal-100 px-2 py-0.5 text-[11px] font-bold text-teal-900 tabular-nums">
+                      <span className="rounded-full bg-teal-100 px-2 py-0.5 text-xs font-bold text-teal-900 tabular-nums">
                         {unreadCount} {t('newNotifications')}
                       </span>
                     )}
@@ -373,7 +373,7 @@ function Header({ mobileOpen, onMenuClick }: HeaderProps) {
                         type="button"
                         disabled={notificationActionBusy}
                         onClick={() => void markAllNotificationsAsRead().catch(() => undefined)}
-                        className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-bold text-[#149978] hover:bg-teal-50 disabled:opacity-50"
+                        className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-bold text-[#0e7560] hover:bg-teal-50 disabled:opacity-70"
                         title={t('markAllRead')}
                       >
                         <CheckCheck size={14} aria-hidden="true" />
@@ -386,7 +386,7 @@ function Header({ mobileOpen, onMenuClick }: HeaderProps) {
                       onClick={() => setNotificationsOpen(false)}
                       aria-label={t('closeNotifications')}
                     >
-                      <X size={17} />
+                      <X size={18} />
                     </button>
                   </div>
                 </div>
@@ -403,15 +403,15 @@ function Header({ mobileOpen, onMenuClick }: HeaderProps) {
                     <button
                       type="button"
                       onClick={retryNotifications}
-                      className="mt-1 inline-flex items-center gap-1 rounded-lg bg-[#149978] px-3 py-1.5 text-xs font-bold text-white"
+                      className="mt-1 inline-flex items-center gap-1 rounded-lg bg-[#117d64] px-3 py-1.5 text-xs font-bold text-white"
                     >
-                      <RotateCw size={13} aria-hidden="true" />
+                      <RotateCw size={14} aria-hidden="true" />
                       <span>{t('retryNotifications')}</span>
                     </button>
                   </div>
                 ) : headerNotifications.length === 0 ? (
                   <div className="notification-empty">
-                    <Bell size={25} />
+                    <Bell size={24} />
                     <strong>{t('noNotifications')}</strong>
                     <span>
                       {t('notificationEmptyHint')}
@@ -456,13 +456,13 @@ function Header({ mobileOpen, onMenuClick }: HeaderProps) {
               <span className="header-user-avatar">
                 {user?.avatar_url
                   ? <img src={user.avatar_url} alt="" />
-                  : <UserRound size={19} aria-hidden="true" />}
+                  : <UserRound size={18} aria-hidden="true" />}
               </span>
               <span className="header-user-copy">
                 <strong>{user?.full_name ?? t('systemUser')}</strong>
                 <small>{user ? t(localizedRole[user.role] ?? 'systemUser') : t('systemUser')}</small>
               </span>
-              <ChevronDown size={15} aria-hidden="true" className="header-user-chevron" />
+              <ChevronDown size={16} aria-hidden="true" className="header-user-chevron" />
             </button>
             {userMenuOpen && (
               <div className="header-user-menu" role="menu" aria-label={t('profile')} dir={direction}>
@@ -501,7 +501,7 @@ function Header({ mobileOpen, onMenuClick }: HeaderProps) {
             <div className="report-modal-heading">
               <div>
                 <span className="report-icon">
-                  <AlertCircle size={22} />
+                  <AlertCircle size={24} />
                 </span>
 
                 <h2 id="report-title">{t('reportProblem')}</h2>
@@ -551,20 +551,20 @@ function Header({ mobileOpen, onMenuClick }: HeaderProps) {
                 <textarea required maxLength={2000} rows={4} value={description}
                   onChange={(event) => { setDescription(event.target.value); setFormError('') }}
                   disabled={submitting} placeholder={text('اشرح المشكلة بوضوح...', 'Describe the problem clearly...')} />
-                <span className="text-end text-[11px] font-normal text-slate-500">{description.length} / 2000 {text('حرف', 'chars')}</span>
+                <span className="text-end text-xs font-normal text-slate-500">{description.length} / 2000 {text('حرف', 'chars')}</span>
               </label>
 
               <div className="space-y-2">
                 <label className="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-dashed border-slate-300 bg-slate-50 px-3 py-3 text-xs font-bold text-slate-700 transition hover:border-teal-500 hover:bg-teal-50/50">
-                  <span className="inline-flex items-center gap-2"><ImagePlus size={17} className="text-teal-700" aria-hidden="true" />{text('إرفاق صور (JPEG أو PNG، حتى ٣ صور)', 'Attach images (JPEG or PNG, up to 3)')}</span>
-                  <span className="shrink-0 text-[11px] font-semibold text-slate-500">{selectedImages.length} / 3</span>
+                  <span className="inline-flex items-center gap-2"><ImagePlus size={18} className="text-teal-700" aria-hidden="true" />{text('إرفاق صور (JPEG أو PNG، حتى ٣ صور)', 'Attach images (JPEG or PNG, up to 3)')}</span>
+                  <span className="shrink-0 text-xs font-semibold text-slate-500">{selectedImages.length} / 3</span>
                   <input type="file" accept="image/jpeg,image/png" multiple onChange={selectTicketImages} disabled={submitting || selectedImages.length >= 3} className="ticket-image-input" />
                 </label>
                 {selectedImages.length > 0 && <div className="grid grid-cols-3 gap-2">
                   {selectedImages.map((image, index) => <figure key={`${image.file.name}-${index}`} className="relative overflow-hidden rounded-lg border border-slate-200 bg-white">
                     <img src={image.previewUrl} alt={text(`معاينة الصورة ${index + 1}`, `Image preview ${index + 1}`)} className="h-24 w-full object-cover" />
-                    <button type="button" onClick={() => replaceSelectedImages(selectedImages.filter((_, imageIndex) => imageIndex !== index))} disabled={submitting} aria-label={text(`إزالة الصورة ${index + 1}`, `Remove image ${index + 1}`)} className="absolute end-1 top-1 grid h-7 w-7 place-items-center rounded-full bg-slate-950/75 text-white hover:bg-slate-950 disabled:opacity-50"><X size={14} aria-hidden="true" /></button>
-                    <figcaption className="truncate px-2 py-1 text-[10px] text-slate-600" title={image.file.name}>{image.file.name}</figcaption>
+                    <button type="button" onClick={() => replaceSelectedImages(selectedImages.filter((_, imageIndex) => imageIndex !== index))} disabled={submitting} aria-label={text(`إزالة الصورة ${index + 1}`, `Remove image ${index + 1}`)} className="absolute end-1 top-1 grid h-7 w-7 place-items-center rounded-full bg-slate-950/75 text-white hover:bg-slate-950 disabled:opacity-70"><X size={14} aria-hidden="true" /></button>
+                    <figcaption className="truncate px-2 py-1 text-[11px] text-slate-600" title={image.file.name}>{image.file.name}</figcaption>
                   </figure>)}
                 </div>}
               </div>

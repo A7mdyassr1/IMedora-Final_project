@@ -2,23 +2,26 @@
 import { NavLink } from 'react-router-dom'
 import { Fragment } from 'react'
 import {
-  Dashboard,
-  Computer,
-  Tools,
-  ClipboardCheck,
-  Group,
-  Box,
-  Attachment,
-  ShieldCheck,
   BadgeCheck,
-  StatsUpSquare,
   Bell,
+  Building2,
+  ChartColumn,
+  ChevronLeft,
+  ChevronRight,
+  ClipboardList,
+  Hospital,
+  LayoutDashboard,
+  Monitor,
+  Package,
+  Paperclip,
   Settings,
-  Sparks,
-  Building,
-  NavArrowLeft,
-  NavArrowRight,
-} from 'iconoir-react'
+  ShieldAlert,
+  Sparkles,
+  UserCog,
+  UsersRound,
+  Wrench,
+  type LucideIcon,
+} from 'lucide-react'
 
 import { useAuth } from '../features/auth/context/AuthContext'
 import { useLanguage } from '../locales/languageStore'
@@ -42,7 +45,7 @@ interface SidebarSubItem {
 interface SidebarMenuItem {
   title: string
   path: string
-  icon: typeof Dashboard
+  icon: LucideIcon
   children?: SidebarSubItem[]
 }
 
@@ -55,44 +58,44 @@ const menuGroups: SidebarMenuGroup[] = [
   {
     title: 'الرئيسية',
     items: [
-      { title: 'لوحة التحكم', path: '/dashboard', icon: Dashboard },
+      { title: 'لوحة التحكم', path: '/dashboard', icon: LayoutDashboard },
     ],
   },
   {
     title: 'إدارة الأجهزة والصيانة',
     items: [
-      { title: 'الأجهزة الطبية', path: '/devices', icon: Computer },
+      { title: 'الأجهزة الطبية', path: '/devices', icon: Monitor },
       {
         title: 'إدارة الصيانة',
         path: '/maintenance',
-        icon: Tools,
+        icon: Wrench,
         children: [
           { title: 'جداول الصيانة', path: '/maintenance/schedules' },
           { title: 'سجلات الصيانة', path: '/maintenance/records' },
         ],
       },
-      { title: 'طلبات الصيانة', path: '/tickets', icon: ClipboardCheck },
-      { title: 'الفنيون', path: '/technicians', icon: Group },
-      { title: 'المخزون وقطع الغيار', path: '/inventory', icon: Box },
+      { title: 'طلبات الصيانة', path: '/tickets', icon: ClipboardList },
+      { title: 'الفنيون', path: '/technicians', icon: UserCog },
+      { title: 'المخزون وقطع الغيار', path: '/inventory', icon: Package },
     ],
   },
   {
     title: 'الجودة والمتابعة',
     items: [
-      { title: 'إدارة المخاطر', path: '/risk-management', icon: ShieldCheck },
+      { title: 'إدارة المخاطر', path: '/risk-management', icon: ShieldAlert },
       { title: 'ضمان الجودة', path: '/quality-assurance', icon: BadgeCheck },
-      { title: 'المرفقات', path: '/attachments', icon: Attachment },
-      { title: 'التقارير والتحليلات', path: '/analytics', icon: StatsUpSquare },
+      { title: 'المرفقات', path: '/attachments', icon: Paperclip },
+      { title: 'التقارير والتحليلات', path: '/analytics', icon: ChartColumn },
     ],
   },
   {
     title: 'إدارة النظام',
     items: [
       { title: 'الإشعارات', path: '/notifications', icon: Bell },
-      { title: 'المساعد الذكي', path: '/ai-assistant', icon: Sparks },
-      { title: 'المستخدمون والصلاحيات', path: '/users', icon: Group },
+      { title: 'المساعد الذكي', path: '/ai-assistant', icon: Sparkles },
+      { title: 'المستخدمون والصلاحيات', path: '/users', icon: UsersRound },
       { title: 'الإعدادات', path: '/settings', icon: Settings },
-      { title: 'إدارة المؤسسة', path: '/admin/organization', icon: Building },
+      { title: 'إدارة المؤسسة', path: '/admin/organization', icon: Building2 },
     ],
   },
 ]
@@ -147,7 +150,7 @@ function Sidebar({
       >
         <div className="sidebar-brand">
           <div className="hospital-logo">
-            <Building width={34} height={34} strokeWidth={1.5} aria-hidden="true" />
+            <Hospital size={32} aria-hidden="true" />
           </div>
 
           <div className="hospital-brand-info">
@@ -161,9 +164,9 @@ function Sidebar({
             title={collapsed ? t('expandMenu') : t('collapseMenu')}
           >
             {(language === 'ar' ? collapsed : !collapsed) ? (
-              <NavArrowLeft width={18} height={18} />
+              <ChevronLeft size={18} aria-hidden="true" />
             ) : (
-              <NavArrowRight width={18} height={18} />
+              <ChevronRight size={18} aria-hidden="true" />
             )}
           </button>
         </div>
@@ -190,7 +193,7 @@ function Sidebar({
                         }
                       >
                         <span className="sidebar-link-icon">
-                          <Icon width={20} height={20} strokeWidth={1.6} />
+                          <Icon size={20} aria-hidden="true" />
                         </span>
 
                         <span className="sidebar-link-label">

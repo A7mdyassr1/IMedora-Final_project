@@ -73,7 +73,7 @@ function LoginPage() {
           </div>
 
           <div className="welcome-footer">
-            <ShieldCheck size={17} />
+            <ShieldCheck size={18} />
             <span>{text('بيئة عمل مخصصة للمؤسسات الطبية', 'Dedicated workspace for healthcare institutions')}</span>
           </div>
 
@@ -131,7 +131,7 @@ function LoginPage() {
                         : text('إظهار كلمة المرور', 'Show password')
                     }
                   >
-                    {showPassword ? <EyeOff size={19} /> : <Eye size={19} />}
+                    {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
                   </button>
                 </div>
               </div>
@@ -153,7 +153,7 @@ function LoginPage() {
             </form>
 
             <div className="login-security">
-              <ShieldCheck size={17} />
+              <ShieldCheck size={18} />
               <span>{text('دخول آمن للمستخدمين المصرح لهم فقط', 'Secure access for authorized users only')}</span>
             </div>
 

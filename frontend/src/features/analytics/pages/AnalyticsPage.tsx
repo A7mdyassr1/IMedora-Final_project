@@ -1,3 +1,4 @@
+import LoadingState from '../../../components/ui/loading-state'
 import { useState } from 'react'
 import { Building2, CalendarDays, Download, RotateCw, SlidersHorizontal } from 'lucide-react'
 
@@ -90,7 +91,7 @@ export default function AnalyticsPage() {
           <div className="flex flex-wrap items-center gap-2">
             {caller && (
               <span className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-bold text-[#173b50]">
-                <Building2 size={15} className="text-[#149978]" aria-hidden="true" />
+                <Building2 size={16} className="text-[#0e7560]" aria-hidden="true" />
                 <span>{text('نطاق المستشفى:', 'Hospital scope:')} {displayHospitalName(caller.hospital_name, language)}</span>
               </span>
             )}
@@ -98,9 +99,9 @@ export default function AnalyticsPage() {
               type="button"
               disabled={loading || !snapshot}
               onClick={handleExportSummaryCsv}
-              className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-[#149978] px-4 text-xs font-bold text-white transition hover:bg-[#0e7560] disabled:cursor-not-allowed disabled:opacity-50"
+              className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-[#117d64] px-4 text-xs font-bold text-white transition hover:bg-[#0e7560] disabled:cursor-not-allowed disabled:opacity-70"
             >
-              <Download size={15} aria-hidden="true" />
+              <Download size={16} aria-hidden="true" />
               <span>{text('تصدير الملخص CSV', 'Export summary CSV')}</span>
             </button>
           </div>
@@ -113,7 +114,7 @@ export default function AnalyticsPage() {
       >
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2 text-xs font-extrabold text-[#173b50]">
-            <SlidersHorizontal size={15} className="text-[#149978]" aria-hidden="true" />
+            <SlidersHorizontal size={16} className="text-[#0e7560]" aria-hidden="true" />
             <span>{text('تصفية البيانات', 'Filter data')}</span>
           </div>
           {hasActiveFilter && (
@@ -122,7 +123,7 @@ export default function AnalyticsPage() {
               onClick={() =>
                 setFilters({ date_preset: 'all', date_from: '', date_to: '', department_id: '' })
               }
-              className="text-xs font-bold text-[#149978] underline"
+              className="text-xs font-bold text-[#0e7560] underline"
             >
               {text('إعادة تعيين الفلاتر', 'Reset filters')}
             </button>
@@ -132,7 +133,7 @@ export default function AnalyticsPage() {
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <label className="min-w-0 text-xs font-bold text-slate-600">
             <span className="inline-flex items-center gap-1">
-              <CalendarDays size={13} aria-hidden="true" />
+              <CalendarDays size={14} aria-hidden="true" />
               {text('النطاق الزمني', 'Date range')}
             </span>
             <select
@@ -204,17 +205,7 @@ export default function AnalyticsPage() {
       </section>
 
       {loading ? (
-        <div
-          role="status"
-          aria-live="polite"
-          className="flex min-h-60 flex-col items-center justify-center rounded-2xl border border-slate-200 bg-white text-center shadow-sm"
-        >
-          <span
-            className="mb-3 h-8 w-8 animate-spin rounded-full border-2 border-teal-100 border-t-teal-700"
-            aria-hidden="true"
-          />
-          <span className="text-sm font-semibold text-slate-600">{text('جارٍ تجميع مؤشرات التحليلات...', 'Aggregating analytics metrics...')}</span>
-        </div>
+        <LoadingState label={text('جارٍ تجميع مؤشرات التحليلات...', 'Aggregating analytics metrics...')} className="rounded-2xl border border-slate-200 bg-white shadow-sm" />
       ) : error ? (
         <section
           role="alert"
@@ -224,7 +215,7 @@ export default function AnalyticsPage() {
           <button
             type="button"
             onClick={retry}
-            className="mt-4 inline-flex h-10 items-center gap-2 rounded-lg bg-[#149978] px-4 text-sm font-semibold text-white transition hover:bg-[#0e7560]"
+            className="mt-4 inline-flex h-10 items-center gap-2 rounded-lg bg-[#117d64] px-4 text-sm font-semibold text-white transition hover:bg-[#0e7560]"
           >
             <RotateCw size={16} aria-hidden="true" />
             <span>{text('إعادة المحاولة', 'Retry')}</span>

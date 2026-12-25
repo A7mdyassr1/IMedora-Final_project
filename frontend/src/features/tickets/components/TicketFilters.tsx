@@ -21,7 +21,7 @@ export default function TicketFilters({ value, onChange, onReset }: TicketFilter
       <div className="mb-4 flex items-center justify-between gap-3">
         <div className="flex items-center gap-2">
           <span className="grid h-9 w-9 place-items-center rounded-xl bg-teal-50 text-teal-700">
-            <SlidersHorizontal size={17} aria-hidden="true" />
+            <SlidersHorizontal size={18} aria-hidden="true" />
           </span>
           <div>
             <h2 className="text-sm font-bold text-[#173b50]">{text('البحث والتصفية', 'Search and filters')}</h2>
@@ -37,7 +37,7 @@ export default function TicketFilters({ value, onChange, onReset }: TicketFilter
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-[minmax(16rem,2fr)_minmax(10rem,1fr)_minmax(10rem,1fr)]">
         <label className="relative block min-w-0">
           <span className="mb-1.5 block text-xs font-semibold text-slate-600">{text('البحث', 'Search')}</span>
-          <Search size={17} aria-hidden="true" className={`pointer-events-none absolute ${language === 'ar' ? 'right-3' : 'left-3'} top-[2.45rem] text-slate-400`} />
+          <Search size={18} aria-hidden="true" className={`pointer-events-none absolute ${language === 'ar' ? 'right-3' : 'left-3'} bottom-[13px] text-slate-400`} />
           <input
             type="search"
             value={value.search}

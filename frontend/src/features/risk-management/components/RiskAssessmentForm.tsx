@@ -198,7 +198,7 @@ export default function RiskAssessmentForm({
 
     {error && <p role="alert" className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-800">{error}</p>}
     <div className="flex flex-col-reverse gap-2 border-t border-slate-100 pt-4 sm:flex-row sm:justify-start">
-      <button type="submit" disabled={saving || devicesLoading || devicesError || (!assessment && devices.length === 0)} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-[#149978] px-5 text-sm font-bold text-white transition hover:bg-[#0e7560] disabled:cursor-not-allowed disabled:opacity-50"><Save size={16} aria-hidden="true" />{saving ? text('جارٍ الحفظ...', 'Saving...') : assessment ? text('حفظ التصحيح', 'Save correction') : text('تسجيل التقييم', 'Submit assessment')}</button>
+      <button type="submit" disabled={saving || devicesLoading || devicesError || (!assessment && devices.length === 0)} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-[#117d64] px-5 text-sm font-bold text-white transition hover:bg-[#0e7560] disabled:cursor-not-allowed disabled:opacity-70"><Save size={16} aria-hidden="true" />{saving ? text('جارٍ الحفظ...', 'Saving...') : assessment ? text('حفظ التصحيح', 'Save correction') : text('تسجيل التقييم', 'Submit assessment')}</button>
     </div>
   </form>
 }

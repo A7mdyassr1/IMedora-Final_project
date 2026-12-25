@@ -3,7 +3,7 @@
   --login-green-dark: #126b62;
   --login-pink: #cd6c7f;
   --login-navy: light-dark(#173b50, #f3f8f9);
-  --login-muted: light-dark(#687d89, #a7bbc2);
+  --login-muted: var(--muted-text);
 
   min-height: 100vh;
   display: flex;
@@ -123,7 +123,7 @@
 .welcome-content p {
   font-size: 14px;
   line-height: 2;
-  color: light-dark(rgba(255, 255, 255, 0.9), #fff);
+  color: #fff;
   margin: 0;
 }
 
@@ -135,9 +135,9 @@
 }
 
 .welcome-caption {
-  font-size: 10px;
+  font-size: 11px;
   letter-spacing: 1px;
-  color: light-dark(rgba(255, 255, 255, 0.78), #fff);
+  color: #fff;
   direction: ltr;
   display: block;
 }
@@ -147,8 +147,8 @@
   justify-content: center;
   align-items: center;
   gap: 8px;
-  font-size: 11px;
-  color: light-dark(rgba(255, 255, 255, 0.85), #fff);
+  font-size: 12px;
+  color: #fff;
   position: relative;
   z-index: 2;
   position: absolute;
@@ -208,7 +208,7 @@
 .form-eyebrow {
   display: block;
   color: light-dark(#188276, #5bd6c4);
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 700;
   letter-spacing: 2px;
   margin-bottom: 13px;
@@ -251,7 +251,7 @@
   width: 100%;
   height: 51px;
   padding: 0 16px;
-  border: 1px solid light-dark(#e0e9e7, rgba(255,255,255,.2));
+  border: 1px solid var(--field-line);
   border-radius: 7px;
   outline: none;
   background: light-dark(#f7f9f8, #142f3b);
@@ -262,7 +262,7 @@
 }
 
 .login-field input::placeholder {
-  color: light-dark(#9aa9ad, #a7bbc2);
+  color: var(--muted-text);
 }
 
 .login-field input:focus {
@@ -287,7 +287,7 @@
   transform: translateY(-50%);
   border: none;
   background: transparent;
-  color: light-dark(#82959a, #a7bbc2);
+  color: var(--muted-text);
   cursor: pointer;
   display: grid;
   place-items: center;
@@ -338,8 +338,8 @@
   justify-content: center;
   gap: 7px;
   margin-top: 26px;
-  color: light-dark(#82949b, #a7bbc2);
-  font-size: 11px;
+  color: var(--muted-text);
+  font-size: 12px;
 }
 
 .login-security svg {
@@ -348,8 +348,8 @@
 
 .login-copyright {
   text-align: center;
-  color: light-dark(#a4b0b5, #a7bbc2);
-  font-size: 10px;
+  color: var(--muted-text);
+  font-size: 11px;
   margin-top: 35px;
   direction: ltr;
 }

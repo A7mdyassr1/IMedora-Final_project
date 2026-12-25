@@ -63,7 +63,7 @@ export default function AttachmentPreviewModal({
       >
         <header className="flex items-start justify-between gap-3 border-b border-slate-100 px-5 py-4">
           <div className="min-w-0">
-            <p className="text-xs font-bold text-[#149978]">{text('معاينة المرفق', 'Attachment preview')}</p>
+            <p className="text-xs font-bold text-[#0e7560]">{text('معاينة المرفق', 'Attachment preview')}</p>
             <h2
               id="attachment-preview-title"
               className="mt-1 break-all text-base font-extrabold text-[#173b50]"
@@ -88,7 +88,7 @@ export default function AttachmentPreviewModal({
         <div className="min-h-64 flex-1 overflow-auto bg-slate-50 p-4 sm:p-6">
           {loading ? (
             <div role="status" className="flex min-h-56 items-center justify-center gap-2 text-sm text-slate-500">
-              <LoaderCircle size={18} className="animate-spin text-[#149978]" aria-hidden="true" />
+              <LoaderCircle size={18} className="animate-spin text-[#0e7560]" aria-hidden="true" />
               <span>{text('جارٍ تحميل محتوى المرفق...', 'Loading attachment content...')}</span>
             </div>
           ) : error ? (
@@ -98,7 +98,7 @@ export default function AttachmentPreviewModal({
                 <button
                   type="button"
                   onClick={onRetry}
-                  className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#149978] px-3 text-xs font-bold text-white"
+                  className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#117d64] px-3 text-xs font-bold text-white"
                 >
                   <RotateCw size={14} aria-hidden="true" />
                   <span>{text('إعادة المحاولة', 'Retry')}</span>
@@ -121,7 +121,7 @@ export default function AttachmentPreviewModal({
             />
           ) : (
             <div className="flex min-h-56 flex-col items-center justify-center gap-2 text-center text-slate-500">
-              <FileText size={30} aria-hidden="true" />
+              <FileText size={32} aria-hidden="true" />
               <p className="text-sm">{text('تعذر عرض معاينة مباشرة لهذا الملف، يمكنك تحميله.', 'Cannot preview this file directly; you can download it instead.')}</p>
             </div>
           )}
@@ -134,7 +134,7 @@ export default function AttachmentPreviewModal({
                 <a
                   href={objectUrl}
                   download={attachment.file_name}
-                  className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#149978] px-3 text-xs font-bold text-white transition hover:bg-[#0e7560]"
+                  className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#117d64] px-3 text-xs font-bold text-white transition hover:bg-[#0e7560]"
                 >
                   <Download size={14} aria-hidden="true" />
                   <span>{text('تحميل الملف', 'Download file')}</span>

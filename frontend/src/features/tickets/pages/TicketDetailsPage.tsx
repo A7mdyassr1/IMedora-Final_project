@@ -1,3 +1,4 @@
+import LoadingState from '../../../components/ui/loading-state'
 import { useEffect, useMemo, useState } from 'react'
 import { ArrowLeft, ArrowRight, CalendarDays, ClipboardList, Clock3, Download, ImagePlus, Paperclip, Plus, RotateCw, UserMinus, UserPlus, UserRound, UserRoundCheck, Wrench } from 'lucide-react'
 import { Link, useParams } from 'react-router-dom'
@@ -75,7 +76,7 @@ function Field({ label, children, dir }: { label: string; children: React.ReactN
 function Person({ name, role, language }: { name: string; role: string; language: Language }) {
   const displayName = displayDemoPersonName(name, language)
   return <div className="flex min-w-0 items-start gap-3 rounded-xl border border-slate-100 bg-slate-50/70 p-3">
-    <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[#e2f2ec] text-[#0e7560]"><UserRound size={17} aria-hidden="true" /></span>
+    <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[#e2f2ec] text-[#0e7560]"><UserRound size={18} aria-hidden="true" /></span>
     <div className="min-w-0"><p className="break-words text-sm font-bold text-slate-800">{displayName}</p><p className="mt-0.5 text-xs text-slate-500">{displayRoleLabel(role, language)}</p></div>
   </div>
 }
@@ -364,19 +365,17 @@ export default function TicketDetailsPage() {
       actions={<Link to="/tickets" className="inline-flex h-10 items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 text-sm font-bold text-[#173b50] shadow-sm transition hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700"><BackIcon size={16} aria-hidden="true" />{text('العودة إلى البلاغات', 'Back to tickets')}</Link>}
     />
 
-    {loading && <div role="status" aria-live="polite" className="flex min-h-44 flex-col items-center justify-center rounded-2xl border border-slate-200 bg-white text-sm font-semibold text-slate-600">
-      <span className="mb-3 h-8 w-8 animate-spin rounded-full border-2 border-teal-100 border-t-teal-700" aria-hidden="true" />{text('جارٍ تحميل تفاصيل البلاغ...', 'Loading ticket details...')}
-    </div>}
+    {loading && <LoadingState label={text('جارٍ تحميل تفاصيل البلاغ...', 'Loading ticket details...')} className="rounded-2xl border border-slate-200 bg-white" />}
 
     {!loading && error === 'unavailable' && <section role="status" className="rounded-2xl border border-amber-200 bg-amber-50 px-5 py-10 text-center">
-      <ClipboardList size={28} className="mx-auto mb-3 text-amber-700" aria-hidden="true" /><h2 className="font-extrabold text-amber-950">{text('البلاغ غير متاح', 'Ticket unavailable')}</h2>
+      <ClipboardList size={24} className="mx-auto mb-3 text-amber-700" aria-hidden="true" /><h2 className="font-extrabold text-amber-950">{text('البلاغ غير متاح', 'Ticket unavailable')}</h2>
       <p className="mt-1 text-sm text-amber-900">{text('تعذر العثور على البلاغ أو لا تملك صلاحية عرضه.', 'The ticket could not be found or you do not have permission to view it.')}</p>
-      <Link to="/tickets" className="mt-4 inline-flex h-10 items-center rounded-lg bg-[#149978] px-4 text-sm font-bold text-white hover:bg-[#0e7560]">{text('العودة إلى البلاغات', 'Back to tickets')}</Link>
+      <Link to="/tickets" className="mt-4 inline-flex h-10 items-center rounded-lg bg-[#117d64] px-4 text-sm font-bold text-white hover:bg-[#0e7560]">{text('العودة إلى البلاغات', 'Back to tickets')}</Link>
     </section>}
 
     {!loading && error === 'error' && <section role="alert" className="flex min-h-44 flex-col items-center justify-center rounded-2xl border border-rose-200 bg-rose-50 px-5 text-center">
       <p className="text-sm font-semibold text-rose-800">{text('حدث خطأ أثناء تحميل تفاصيل البلاغ. يرجى المحاولة مرة أخرى.', 'An error occurred while loading ticket details. Please try again.')}</p>
-      <button type="button" onClick={retry} className="mt-4 inline-flex h-10 items-center gap-2 rounded-lg bg-[#149978] px-4 text-sm font-semibold text-white hover:bg-[#0e7560]"><RotateCw size={16} aria-hidden="true" />{text('إعادة المحاولة', 'Retry')}</button>
+      <button type="button" onClick={retry} className="mt-4 inline-flex h-10 items-center gap-2 rounded-lg bg-[#117d64] px-4 text-sm font-semibold text-white hover:bg-[#0e7560]"><RotateCw size={16} aria-hidden="true" />{text('إعادة المحاولة', 'Retry')}</button>
     </section>}
 
     {!loading && !error && ticket && <>
@@ -395,7 +394,7 @@ export default function TicketDetailsPage() {
         {statusActions.length > 0 && <div className="grid min-w-0 content-start gap-3">
           <h2 className="whitespace-nowrap text-sm font-extrabold text-slate-700">{text('إجراءات تغيير الحالة', 'Status actions')}</h2>
           <div className="flex min-w-0 flex-wrap gap-2">
-            {statusActions.map((status) => <button key={status} type="button" data-status={status} onClick={() => void changeStatus(status)} disabled={workflowBusy || assignmentBusy !== null || (status === 'resolved' && (linkedRecordsLoading || linkedRecordsError || !hasLinkedMaintenance))} className="min-h-10 min-w-[160px] flex-1 whitespace-nowrap rounded-lg border border-slate-200 bg-slate-50 px-3 text-sm font-bold text-[#173b50] transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-50">
+            {statusActions.map((status) => <button key={status} type="button" data-status={status} onClick={() => void changeStatus(status)} disabled={workflowBusy || assignmentBusy !== null || (status === 'resolved' && (linkedRecordsLoading || linkedRecordsError || !hasLinkedMaintenance))} className="min-h-10 min-w-[160px] flex-1 whitespace-nowrap rounded-lg border border-slate-200 bg-slate-50 px-3 text-sm font-bold text-[#173b50] transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-70">
               {workflowBusy ? text('جارٍ التحديث...', 'Updating...') : displayTicketStatus(status, language)}
             </button>)}
           </div>
@@ -410,13 +409,13 @@ export default function TicketDetailsPage() {
               <option value="critical">{displayTicketPriority('critical', language)}</option>
             </select>
           </label>
-          <button type="button" onClick={() => void updatePriority()} disabled={workflowBusy || selectedPriority === ticket.priority || assignmentBusy !== null} className="min-h-10 rounded-lg bg-[#149978] px-3 text-sm font-bold text-white hover:bg-[#0e7560] disabled:cursor-not-allowed disabled:opacity-50">{text('حفظ', 'Save')}</button>
+          <button type="button" onClick={() => void updatePriority()} disabled={workflowBusy || selectedPriority === ticket.priority || assignmentBusy !== null} className="min-h-10 rounded-lg bg-[#117d64] px-3 text-sm font-bold text-white hover:bg-[#0e7560] disabled:cursor-not-allowed disabled:opacity-70">{text('حفظ', 'Save')}</button>
         </div>}
         {workflowFeedback && <p role={workflowFeedback.type === 'error' ? 'alert' : 'status'} className={`rounded-lg px-3 py-2 text-sm lg:col-span-2 ${workflowFeedback.type === 'error' ? 'bg-rose-50 text-rose-800' : 'bg-emerald-50 text-emerald-800'}`}>{workflowFeedback.message}</p>}
       </section>}
 
       <div className="grid gap-4 xl:grid-cols-2">
-        <Panel title={text('معلومات البلاغ', 'Ticket information')} icon={<ClipboardList size={18} className="text-[#149978]" aria-hidden="true" />}>
+        <Panel title={text('معلومات البلاغ', 'Ticket information')} icon={<ClipboardList size={18} className="text-[#0e7560]" aria-hidden="true" />}>
           <dl className="grid gap-x-5 gap-y-4 sm:grid-cols-2">
             <Field label={text('رقم البلاغ', 'Ticket number')} dir="ltr">{ticket.number}</Field>
             <Field label={text('التصنيف', 'Category')}>{displayTicketCategory(ticket.category, language)}</Field>
@@ -429,7 +428,7 @@ export default function TicketDetailsPage() {
           </dl>
         </Panel>
 
-        <Panel title={text('معلومات الجهاز', 'Device information')} icon={<Wrench size={18} className="text-[#149978]" aria-hidden="true" />}>
+        <Panel title={text('معلومات الجهاز', 'Device information')} icon={<Wrench size={18} className="text-[#0e7560]" aria-hidden="true" />}>
           <dl className="grid gap-x-5 gap-y-3 sm:grid-cols-2">
             <Field label={text('اسم الجهاز', 'Device name')}>{displayDeviceName(ticket.device.name, language)}</Field>
             <Field label={text('رمز الجهاز', 'Device code')} dir="ltr">{ticket.device.device_code}</Field>
@@ -438,7 +437,7 @@ export default function TicketDetailsPage() {
           </dl>
         </Panel>
 
-        <Panel title={text('الأشخاص والإسناد', 'People & assignment')} icon={<UserRoundCheck size={18} className="text-[#149978]" aria-hidden="true" />}>
+        <Panel title={text('الأشخاص والإسناد', 'People & assignment')} icon={<UserRoundCheck size={18} className="text-[#0e7560]" aria-hidden="true" />}>
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="rounded-xl border border-sky-100 bg-sky-50/50 p-3">
               <p className="mb-2 text-xs font-extrabold text-sky-900">{text('مقدّم البلاغ', 'Reported by')}</p>
@@ -449,7 +448,7 @@ export default function TicketDetailsPage() {
               {ticket.assignees.length ? <div className="space-y-2">
                 {ticket.assignees.map((assignee, index) => <div key={`${assignee.id ?? assignee.role}-${assignee.assigned_at}-${index}`} className="flex items-start gap-2">
                   <div className="min-w-0 flex-1"><Person name={assignee.name} role={assignee.role} language={language} /></div>
-                  {(canManageAssignments || (canSelfUnassign && assignee.id === user?.id)) && <button type="button" title={text('إزالة الإسناد', 'Unassign')} aria-label={text(`إزالة إسناد ${displayDemoPersonName(assignee.name, language)}`, `Unassign ${displayDemoPersonName(assignee.name, language)}`)} disabled={Boolean(assignmentBusy) || cannotRemoveFinalAssignee} onClick={() => void removeAssignment(assignee)} className="mt-2 inline-flex h-9 shrink-0 items-center gap-1 rounded-lg border border-rose-200 bg-white px-2 text-xs font-bold text-rose-700 hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-50"><UserMinus size={14} aria-hidden="true" />{text('إزالة', 'Remove')}</button>}
+                  {(canManageAssignments || (canSelfUnassign && assignee.id === user?.id)) && <button type="button" title={text('إزالة الإسناد', 'Unassign')} aria-label={text(`إزالة إسناد ${displayDemoPersonName(assignee.name, language)}`, `Unassign ${displayDemoPersonName(assignee.name, language)}`)} disabled={Boolean(assignmentBusy) || cannotRemoveFinalAssignee} onClick={() => void removeAssignment(assignee)} className="mt-2 inline-flex h-9 shrink-0 items-center gap-1 rounded-lg border border-rose-200 bg-white px-2 text-xs font-bold text-rose-700 hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-70"><UserMinus size={14} aria-hidden="true" />{text('إزالة', 'Remove')}</button>}
                 </div>)}
               </div> : <p className="rounded-xl border border-dashed border-slate-200 bg-white px-3 py-4 text-center text-sm text-slate-500">{text('لم يُسند البلاغ إلى أي فني حتى الآن.', 'No technician has been assigned to this ticket yet.')}</p>}
 
@@ -464,11 +463,11 @@ export default function TicketDetailsPage() {
                       {unassignedStaff.map((person) => <option key={person.id} value={person.id ?? ''}>{displayDemoPersonName(person.name, language)} — {displayRoleLabel(person.role, language)}</option>)}
                     </select>
                   </label>
-                  <button type="button" onClick={() => void assignStaff(selectedStaffId)} disabled={!selectedStaffId || Boolean(assignmentBusy)} className="mt-auto inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg bg-[#149978] px-3 text-sm font-bold text-white hover:bg-[#0e7560] disabled:cursor-not-allowed disabled:opacity-50"><UserPlus size={15} aria-hidden="true" />{assignmentBusy ? text('جارٍ الإسناد...', 'Assigning...') : text('إسناد الفني', 'Assign')}</button>
+                  <button type="button" onClick={() => void assignStaff(selectedStaffId)} disabled={!selectedStaffId || Boolean(assignmentBusy)} className="mt-auto inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg bg-[#117d64] px-3 text-sm font-bold text-white hover:bg-[#0e7560] disabled:cursor-not-allowed disabled:opacity-70"><UserPlus size={16} aria-hidden="true" />{assignmentBusy ? text('جارٍ الإسناد...', 'Assigning...') : text('إسناد الفني', 'Assign')}</button>
                 </div> : <p className="text-xs text-slate-500">{text('لا يوجد فنيون آخرون متاحون للإسناد في هذا المستشفى.', 'No other technicians are available for assignment in this hospital.')}</p>}
               </div>}
 
-              {canSelfAssign && !staffLoading && !staffError && <button type="button" onClick={() => user && void assignStaff(user.id)} disabled={Boolean(assignmentBusy)} className="mt-3 inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-lg bg-[#149978] px-3 text-sm font-bold text-white hover:bg-[#0e7560] disabled:cursor-not-allowed disabled:opacity-50"><UserPlus size={15} aria-hidden="true" />{text('إسناد البلاغ إليّ', 'Assign to me')}</button>}
+              {canSelfAssign && !staffLoading && !staffError && <button type="button" onClick={() => user && void assignStaff(user.id)} disabled={Boolean(assignmentBusy)} className="mt-3 inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-lg bg-[#117d64] px-3 text-sm font-bold text-white hover:bg-[#0e7560] disabled:cursor-not-allowed disabled:opacity-70"><UserPlus size={16} aria-hidden="true" />{text('إسناد البلاغ إليّ', 'Assign to me')}</button>}
               {user?.role === 'technician' && ticket.assignees.some((person) => person.id === user.id) && <p className="mt-3 rounded-lg bg-emerald-50 px-3 py-2 text-center text-xs font-semibold text-emerald-800">{text('أنت مسند إلى هذا البلاغ.', 'You are assigned to this ticket.')}</p>}
               {user?.role === 'technician' && !['open', 'assigned'].includes(ticket.status) && <p className="mt-3 text-xs text-slate-500">{text('يمكن للفني إسناد البلاغ إلى نفسه عندما تكون حالته مفتوحًا أو مسندًا.', 'Technicians can self-assign when the ticket status is open or assigned.')}</p>}
               {user?.role === 'technician' && cannotRemoveFinalAssignee && canSelfUnassign && <p className="mt-3 text-xs text-slate-500">{text('يجب إبقاء فني واحد على الأقل مسندًا إلى البلاغ أثناء التنفيذ أو انتظار قطع الغيار.', 'At least one technician must remain assigned while in progress or waiting for parts.')}</p>}
@@ -479,11 +478,11 @@ export default function TicketDetailsPage() {
         </Panel>
 
         <div className="xl:col-span-2">
-          <Panel title={text('سجل الصيانة المرتبط', 'Linked maintenance records')} icon={<Wrench size={18} className="text-[#149978]" aria-hidden="true" />}>
+          <Panel title={text('سجل الصيانة المرتبط', 'Linked maintenance records')} icon={<Wrench size={18} className="text-[#0e7560]" aria-hidden="true" />}>
             <div className="flex flex-col gap-3 border-b border-slate-100 pb-4 sm:flex-row sm:items-center sm:justify-between">
               <p className="text-sm leading-6 text-slate-600">{text('تظهر هنا سجلات العمل المرتبطة بهذا البلاغ وجهازه.', 'Work records linked to this ticket and its device appear here.')}</p>
               {canCreateLinkedRecord
-                ? <button type="button" onClick={() => { setMaintenanceFeedback(null); setMaintenanceModalOpen(true) }} className="inline-flex min-h-10 shrink-0 items-center justify-center gap-2 rounded-lg bg-[#149978] px-4 text-sm font-bold text-white transition hover:bg-[#0e7560] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700"><Plus size={16} aria-hidden="true" />{text('إنشاء سجل صيانة', 'Create maintenance record')}</button>
+                ? <button type="button" onClick={() => { setMaintenanceFeedback(null); setMaintenanceModalOpen(true) }} className="inline-flex min-h-10 shrink-0 items-center justify-center gap-2 rounded-lg bg-[#117d64] px-4 text-sm font-bold text-white transition hover:bg-[#0e7560] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700"><Plus size={16} aria-hidden="true" />{text('إنشاء سجل صيانة', 'Create maintenance record')}</button>
                 : createRecordUnavailableReason && <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs leading-5 text-amber-900">{createRecordUnavailableReason}</p>}
             </div>
 
@@ -502,11 +501,11 @@ export default function TicketDetailsPage() {
           </Panel>
         </div>
 
-        <Panel title={text('المرفقات', 'Attachments')} icon={<Paperclip size={18} className="text-[#149978]" aria-hidden="true" />}>
+        <Panel title={text('المرفقات', 'Attachments')} icon={<Paperclip size={18} className="text-[#0e7560]" aria-hidden="true" />}>
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <p className="text-xs text-slate-500">{text(`صور JPEG أو PNG · ${ticket.attachments.length} / ٣`, `JPEG or PNG images · ${ticket.attachments.length} / 3`)}</p>
-            {canUploadTicketAttachment && <label className="inline-flex min-h-10 cursor-pointer items-center justify-center gap-2 rounded-lg bg-[#149978] px-3 text-xs font-bold text-white transition hover:bg-[#0e7560] has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-60">
-              <ImagePlus size={15} aria-hidden="true" />{attachmentBusy ? text('جارٍ رفع الصور...', 'Uploading images...') : text('إضافة صور', 'Add images')}
+            {canUploadTicketAttachment && <label className="inline-flex min-h-10 cursor-pointer items-center justify-center gap-2 rounded-lg bg-[#117d64] px-3 text-xs font-bold text-white transition hover:bg-[#0e7560] has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-60">
+              <ImagePlus size={16} aria-hidden="true" />{attachmentBusy ? text('جارٍ رفع الصور...', 'Uploading images...') : text('إضافة صور', 'Add images')}
               <input type="file" accept="image/jpeg,image/png" multiple onChange={(event) => void uploadTicketAttachments(event)} disabled={attachmentBusy || ticket.attachments.length >= 3} className="sr-only" />
             </label>}
           </div>
@@ -517,10 +516,10 @@ export default function TicketDetailsPage() {
           </li>)}</ul> : <p className="rounded-xl border border-dashed border-slate-200 px-3 py-6 text-center text-sm text-slate-500">{text('لا توجد مرفقات لهذا البلاغ.', 'No attachments for this ticket.')}</p>}
         </Panel>
 
-        <Panel title={text('سجل البلاغ', 'Ticket timeline')} icon={<Clock3 size={18} className="text-[#149978]" aria-hidden="true" />}>
+        <Panel title={text('سجل البلاغ', 'Ticket timeline')} icon={<Clock3 size={18} className="text-[#0e7560]" aria-hidden="true" />}>
           {timelineItems.length ? <ol className="space-y-0">{timelineItems.map((event, index) => <li key={`${event.at}-${event.kind}-${index}`} className="relative flex gap-3 pb-5 last:pb-0">
             {index < timelineItems.length - 1 && <span className="absolute start-[7px] top-4 h-full w-px bg-slate-200" aria-hidden="true" />}
-            <span className={`relative mt-1 h-4 w-4 shrink-0 rounded-full border-[3px] border-white ring-1 ${event.kind === 'created' ? 'bg-sky-500 ring-sky-200' : event.kind === 'assigned' ? 'bg-emerald-500 ring-emerald-200' : event.kind === 'deleted' ? 'bg-rose-500 ring-rose-200' : 'bg-[#149978] ring-emerald-200'}`} aria-hidden="true" />
+            <span className={`relative mt-1 h-4 w-4 shrink-0 rounded-full border-[3px] border-white ring-1 ${event.kind === 'created' ? 'bg-sky-500 ring-sky-200' : event.kind === 'assigned' ? 'bg-emerald-500 ring-emerald-200' : event.kind === 'deleted' ? 'bg-rose-500 ring-rose-200' : 'bg-[#117d64] ring-emerald-200'}`} aria-hidden="true" />
             <div className="min-w-0 flex-1"><div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1"><h3 className="text-sm font-extrabold text-slate-800">{getTimelineEventLabel(event.kind, language)}</h3><time dateTime={event.at} className="text-xs text-slate-500">{formatDate(event.at, language, true)}</time></div>
               <p className="mt-1 text-sm leading-6 text-slate-700">{event.kind === 'work_performed' ? displayDemoMaintenanceText(event.message, language) : displayTicketTimelineMessage(event.message, language, event.kind)}</p><div className="mt-1 flex flex-wrap gap-x-3 text-xs text-slate-500"><span>{text('الحالة:', 'Status:')} {displayTicketStatus(event.status, language)}</span>{event.actor && <span>{text('بواسطة:', 'By:')} {displayDemoPersonName(event.actor, language)}</span>}</div>
             </div>

@@ -57,7 +57,7 @@ export default function ConfirmClearModal({
             type="button"
             disabled={busy}
             onClick={onCancel}
-            className="h-10 rounded-lg border border-slate-200 px-4 text-xs font-bold text-slate-600 hover:bg-slate-50 disabled:opacity-50"
+            className="h-10 rounded-lg border border-slate-200 px-4 text-xs font-bold text-slate-600 hover:bg-slate-50 disabled:opacity-70"
           >
             {text('إلغاء', 'Cancel')}
           </button>
@@ -65,7 +65,7 @@ export default function ConfirmClearModal({
             type="button"
             disabled={busy}
             onClick={onConfirm}
-            className="h-10 rounded-lg bg-rose-700 px-4 text-xs font-bold text-white hover:bg-rose-800 disabled:opacity-50"
+            className="h-10 rounded-lg bg-rose-700 px-4 text-xs font-bold text-white hover:bg-rose-800 disabled:opacity-70"
           >
             {text('تأكيد المسح', 'Confirm clear')}
           </button>

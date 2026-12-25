@@ -1,3 +1,4 @@
+import LoadingState from '../../../components/ui/loading-state'
 import { useMemo, useState } from 'react'
 import { AlertTriangle, ClipboardList, RotateCw } from 'lucide-react'
 
@@ -48,25 +49,22 @@ function TicketsPage() {
         description={text('تابع بلاغات الأجهزة الطبية حسب حالتها وأولويتها من مكان واحد.', 'Track medical device tickets by status and priority in one place.')}
       />
 
-      <div className="flex items-center gap-2 self-start rounded-full border border-[#dcefe9] bg-[#eff9f5] px-3 py-1.5 text-xs font-bold text-[#149978]">
-        <ClipboardList size={15} aria-hidden="true" />
+      <div className="flex items-center gap-2 self-start rounded-full border border-[#dcefe9] bg-[#eff9f5] px-3 py-1.5 text-xs font-bold text-[#0e7560]">
+        <ClipboardList size={16} aria-hidden="true" />
         {text('البلاغات', 'Tickets')}
       </div>
 
       <TicketFilters value={filters} onChange={setFilters} onReset={resetFilters} />
 
       {loading && (
-        <div role="status" aria-live="polite" className="flex min-h-44 flex-col items-center justify-center rounded-2xl border border-slate-200 bg-white text-center shadow-sm shadow-slate-900/[0.03]">
-          <span className="mb-3 h-8 w-8 animate-spin rounded-full border-2 border-teal-100 border-t-teal-700" aria-hidden="true" />
-          <span className="text-sm font-semibold text-slate-600">{text('جارٍ تحميل البلاغات...', 'Loading tickets...')}</span>
-        </div>
+        <LoadingState label={text('جارٍ تحميل البلاغات...', 'Loading tickets...')} className="rounded-2xl border border-slate-200 bg-white shadow-sm shadow-slate-900/[0.03]" />
       )}
 
       {!loading && error && (
         <section role="alert" className="flex min-h-44 flex-col items-center justify-center rounded-2xl border border-rose-200 bg-rose-50/70 px-5 text-center">
-          <AlertTriangle size={25} className="mb-2 text-rose-600" aria-hidden="true" />
+          <AlertTriangle size={24} className="mb-2 text-rose-600" aria-hidden="true" />
           <p className="text-sm font-semibold text-rose-800">{error}</p>
-          <button type="button" onClick={retry} className="mt-4 inline-flex h-10 items-center gap-2 rounded-lg bg-[#149978] px-4 text-sm font-semibold text-white transition hover:bg-[#0e7560] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-2">
+          <button type="button" onClick={retry} className="mt-4 inline-flex h-10 items-center gap-2 rounded-lg bg-[#117d64] px-4 text-sm font-semibold text-white transition hover:bg-[#0e7560] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-2">
             <RotateCw size={16} aria-hidden="true" />
             {text('إعادة المحاولة', 'Retry')}
           </button>
@@ -80,7 +78,7 @@ function TicketsPage() {
           {tickets.length === 0 ? (
             <section className="rounded-2xl border border-dashed border-slate-300 bg-white px-5 py-14 text-center" aria-live="polite">
               <span className="mx-auto mb-3 grid h-12 w-12 place-items-center rounded-2xl bg-teal-50 text-teal-700">
-                <ClipboardList size={23} aria-hidden="true" />
+                <ClipboardList size={24} aria-hidden="true" />
               </span>
               <h2 className="text-base font-bold text-[#173b50]">{text('لا توجد بلاغات حتى الآن', 'No tickets yet')}</h2>
               <p className="mt-1 text-sm text-slate-500">{text('ستظهر البلاغات المتاحة لك هنا.', 'Tickets available to you will appear here.')}</p>

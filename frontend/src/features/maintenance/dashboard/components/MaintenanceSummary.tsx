@@ -25,7 +25,7 @@ function MaintenanceSummary({ total, dueToday, overdue, upcoming, isLoading, err
       value: total,
       icon: ClipboardList,
       tone: 'border-[#cdeee8] bg-[#e8f8f6]',
-      iconTone: 'bg-white text-[#149978]',
+      iconTone: 'bg-white text-[#0e7560]',
       valueTone: 'text-[#173b50]',
     },
     {
@@ -61,13 +61,13 @@ function MaintenanceSummary({ total, dueToday, overdue, upcoming, isLoading, err
     <section className="space-y-3" dir={direction} aria-labelledby="maintenance-summary-title">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p className="text-xs font-bold text-[#149978]">{text('نظرة سريعة', 'Quick overview')}</p>
+          <p className="text-xs font-bold text-[#0e7560]">{text('نظرة سريعة', 'Quick overview')}</p>
           <h2 id="maintenance-summary-title" className="mt-1 text-xl font-bold tracking-tight text-[#173b50]">{text('ملخص الصيانة', 'Maintenance summary')}</h2>
           <p className="mt-1 text-sm text-slate-500">{text('مواعيد الجداول النشطة محسوبة حسب تاريخ اليوم المحلي.', 'Active schedule dates calculated against today’s local date.')}</p>
         </div>
         <Link to="/maintenance/schedules" className="inline-flex h-9 items-center gap-2 rounded-lg border border-[#cdeee8] bg-white px-3 text-sm font-semibold text-[#173b50] transition hover:bg-[#e8f8f6] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#149978] focus-visible:ring-offset-2">
           {text('إدارة الجداول', 'Manage schedules')}
-          <ForwardArrow size={15} aria-hidden="true" />
+          <ForwardArrow size={16} aria-hidden="true" />
         </Link>
       </div>
 
@@ -84,7 +84,7 @@ function MaintenanceSummary({ total, dueToday, overdue, upcoming, isLoading, err
                 <p className="mt-1 text-xs text-slate-500">{card.description}</p>
               </div>
               <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-lg ${card.iconTone}`}>
-                <card.icon size={18} strokeWidth={1.8} aria-hidden="true" />
+                <card.icon size={18} aria-hidden="true" />
               </span>
             </div>
             <p className={`mt-3 text-3xl font-bold tabular-nums ${card.valueTone}`}>

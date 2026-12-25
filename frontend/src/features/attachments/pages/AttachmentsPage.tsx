@@ -1,3 +1,4 @@
+import LoadingState from '../../../components/ui/loading-state'
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
@@ -250,7 +251,7 @@ export default function AttachmentsPage() {
       <section aria-label={text('ملخص المرفقات', 'Attachments summary')} className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <article className="flex items-center gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm shadow-slate-900/[0.02]">
           <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-teal-50 text-teal-700">
-            <Paperclip size={19} aria-hidden="true" />
+            <Paperclip size={18} aria-hidden="true" />
           </span>
           <div>
             <p className="text-xs font-semibold text-slate-500">{text('المرفقات المعروضة', 'Shown attachments')}</p>
@@ -260,7 +261,7 @@ export default function AttachmentsPage() {
 
         <article className="flex items-center gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm shadow-slate-900/[0.02]">
           <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-sky-50 text-sky-700">
-            <Computer size={19} aria-hidden="true" />
+            <Computer size={18} aria-hidden="true" />
           </span>
           <div>
             <p className="text-xs font-semibold text-slate-500">{text('مرفقات الأجهزة', 'Device attachments')}</p>
@@ -271,7 +272,7 @@ export default function AttachmentsPage() {
         {allowMaintenance && (
           <article className="flex items-center gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm shadow-slate-900/[0.02]">
             <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-amber-50 text-amber-800">
-              <Wrench size={19} aria-hidden="true" />
+              <Wrench size={18} aria-hidden="true" />
             </span>
             <div>
               <p className="text-xs font-semibold text-slate-500">{text('مرفقات الصيانة', 'Maintenance attachments')}</p>
@@ -284,7 +285,7 @@ export default function AttachmentsPage() {
 
         <article className="flex items-center gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm shadow-slate-900/[0.02]">
           <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-emerald-50 text-emerald-700">
-            <ClipboardCheck size={19} aria-hidden="true" />
+            <ClipboardCheck size={18} aria-hidden="true" />
           </span>
           <div>
             <p className="text-xs font-semibold text-slate-500">{text('صور البلاغات', 'Ticket images')}</p>
@@ -354,18 +355,18 @@ export default function AttachmentsPage() {
           </label>
 
           <label
-            className={`inline-flex h-10 items-center justify-center gap-2 rounded-lg px-4 text-xs font-bold text-white transition ${
+            className={`inline-flex h-10 items-center justify-center gap-2 rounded-lg px-4 text-xs font-bold transition ${
               !selectedParent ||
               uploading ||
               selectedParent.current_count >= selectedParent.max_count
-                ? 'cursor-not-allowed bg-slate-300'
-                : 'cursor-pointer bg-[#149978] hover:bg-[#0e7560]'
+                ? 'cursor-not-allowed bg-slate-100 text-slate-500'
+                : 'cursor-pointer bg-[#117d64] text-white hover:bg-[#0e7560]'
             }`}
           >
             {uploading ? (
-              <LoaderCircle size={15} className="animate-spin" aria-hidden="true" />
+              <LoaderCircle size={16} className="animate-spin" aria-hidden="true" />
             ) : (
-              <Upload size={15} aria-hidden="true" />
+              <Upload size={16} aria-hidden="true" />
             )}
             <span>{uploading ? text('جارٍ الرفع...', 'Uploading...') : text('اختيار ورفع ملف', 'Choose & upload file')}</span>
             <input
@@ -415,7 +416,7 @@ export default function AttachmentsPage() {
             {text('البحث', 'Search')}
             <span className="relative mt-1 block">
               <Search
-                size={15}
+                size={16}
                 aria-hidden="true"
                 className="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 text-slate-400"
               />
@@ -472,10 +473,7 @@ export default function AttachmentsPage() {
         </div>
 
         {loading ? (
-          <div role="status" className="flex items-center justify-center gap-2 p-10 text-sm text-slate-500">
-            <LoaderCircle size={18} className="animate-spin text-[#149978]" aria-hidden="true" />
-            <span>{text('جارٍ تحميل المرفقات...', 'Loading attachments...')}</span>
-          </div>
+          <LoadingState label={text('جارٍ تحميل المرفقات...', 'Loading attachments...')} />
         ) : error ? (
           <div role="alert" className="flex flex-wrap items-center justify-between gap-3 p-5 text-sm text-rose-800">
             <span>{error}</span>
@@ -490,7 +488,7 @@ export default function AttachmentsPage() {
           </div>
         ) : items.length === 0 ? (
           <div className="px-5 py-14 text-center">
-            <Paperclip size={28} className="mx-auto mb-2 text-slate-400" aria-hidden="true" />
+            <Paperclip size={24} className="mx-auto mb-2 text-slate-400" aria-hidden="true" />
             <p className="text-sm font-bold text-slate-700">{text('لا توجد مرفقات للعرض', 'No attachments to display')}</p>
             <p className="mt-1 text-xs text-slate-500">
               {text('يمكنك رفع مرفق جديد للأجهزة أو سجلات الصيانة أو البلاغات من الأعلى.', 'You can upload a new attachment for devices, maintenance records, or tickets above.')}
@@ -499,7 +497,7 @@ export default function AttachmentsPage() {
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[820px] text-start text-sm">
-              <thead className="bg-slate-50 text-[11px] font-bold text-slate-500">
+              <thead className="bg-slate-50 text-xs font-bold text-slate-500">
                 <tr>
                   <th className="px-4 py-3">{text('الملف', 'File')}</th>
                   <th className="px-4 py-3">{text('المصدر', 'Source')}</th>
@@ -516,14 +514,14 @@ export default function AttachmentsPage() {
                       <div className="flex items-center gap-2.5">
                         <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-slate-100 text-slate-600">
                           {item.mime_type === 'application/pdf' ? (
-                            <FileText size={15} aria-hidden="true" />
+                            <FileText size={16} aria-hidden="true" />
                           ) : (
-                            <ImageIcon size={15} aria-hidden="true" />
+                            <ImageIcon size={16} aria-hidden="true" />
                           )}
                         </span>
                         <div className="min-w-0">
                           <p className="break-all text-sm font-bold text-slate-800">{item.file_name}</p>
-                          <p dir="ltr" className="text-start text-[11px] text-slate-500">
+                          <p dir="ltr" className="text-start text-xs text-slate-500">
                             {item.mime_type}
                           </p>
                         </div>
@@ -539,7 +537,7 @@ export default function AttachmentsPage() {
                     <td className="px-4 py-3">
                       <Link
                         to={item.parent_path}
-                        className="font-bold text-[#149978] hover:underline"
+                        className="font-bold text-[#0e7560] hover:underline"
                       >
                         {displayParentLabel(item, language)}
                       </Link>
@@ -554,7 +552,7 @@ export default function AttachmentsPage() {
 
                     <td className="whitespace-nowrap px-4 py-3 text-xs text-slate-600">
                       <p>{formatDate(item.created_at, locale, text('غير محدد', 'Not set'))}</p>
-                      <p className="mt-0.5 text-[11px] text-slate-400">{displayDemoPersonName(item.uploaded_by.name, language)}</p>
+                      <p className="mt-0.5 text-xs text-slate-400">{displayDemoPersonName(item.uploaded_by.name, language)}</p>
                     </td>
 
                     <td className="px-4 py-3">
@@ -564,7 +562,7 @@ export default function AttachmentsPage() {
                           onClick={() => void openPreview(item)}
                           className="inline-flex h-8 items-center gap-1 rounded-lg border border-slate-200 px-2.5 text-xs font-bold text-[#173b50] hover:bg-slate-50"
                         >
-                          <Eye size={13} aria-hidden="true" />
+                          <Eye size={14} aria-hidden="true" />
                           <span>{text('معاينة', 'Preview')}</span>
                         </button>
                         <button
@@ -572,7 +570,7 @@ export default function AttachmentsPage() {
                           onClick={() => void handleDownload(item)}
                           className="inline-flex h-8 items-center gap-1 rounded-lg border border-slate-200 px-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50"
                         >
-                          <Download size={13} aria-hidden="true" />
+                          <Download size={14} aria-hidden="true" />
                           <span>{text('تحميل', 'Download')}</span>
                         </button>
                         {item.can_delete && (
@@ -580,9 +578,9 @@ export default function AttachmentsPage() {
                             type="button"
                             disabled={deletingId === item.id}
                             onClick={() => void handleDelete(item)}
-                            className="inline-flex h-8 items-center gap-1 rounded-lg border border-rose-200 px-2.5 text-xs font-bold text-rose-700 hover:bg-rose-50 disabled:opacity-50"
+                            className="inline-flex h-8 items-center gap-1 rounded-lg border border-rose-200 px-2.5 text-xs font-bold text-rose-700 hover:bg-rose-50 disabled:opacity-70"
                           >
-                            <Trash2 size={13} aria-hidden="true" />
+                            <Trash2 size={14} aria-hidden="true" />
                             <span>{text('حذف', 'Delete')}</span>
                           </button>
                         )}

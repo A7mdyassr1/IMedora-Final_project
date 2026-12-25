@@ -57,7 +57,7 @@ function ReportDetailsModal({
       >
         <header className="flex items-start justify-between gap-3 border-b border-slate-100 pb-4">
           <div>
-            <span className="rounded-full bg-teal-50 px-2.5 py-0.5 text-[11px] font-bold text-[#149978]">
+            <span className="rounded-full bg-teal-50 px-2.5 py-0.5 text-xs font-bold text-[#0e7560]">
               {report.category}
             </span>
             <h2 id="report-details-title" className="mt-2 text-lg font-extrabold text-[#173b50]">
@@ -118,9 +118,9 @@ function ReportDetailsModal({
             type="button"
             disabled={report.csv_rows.length === 0}
             onClick={() => onExportCsv(report)}
-            className="inline-flex h-10 items-center gap-2 rounded-lg bg-[#149978] px-4 text-xs font-bold text-white transition hover:bg-[#0e7560] disabled:cursor-not-allowed disabled:opacity-50"
+            className="inline-flex h-10 items-center gap-2 rounded-lg bg-[#117d64] px-4 text-xs font-bold text-white transition hover:bg-[#0e7560] disabled:cursor-not-allowed disabled:opacity-70"
           >
-            <Download size={15} aria-hidden="true" />
+            <Download size={16} aria-hidden="true" />
             <span>{text('تصدير بيانات التقرير (CSV)', 'Export report data (CSV)')}</span>
           </button>
 
@@ -155,7 +155,7 @@ export default function ReportsTable({ reports }: { reports: AnalyticsReportSumm
       >
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-4 py-4 sm:px-5">
           <div className="flex items-center gap-2.5">
-            <span className="grid h-9 w-9 place-items-center rounded-xl bg-teal-50 text-[#149978]">
+            <span className="grid h-9 w-9 place-items-center rounded-xl bg-teal-50 text-[#0e7560]">
               <FileSpreadsheet size={18} aria-hidden="true" />
             </span>
             <div>
@@ -172,7 +172,7 @@ export default function ReportsTable({ reports }: { reports: AnalyticsReportSumm
 
         <div className="hidden overflow-x-auto lg:block">
           <table className="w-full min-w-[920px] text-start text-sm">
-            <thead className="bg-slate-50 text-[11px] font-bold text-slate-500">
+            <thead className="bg-slate-50 text-xs font-bold text-slate-500">
               <tr>
                 <th className="px-4 py-3">{text('اسم التقرير', 'Report name')}</th>
                 <th className="px-4 py-3">{text('التصنيف', 'Category')}</th>
@@ -207,16 +207,16 @@ export default function ReportsTable({ reports }: { reports: AnalyticsReportSumm
                         onClick={() => setSelectedReport(report)}
                         className="inline-flex h-8 items-center gap-1 rounded-lg border border-slate-200 px-2.5 text-xs font-bold text-[#173b50] hover:bg-slate-50"
                       >
-                        <Eye size={13} aria-hidden="true" />
+                        <Eye size={14} aria-hidden="true" />
                         <span>{text('عرض التفاصيل', 'View details')}</span>
                       </button>
                       <button
                         type="button"
                         disabled={report.csv_rows.length === 0}
                         onClick={() => handleExportCsv(report)}
-                        className="inline-flex h-8 items-center gap-1 rounded-lg bg-[#149978] px-2.5 text-xs font-bold text-white transition hover:bg-[#0e7560] disabled:cursor-not-allowed disabled:opacity-45"
+                        className="inline-flex h-8 items-center gap-1 rounded-lg bg-[#117d64] px-2.5 text-xs font-bold text-white transition hover:bg-[#0e7560] disabled:cursor-not-allowed disabled:opacity-70"
                       >
-                        <Download size={13} aria-hidden="true" />
+                        <Download size={14} aria-hidden="true" />
                         <span>CSV</span>
                       </button>
                     </div>
@@ -232,12 +232,12 @@ export default function ReportsTable({ reports }: { reports: AnalyticsReportSumm
             <li key={report.id} className="rounded-xl border border-slate-200 p-4">
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <h3 className="text-sm font-extrabold text-[#173b50]">{report.name}</h3>
-                <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-bold text-slate-700">
+                <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-bold text-slate-700">
                   {report.category}
                 </span>
               </div>
               <p className="mt-2 text-xs leading-5 text-slate-600">{report.summary}</p>
-              <dl className="mt-3 grid grid-cols-2 gap-2 text-[11px] text-slate-500">
+              <dl className="mt-3 grid grid-cols-2 gap-2 text-xs text-slate-500">
                 <div>
                   <dt className="font-semibold">{text('النطاق', 'Range')}</dt>
                   <dd className="mt-0.5 text-slate-700">{report.date_range_label}</dd>
@@ -260,7 +260,7 @@ export default function ReportsTable({ reports }: { reports: AnalyticsReportSumm
                   type="button"
                   disabled={report.csv_rows.length === 0}
                   onClick={() => handleExportCsv(report)}
-                  className="inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-lg bg-[#149978] px-3 text-xs font-bold text-white disabled:opacity-45"
+                  className="inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-lg bg-[#117d64] px-3 text-xs font-bold text-white disabled:opacity-70"
                 >
                   <Download size={14} aria-hidden="true" />
                   <span>{text('تصدير CSV', 'Export CSV')}</span>

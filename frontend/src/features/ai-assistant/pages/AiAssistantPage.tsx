@@ -127,7 +127,7 @@ export default function AiAssistantPage() {
           aria-live="polite"
           className="flex min-h-0 flex-1 flex-col items-center justify-center bg-white text-center"
         >
-          <LoaderCircle size={24} className="mb-3 animate-spin text-[#149978]" aria-hidden="true" />
+          <LoaderCircle size={24} className="mb-3 animate-spin text-[#0e7560]" aria-hidden="true" />
           <span className="text-sm font-semibold text-slate-600">{text('جارٍ تحميل سجل المحادثات...', 'Loading conversation history...')}</span>
         </div>
       ) : loadError ? (
@@ -139,9 +139,9 @@ export default function AiAssistantPage() {
           <button
             type="button"
             onClick={retryLoad}
-            className="mt-4 inline-flex h-10 items-center gap-2 rounded-lg bg-[#149978] px-4 text-sm font-semibold text-white hover:bg-[#0e7560]"
+            className="mt-4 inline-flex h-10 items-center gap-2 rounded-lg bg-[#117d64] px-4 text-sm font-semibold text-white hover:bg-[#0e7560]"
           >
-            <RotateCw size={15} aria-hidden="true" />
+            <RotateCw size={16} aria-hidden="true" />
             <span>{text('إعادة المحاولة', 'Retry')}</span>
           </button>
         </section>
@@ -177,7 +177,7 @@ export default function AiAssistantPage() {
                   onClick={() => setMobileHistoryOpen(true)}
                   title={text('فتح سجل المحادثات', 'Open conversation history')}
                   aria-label={text('فتح سجل المحادثات', 'Open conversation history')}
-                  className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-slate-500 transition hover:bg-slate-100 hover:text-[#149978] lg:hidden"
+                  className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-slate-500 transition hover:bg-slate-100 hover:text-[#0e7560] lg:hidden"
                 >
                   <Menu size={18} aria-hidden="true" />
                 </button>
@@ -189,7 +189,7 @@ export default function AiAssistantPage() {
                 type="button"
                 disabled={sending || messages.length === 0}
                 onClick={() => setClearModalOpen(true)}
-                className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg px-2.5 text-xs font-semibold text-slate-500 transition hover:bg-slate-100 hover:text-slate-800 disabled:cursor-not-allowed disabled:opacity-40"
+                className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg px-2.5 text-xs font-semibold text-slate-500 transition hover:bg-slate-100 hover:text-slate-800 disabled:cursor-not-allowed disabled:opacity-70"
               >
                 <Eraser size={14} aria-hidden="true" />
                 <span>{text('مسح المحادثة', 'Clear chat')}</span>
@@ -218,7 +218,7 @@ export default function AiAssistantPage() {
                   aria-live="polite"
                   className="flex items-center gap-2 px-2 py-2 text-xs font-semibold text-slate-600"
                 >
-                  <LoaderCircle size={15} className="animate-spin text-[#149978]" aria-hidden="true" />
+                  <LoaderCircle size={16} className="animate-spin text-[#0e7560]" aria-hidden="true" />
                   <span>{text('جارٍ إعداد الإجابة والتحقق منها، وقد يستغرق ذلك نصف دقيقة...', 'Preparing and checking the answer; this can take half a minute...')}</span>
                 </div>
               )}
@@ -235,7 +235,7 @@ export default function AiAssistantPage() {
                       onClick={() => void retryLastPrompt()}
                       className="inline-flex items-center gap-1 rounded-lg bg-rose-700 px-3 py-1.5 font-bold text-white hover:bg-rose-800"
                     >
-                      <RotateCw size={13} aria-hidden="true" />
+                      <RotateCw size={14} aria-hidden="true" />
                       <span>{text('إعادة المحاولة', 'Retry')}</span>
                     </button>
                   )}
@@ -247,9 +247,9 @@ export default function AiAssistantPage() {
             <div className="w-full shrink-0 px-3 pb-2 sm:px-5">
               <p
                 role="note"
-                className="mx-auto mb-2 flex max-w-3xl items-center justify-center gap-1.5 text-center text-[10px] leading-4 text-slate-400"
+                className="mx-auto mb-2 flex max-w-3xl items-center justify-center gap-1.5 text-center text-[11px] leading-4 text-slate-400"
               >
-                <Info size={12} className="shrink-0 text-[#149978]" aria-hidden="true" />
+                <Info size={14} className="shrink-0 text-[#0e7560]" aria-hidden="true" />
                 <span>
                   {text(
                     'قد تحتوي إجابات الذكاء الاصطناعي على أخطاء. راجعها قبل التصرف، وهي ليست نصيحة طبية.',
@@ -269,13 +269,13 @@ export default function AiAssistantPage() {
                   disabled={sending}
                   placeholder={text('اكتب سؤالك...', 'Message IMedora...')}
                   aria-label={text('اكتب سؤالك للمساعد', 'Type your question for the assistant')}
-                  className="h-11 min-w-0 flex-1 rounded-2xl bg-transparent px-3 text-sm text-slate-800 outline-none placeholder:text-slate-400 focus:ring-0 disabled:opacity-60"
+                  className="h-11 min-w-0 flex-1 rounded-2xl bg-transparent px-3 text-sm text-slate-800 outline-none placeholder:text-slate-400 focus:ring-0 disabled:opacity-70"
                 />
                 <button
                   type="submit"
                   disabled={sending || !input.trim()}
                   aria-label={text('إرسال السؤال', 'Send question')}
-                  className="inline-flex h-10 items-center gap-2 rounded-full bg-[#149978] px-3.5 text-xs font-bold text-white transition hover:bg-[#0e7560] disabled:cursor-not-allowed disabled:opacity-50"
+                  className="inline-flex h-10 items-center gap-2 rounded-full bg-[#117d64] px-3.5 text-xs font-bold text-white transition hover:bg-[#0e7560] disabled:cursor-not-allowed disabled:opacity-70"
                 >
                   <Send size={16} aria-hidden="true" />
                   <span className="hidden sm:inline">{text('إرسال', 'Send')}</span>

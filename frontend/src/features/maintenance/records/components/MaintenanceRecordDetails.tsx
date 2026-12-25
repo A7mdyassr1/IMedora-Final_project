@@ -1,5 +1,6 @@
+import LoadingState from '../../../../components/ui/loading-state'
 import { useState } from 'react'
-import { CalendarDays, ClipboardList, LoaderCircle, Ticket, Wrench, X } from 'lucide-react'
+import { CalendarDays, ClipboardList, Ticket, Wrench, X } from 'lucide-react'
 
 import type { MaintenancePartStock, MaintenanceRecordResponse } from '../../../../types/maintenance.types'
 import { useAuth } from '../../../auth/context/AuthContext'
@@ -86,14 +87,14 @@ function MaintenanceRecordDetails({ record, loading, error, canCorrect, canAddPa
       <section role="dialog" aria-modal="true" aria-labelledby="record-details-title" className="max-h-[92dvh] w-full overflow-y-auto rounded-t-2xl bg-white shadow-xl sm:max-w-2xl sm:rounded-2xl">
         <div className="sticky top-0 z-10 flex items-start justify-between gap-4 border-b border-slate-100 bg-white px-5 py-4 sm:px-6">
           <div>
-            <p className="text-xs font-semibold text-[#149978]">{text('سجل صيانة', 'Maintenance record')}</p>
+            <p className="text-xs font-semibold text-[#0e7560]">{text('سجل صيانة', 'Maintenance record')}</p>
             <h2 id="record-details-title" className="mt-1 text-lg font-bold text-[#173b50]">{text('تفاصيل الصيانة المنفذة', 'Maintenance execution details')}</h2>
           </div>
           <button type="button" onClick={onClose} aria-label={text('إغلاق التفاصيل', 'Close details')} className="grid h-9 w-9 place-items-center rounded-lg text-slate-500 hover:bg-slate-100"><X size={18} aria-hidden="true" /></button>
         </div>
 
         {loading ? (
-          <div role="status" className="flex items-center justify-center gap-2 p-10 text-sm text-slate-500"><LoaderCircle className="h-4 w-4 animate-spin text-[#149978]" /> {text('جارٍ تحميل التفاصيل...', 'Loading details...')}</div>
+          <LoadingState label={text('جارٍ تحميل التفاصيل...', 'Loading details...')} />
         ) : error ? (
           <div className="m-5 rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700"><p role="alert">{text('تعذر تحميل تفاصيل السجل.', 'Could not load record details.')}</p>{onRetry && <button type="button" onClick={onRetry} className="mt-2 font-semibold text-rose-800 underline">{t('retry')}</button>}</div>
         ) : record ? (
@@ -103,8 +104,8 @@ function MaintenanceRecordDetails({ record, loading, error, canCorrect, canAddPa
               <Detail label={t('departmentColumn')} value={displayDepartmentName(record.device.department_name, language)} />
               <Detail label={t('maintenanceTypeColumn')} value={displayMaintenanceType(record.maintenance_type.name, language)} />
               <Detail label={text('منفذ الصيانة', 'Performed by')} value={`${displayDemoPersonName(record.performed_by.name, language)} · ${displayRoleLabel(record.performed_by.role, language)}`} />
-              <Detail label={text('تاريخ التنفيذ', 'Execution date')} value={formatDate(record.performed_at)} icon={<CalendarDays size={15} aria-hidden="true" />} />
-              <Detail label={text('مرجع الجدول', 'Schedule reference')} value={record.schedule_id ?? text('غير مرتبط بجدول', 'Not linked to a schedule')} icon={<ClipboardList size={15} aria-hidden="true" />} />
+              <Detail label={text('تاريخ التنفيذ', 'Execution date')} value={formatDate(record.performed_at)} icon={<CalendarDays size={16} aria-hidden="true" />} />
+              <Detail label={text('مرجع الجدول', 'Schedule reference')} value={record.schedule_id ?? text('غير مرتبط بجدول', 'Not linked to a schedule')} icon={<ClipboardList size={16} aria-hidden="true" />} />
             </div>
 
             <RecordText label={text('العمل المنفذ', 'Work performed')} value={displayDemoMaintenanceText(record.description, language)} emptyLabel={text('غير مسجل', 'Not recorded')} />
@@ -118,7 +119,7 @@ function MaintenanceRecordDetails({ record, loading, error, canCorrect, canAddPa
 
             <section>
               <div className="mb-2 flex items-center gap-2">
-                <Wrench size={16} className="text-[#149978]" aria-hidden="true" />
+                <Wrench size={16} className="text-[#0e7560]" aria-hidden="true" />
                 <h3 className="text-sm font-bold text-[#173b50]">{text('قطع الغيار المستخدمة', 'Spare parts used')}</h3>
               </div>
               {record.parts.length === 0 ? (
@@ -140,8 +141,8 @@ function MaintenanceRecordDetails({ record, loading, error, canCorrect, canAddPa
                     <div key={part.id} className="flex flex-wrap items-center gap-2 rounded-lg border border-slate-100 p-2">
                       <span className="min-w-32 flex-1 text-xs text-slate-600">{partName} · {text('الحالي', 'Current')} {part.quantity}</span>
                       <input aria-label={text(`الكمية الجديدة لـ ${partName}`, `New quantity for ${partName}`)} type="number" min="1" max="100000" value={partQuantities[part.part.id] ?? String(part.quantity)} onChange={(event) => setPartQuantities((current) => ({ ...current, [part.part.id]: event.target.value }))} className="h-9 w-24 rounded-lg border border-slate-200 px-2 text-sm" />
-                      <button type="button" disabled={partBusy || !onUpdatePart} onClick={() => { if (onUpdatePart) void performPartAction(() => onUpdatePart(part.part.id, Number(partQuantities[part.part.id] ?? part.quantity)), text('تم تحديث كمية القطعة.', 'Part quantity updated.')) }} className="h-9 rounded-lg border border-slate-200 px-3 text-xs font-semibold text-slate-700 disabled:opacity-50">{text('تحديث', 'Update')}</button>
-                      <button type="button" disabled={partBusy || !onRemovePart} onClick={() => { if (onRemovePart) void performPartAction(() => onRemovePart(part.part.id), text('تمت إزالة القطعة وإرجاعها للمخزون.', 'Part removed and returned to stock.')) }} className="h-9 rounded-lg border border-rose-200 px-3 text-xs font-semibold text-rose-700 disabled:opacity-50">{text('إزالة', 'Remove')}</button>
+                      <button type="button" disabled={partBusy || !onUpdatePart} onClick={() => { if (onUpdatePart) void performPartAction(() => onUpdatePart(part.part.id, Number(partQuantities[part.part.id] ?? part.quantity)), text('تم تحديث كمية القطعة.', 'Part quantity updated.')) }} className="h-9 rounded-lg border border-slate-200 px-3 text-xs font-semibold text-slate-700 disabled:opacity-70">{text('تحديث', 'Update')}</button>
+                      <button type="button" disabled={partBusy || !onRemovePart} onClick={() => { if (onRemovePart) void performPartAction(() => onRemovePart(part.part.id), text('تمت إزالة القطعة وإرجاعها للمخزون.', 'Part removed and returned to stock.')) }} className="h-9 rounded-lg border border-rose-200 px-3 text-xs font-semibold text-rose-700 disabled:opacity-70">{text('إزالة', 'Remove')}</button>
                     </div>
                   )
                 })}
@@ -157,19 +158,19 @@ function MaintenanceRecordDetails({ record, loading, error, canCorrect, canAddPa
                   </select>
                 </label>
                 <label className="text-xs font-semibold text-slate-600">{text('الكمية', 'Quantity')}<input required type="number" min="1" max="100000" value={partQuantity} onChange={(event) => setPartQuantity(event.target.value)} className="mt-1 block h-9 w-24 rounded-lg border border-slate-200 px-2 text-sm" /></label>
-                <button type="submit" disabled={partBusy || !partId} className="h-9 rounded-lg bg-[#149978] px-3 text-xs font-semibold text-white disabled:opacity-50">{text('إضافة قطعة', 'Add part')}</button>
+                <button type="submit" disabled={partBusy || !partId} className="h-9 rounded-lg bg-[#117d64] px-3 text-xs font-semibold text-white disabled:opacity-70">{text('إضافة قطعة', 'Add part')}</button>
               </form>}
               {partError && <p role="alert" className="mt-2 rounded-lg bg-rose-50 p-2 text-xs text-rose-700">{partError}</p>}
               {partSuccess && <p role="status" className="mt-2 rounded-lg bg-emerald-50 p-2 text-xs text-emerald-700">{partSuccess}</p>}
             </section>
 
             <section className="rounded-lg border border-slate-200 px-3 py-3">
-              <div className="flex items-center gap-2 text-sm font-semibold text-[#173b50]"><Ticket size={16} className="text-[#149978]" aria-hidden="true" />{text('التذكرة المرتبطة', 'Linked ticket')}</div>
+              <div className="flex items-center gap-2 text-sm font-semibold text-[#173b50]"><Ticket size={16} className="text-[#0e7560]" aria-hidden="true" />{text('التذكرة المرتبطة', 'Linked ticket')}</div>
               <p className="mt-1 text-sm text-slate-600">{record.ticket_number ?? (record.ticket_id ? text(`معرّف التذكرة: ${record.ticket_id}`, `Ticket ID: ${record.ticket_id}`) : text('لا توجد تذكرة مرتبطة.', 'No linked ticket.'))}</p>
             </section>
 
             <div className="flex flex-col-reverse gap-2 border-t border-slate-100 pt-4 sm:flex-row sm:justify-between">
-              {canCorrect ? <button type="button" onClick={() => onEdit(record)} className="h-10 rounded-lg bg-[#149978] px-4 text-sm font-semibold text-white transition hover:bg-[#117d64]">{text('تعديل السجل', 'Edit record')}</button> : <span />}
+              {canCorrect ? <button type="button" onClick={() => onEdit(record)} className="h-10 rounded-lg bg-[#117d64] px-4 text-sm font-semibold text-white transition hover:bg-[#0e7560]">{text('تعديل السجل', 'Edit record')}</button> : <span />}
               <button type="button" onClick={onClose} className="h-10 rounded-lg border border-slate-200 px-4 text-sm font-semibold text-slate-600 hover:bg-slate-50">{text('إغلاق', 'Close')}</button>
             </div>
           </div>

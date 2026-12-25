@@ -1,3 +1,4 @@
+import LoadingState from '../../../components/ui/loading-state'
 import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import {
@@ -15,7 +16,6 @@ import {
   Wrench,
   ChevronLeft,
   ChevronRight,
-  LoaderCircle,
   Eye,
   ClipboardCheck,
   ShieldCheck,
@@ -93,7 +93,7 @@ function InfoItem({
     <div className="flex min-w-0 items-start gap-3 py-3">
       {Icon && (
         <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-teal-50 text-teal-700">
-          <Icon size={17} />
+          <Icon size={18} />
         </div>
       )}
       <div className="min-w-0">
@@ -343,9 +343,8 @@ function DeviceProfilePage() {
 
   if (deviceId && isLoading) {
     return (
-      <main dir={direction} className="py-20 text-center">
-        <div className="mx-auto mb-3 h-8 w-8 animate-spin rounded-full border-2 border-teal-100 border-t-teal-700" />
-        <p className="text-sm text-slate-500">{text('جارٍ تحميل بيانات الجهاز...', 'Loading device details...')}</p>
+      <main dir={direction}>
+        <LoadingState variant="page" label={text('جارٍ تحميل بيانات الجهاز...', 'Loading device details...')} />
       </main>
     )
   }
@@ -358,7 +357,7 @@ function DeviceProfilePage() {
           onClick={() => navigate('/devices')}
           className="flex items-center gap-2 text-sm font-semibold text-teal-700"
         >
-          <BackArrow size={17} />
+          <BackArrow size={18} />
           {text('العودة للأجهزة', 'Back to devices')}
         </button>
 
@@ -377,7 +376,7 @@ function DeviceProfilePage() {
           onClick={() => navigate('/devices', { replace: true })}
           className="flex items-center gap-2 text-sm font-semibold text-teal-700"
         >
-          <BackArrow size={17} />
+          <BackArrow size={18} />
           {text('العودة إلى الأجهزة', 'Back to devices')}
         </button>
         <div role="alert" className="rounded-2xl border border-rose-200 bg-rose-50 p-6 text-sm text-rose-700">
@@ -398,7 +397,7 @@ function DeviceProfilePage() {
         onClick={() => navigate('/devices')}
         className="flex items-center gap-2 text-sm font-semibold text-slate-500 transition hover:text-teal-700"
       >
-        <BackArrow size={17} />
+        <BackArrow size={18} />
         {text('العودة إلى الأجهزة', 'Back to devices')}
       </button>
 
@@ -450,8 +449,8 @@ function DeviceProfilePage() {
           <h2 id="archive-title" className="text-lg font-bold text-slate-900">{text('تأكيد أرشفة الجهاز', 'Confirm device archival')}</h2>
           <p className="mt-2 text-sm leading-6 text-slate-600">{text('ستزيل الأرشفة الجهاز من قائمة الأجهزة النشطة مع الاحتفاظ بسجله وبياناته. يمكن للمسؤولين عرضه ضمن الأجهزة المؤرشفة.', 'Archiving removes the device from the active devices list while preserving its history and records. Administrators can view it under archived devices.')}</p>
           <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-start">
-            <button type="button" disabled={archiving} onClick={() => setConfirmArchive(false)} className="h-10 rounded-lg border border-slate-200 px-4 text-sm font-semibold text-slate-600 disabled:opacity-60">{t('cancel')}</button>
-            <button type="button" disabled={archiving} onClick={() => void archiveDevice()} className="h-10 rounded-lg bg-rose-700 px-4 text-sm font-semibold text-white disabled:opacity-60">{archiving ? text('جارٍ الأرشفة...', 'Archiving...') : text('تأكيد الأرشفة', 'Confirm archive')}</button>
+            <button type="button" disabled={archiving} onClick={() => setConfirmArchive(false)} className="h-10 rounded-lg border border-slate-200 px-4 text-sm font-semibold text-slate-600 disabled:opacity-70">{t('cancel')}</button>
+            <button type="button" disabled={archiving} onClick={() => void archiveDevice()} className="h-10 rounded-lg bg-rose-700 px-4 text-sm font-semibold text-white disabled:opacity-70">{archiving ? text('جارٍ الأرشفة...', 'Archiving...') : text('تأكيد الأرشفة', 'Confirm archive')}</button>
           </div>
         </section>
       </div>}
@@ -460,7 +459,7 @@ function DeviceProfilePage() {
       <section className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <div className="rounded-2xl border border-slate-200 bg-white p-4">
           <div className="flex items-center gap-2 text-slate-400">
-            <Activity size={17} />
+            <Activity size={18} />
             <span className="text-xs">{text('حالة التشغيل', 'Operational status')}</span>
           </div>
           <p className="mt-3 font-bold text-slate-800">
@@ -470,7 +469,7 @@ function DeviceProfilePage() {
 
         <div className="rounded-2xl border border-slate-200 bg-white p-4">
           <div className="flex items-center gap-2 text-slate-400">
-            <ShieldAlert size={17} />
+            <ShieldAlert size={18} />
             <span className="text-xs">{text('مستوى الأهمية', 'Criticality')}</span>
           </div>
           <p className="mt-3 font-bold text-slate-800">
@@ -480,7 +479,7 @@ function DeviceProfilePage() {
 
         <div className="rounded-2xl border border-slate-200 bg-white p-4">
           <div className="flex items-center gap-2 text-slate-400">
-            <Wrench size={17} />
+            <Wrench size={18} />
             <span className="text-xs">{text('مستوى الخطورة', 'Risk level')}</span>
           </div>
           <p className="mt-3 font-bold text-slate-800">
@@ -492,10 +491,10 @@ function DeviceProfilePage() {
       </section>
 
       {user && ['admin', 'biomedical_engineer', 'technician'].includes(user.role) && <section className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm shadow-slate-900/[0.03] sm:flex-row sm:items-center sm:justify-between sm:p-5">
-        <div className="flex min-w-0 items-start gap-3"><span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-teal-50 text-teal-800"><ShieldCheck size={19} aria-hidden="true" /></span><div><h2 className="font-bold text-[#173b50]">{text('تقييمات مخاطر الجهاز', 'Device risk assessments')}</h2><p className="mt-1 text-xs leading-5 text-slate-500">{text('عرض سجل التقييمات المرتبط بهذا الجهاز ومستوى الخطورة الحالي.', 'View risk assessment history and the current risk level for this device.')}</p></div></div>
+        <div className="flex min-w-0 items-start gap-3"><span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-teal-50 text-teal-800"><ShieldCheck size={18} aria-hidden="true" /></span><div><h2 className="font-bold text-[#173b50]">{text('تقييمات مخاطر الجهاز', 'Device risk assessments')}</h2><p className="mt-1 text-xs leading-5 text-slate-500">{text('عرض سجل التقييمات المرتبط بهذا الجهاز ومستوى الخطورة الحالي.', 'View risk assessment history and the current risk level for this device.')}</p></div></div>
         <div className="flex flex-col gap-2 sm:flex-row">
           <Link to={`/risk-management/devices/${encodeURIComponent(device.id)}`} className="inline-flex min-h-10 items-center justify-center rounded-lg border border-slate-200 px-3 text-xs font-bold text-[#173b50] hover:bg-slate-50">{text('عرض سجل المخاطر', 'View risk history')}</Link>
-          {canManageDevices && !device.is_archived && <Link to={`/risk-management/assessments/new?deviceId=${encodeURIComponent(device.id)}`} className="inline-flex min-h-10 items-center justify-center rounded-lg bg-[#149978] px-3 text-xs font-bold text-white hover:bg-[#0e7560]">{text('تسجيل تقييم جديد', 'New assessment')}</Link>}
+          {canManageDevices && !device.is_archived && <Link to={`/risk-management/assessments/new?deviceId=${encodeURIComponent(device.id)}`} className="inline-flex min-h-10 items-center justify-center rounded-lg bg-[#117d64] px-3 text-xs font-bold text-white hover:bg-[#0e7560]">{text('تسجيل تقييم جديد', 'New assessment')}</Link>}
         </div>
       </section>}
 
@@ -503,7 +502,7 @@ function DeviceProfilePage() {
       <section className="grid grid-cols-1 gap-5 xl:grid-cols-2">
         <div className="rounded-2xl border border-slate-200 bg-white p-5">
           <div className="mb-3 flex items-center gap-2 border-b border-slate-100 pb-4">
-            <ClipboardList size={19} className="text-teal-700" />
+            <ClipboardList size={18} className="text-teal-700" />
             <h2 className="font-bold text-slate-900">{text('بيانات الجهاز', 'Device specifications')}</h2>
           </div>
 
@@ -519,7 +518,7 @@ function DeviceProfilePage() {
 
         <div className="rounded-2xl border border-slate-200 bg-white p-5">
           <div className="mb-3 flex items-center gap-2 border-b border-slate-100 pb-4">
-            <Building2 size={19} className="text-teal-700" />
+            <Building2 size={18} className="text-teal-700" />
             <h2 className="font-bold text-slate-900">{text('موقع الجهاز', 'Device location')}</h2>
           </div>
 
@@ -532,7 +531,7 @@ function DeviceProfilePage() {
 
         <div className="rounded-2xl border border-slate-200 bg-white p-5">
           <div className="mb-3 flex items-center gap-2 border-b border-slate-100 pb-4">
-            <CalendarDays size={19} className="text-teal-700" />
+            <CalendarDays size={18} className="text-teal-700" />
             <h2 className="font-bold text-slate-900">{text('التواريخ والصيانة', 'Dates and maintenance')}</h2>
           </div>
 
@@ -546,7 +545,7 @@ function DeviceProfilePage() {
 
         <div className="rounded-2xl border border-slate-200 bg-white p-5">
           <div className="mb-3 flex items-center gap-2 border-b border-slate-100 pb-4">
-            <QrCode size={19} className="text-teal-700" />
+            <QrCode size={18} className="text-teal-700" />
             <h2 className="font-bold text-slate-900">{text('رمز تعريف الجهاز', 'Device QR identifier')}</h2>
           </div>
 
@@ -581,10 +580,7 @@ function DeviceProfilePage() {
         {!canReadDeviceMaintenance ? (
           <p className="p-5 text-sm text-amber-800">{text('لا تملك صلاحية الاطلاع على سجلات الصيانة.', 'You do not have permission to view maintenance records.')}</p>
         ) : maintenanceRecordsLoading || !maintenanceRecordsMatchCurrentPage ? (
-          <div role="status" className="flex items-center justify-center gap-2 p-10 text-sm text-slate-500">
-            <LoaderCircle size={18} className="animate-spin text-teal-700" aria-hidden="true" />
-            {text('جارٍ تحميل سجل الصيانة...', 'Loading maintenance history...')}
-          </div>
+          <LoadingState label={text('جارٍ تحميل سجل الصيانة...', 'Loading maintenance history...')} />
         ) : maintenanceRecordsError ? (
           <div className="flex flex-col items-center gap-3 p-8 text-center">
             <p role="alert" className="text-sm text-rose-700">{text('تعذر تحميل سجل صيانة الجهاز.', 'Could not load device maintenance history.')}</p>
@@ -636,12 +632,12 @@ function DeviceProfilePage() {
             </div>
             {maintenanceRecordsTotalPages > 1 && (
               <div className="flex items-center justify-between border-t border-slate-100 px-4 py-3">
-                <button type="button" onClick={() => setMaintenanceHistoryPageState({ deviceId: deviceId ?? '', page: Math.max(1, maintenanceRecordsPage - 1) })} disabled={maintenanceRecordsPage <= 1 || maintenanceRecordsLoading} className="inline-flex h-8 items-center gap-1 rounded-lg border border-slate-200 px-2.5 text-xs font-semibold text-slate-600 disabled:opacity-40">
-                  <PrevChevron size={15} aria-hidden="true" />{text('السابق', 'Previous')}
+                <button type="button" onClick={() => setMaintenanceHistoryPageState({ deviceId: deviceId ?? '', page: Math.max(1, maintenanceRecordsPage - 1) })} disabled={maintenanceRecordsPage <= 1 || maintenanceRecordsLoading} className="inline-flex h-8 items-center gap-1 rounded-lg border border-slate-200 px-2.5 text-xs font-semibold text-slate-600 disabled:opacity-70">
+                  <PrevChevron size={16} aria-hidden="true" />{text('السابق', 'Previous')}
                 </button>
                 <span aria-live="polite" className="text-xs text-slate-600">{text(`صفحة ${maintenanceRecordsPage} من ${maintenanceRecordsTotalPages}`, `Page ${maintenanceRecordsPage} of ${maintenanceRecordsTotalPages}`)}</span>
-                <button type="button" onClick={() => setMaintenanceHistoryPageState({ deviceId: deviceId ?? '', page: Math.min(maintenanceRecordsTotalPages, maintenanceRecordsPage + 1) })} disabled={maintenanceRecordsPage >= maintenanceRecordsTotalPages || maintenanceRecordsLoading} className="inline-flex h-8 items-center gap-1 rounded-lg border border-slate-200 px-2.5 text-xs font-semibold text-slate-600 disabled:opacity-40">
-                  {text('التالي', 'Next')}<NextChevron size={15} aria-hidden="true" />
+                <button type="button" onClick={() => setMaintenanceHistoryPageState({ deviceId: deviceId ?? '', page: Math.min(maintenanceRecordsTotalPages, maintenanceRecordsPage + 1) })} disabled={maintenanceRecordsPage >= maintenanceRecordsTotalPages || maintenanceRecordsLoading} className="inline-flex h-8 items-center gap-1 rounded-lg border border-slate-200 px-2.5 text-xs font-semibold text-slate-600 disabled:opacity-70">
+                  {text('التالي', 'Next')}<NextChevron size={16} aria-hidden="true" />
                 </button>
               </div>
             )}
@@ -675,7 +671,7 @@ function DeviceProfilePage() {
               <p className="mt-0.5 text-xs text-slate-500">{text('أحدث البلاغات المسجلة على هذا الجهاز ضمن نطاق صلاحيتك.', 'Latest tickets recorded for this device within your scope.')}</p>
             </div>
           </div>
-          <Link to="/tickets" className="text-xs font-bold text-[#149978] hover:underline">{text('عرض كل البلاغات', 'View all tickets')}</Link>
+          <Link to="/tickets" className="text-xs font-bold text-[#0e7560] hover:underline">{text('عرض كل البلاغات', 'View all tickets')}</Link>
         </div>
         {deviceTickets.length === 0 ? (
           <p className="rounded-lg bg-slate-50 px-3 py-4 text-center text-sm text-slate-500">{text('لا توجد بلاغات مسجلة لهذا الجهاز.', 'No tickets recorded for this device.')}</p>
@@ -684,7 +680,7 @@ function DeviceProfilePage() {
             {deviceTickets.map((ticket) => (
               <li key={ticket.id} className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
                 <div className="min-w-0">
-                  <Link to={`/tickets/${encodeURIComponent(ticket.id)}`} className="font-bold text-[#173b50] hover:text-[#149978] hover:underline">
+                  <Link to={`/tickets/${encodeURIComponent(ticket.id)}`} className="font-bold text-[#173b50] hover:text-[#0e7560] hover:underline">
                     {ticket.number}
                   </Link>
                   <p className="mt-0.5 truncate text-xs text-slate-600">{displayDemoTicketText(ticket.description, language)}</p>
@@ -711,7 +707,7 @@ function DeviceProfilePage() {
               </div>
             </div>
             {canManageDevices && !device.is_archived && (
-              <Link to={`/quality-assurance/records/new?deviceId=${encodeURIComponent(device.id)}`} className="inline-flex h-9 items-center rounded-lg bg-[#149978] px-3 text-xs font-bold text-white hover:bg-[#0e7560]">
+              <Link to={`/quality-assurance/records/new?deviceId=${encodeURIComponent(device.id)}`} className="inline-flex h-9 items-center rounded-lg bg-[#117d64] px-3 text-xs font-bold text-white hover:bg-[#0e7560]">
                 {text('تسجيل فحص جديد', 'Log new check')}
               </Link>
             )}
@@ -723,7 +719,7 @@ function DeviceProfilePage() {
               {deviceQaRecords.map((qa) => (
                 <li key={qa.id} className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
                   <div className="min-w-0">
-                    <Link to={`/quality-assurance/records/${encodeURIComponent(qa.id)}`} className="font-bold text-[#173b50] hover:text-[#149978] hover:underline">
+                    <Link to={`/quality-assurance/records/${encodeURIComponent(qa.id)}`} className="font-bold text-[#173b50] hover:text-[#0e7560] hover:underline">
                       {displayQAType(qa.record_type, language)} — {formatDate(qa.performed_at, language)}
                     </Link>
                     {qa.next_due_date && <p className="mt-0.5 text-xs text-slate-500">{text('الموعد القادم:', 'Next due:')} {formatDate(qa.next_due_date, language)}</p>}

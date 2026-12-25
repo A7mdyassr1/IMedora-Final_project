@@ -1,3 +1,4 @@
+import LoadingState from '../../../components/ui/loading-state'
 import { useState } from 'react'
 import { Download, Eye, FileText, Image as ImageIcon, LoaderCircle, Paperclip, Trash2, Upload } from 'lucide-react'
 
@@ -175,7 +176,7 @@ export default function EntityAttachmentsSection({
           </div>
 
           {canUpload && (
-            <label className="inline-flex min-h-9 cursor-pointer items-center justify-center gap-1.5 rounded-lg bg-[#149978] px-3 text-xs font-bold text-white transition hover:bg-[#0e7560] has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-60">
+            <label className="inline-flex min-h-9 cursor-pointer items-center justify-center gap-1.5 rounded-lg bg-[#117d64] px-3 text-xs font-bold text-white transition hover:bg-[#0e7560] has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-60">
               {busy ? (
                 <LoaderCircle size={14} className="animate-spin" aria-hidden="true" />
               ) : (
@@ -209,10 +210,7 @@ export default function EntityAttachmentsSection({
           )}
 
           {loading ? (
-            <div role="status" className="flex items-center justify-center gap-2 py-6 text-sm text-slate-500">
-              <LoaderCircle size={16} className="animate-spin text-teal-700" aria-hidden="true" />
-              <span>{text('جارٍ تحميل المرفقات...', 'Loading attachments...')}</span>
-            </div>
+            <LoadingState label={text('جارٍ تحميل المرفقات...', 'Loading attachments...')} count={2} />
           ) : error ? (
             <div role="alert" className="flex items-center justify-between gap-2 rounded-lg bg-rose-50 p-3 text-xs text-rose-800">
               <span>{error}</span>
@@ -257,7 +255,7 @@ export default function EntityAttachmentsSection({
                         onClick={() => void openPreview(item)}
                         className="inline-flex h-8 items-center gap-1 rounded-lg border border-slate-200 px-2.5 text-xs font-bold text-[#173b50] hover:bg-slate-50"
                       >
-                        <Eye size={13} aria-hidden="true" />
+                        <Eye size={14} aria-hidden="true" />
                         <span>{text('معاينة', 'Preview')}</span>
                       </button>
                       <button
@@ -265,7 +263,7 @@ export default function EntityAttachmentsSection({
                         onClick={() => void handleDownload(item)}
                         className="inline-flex h-8 items-center gap-1 rounded-lg border border-slate-200 px-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50"
                       >
-                        <Download size={13} aria-hidden="true" />
+                        <Download size={14} aria-hidden="true" />
                         <span>{text('تحميل', 'Download')}</span>
                       </button>
                       {item.can_delete && (
@@ -273,9 +271,9 @@ export default function EntityAttachmentsSection({
                           type="button"
                           disabled={busy}
                           onClick={() => void handleDelete(item)}
-                          className="inline-flex h-8 items-center gap-1 rounded-lg border border-rose-200 px-2.5 text-xs font-bold text-rose-700 hover:bg-rose-50 disabled:opacity-50"
+                          className="inline-flex h-8 items-center gap-1 rounded-lg border border-rose-200 px-2.5 text-xs font-bold text-rose-700 hover:bg-rose-50 disabled:opacity-70"
                         >
-                          <Trash2 size={13} aria-hidden="true" />
+                          <Trash2 size={14} aria-hidden="true" />
                           <span>{text('حذف', 'Delete')}</span>
                         </button>
                       )}

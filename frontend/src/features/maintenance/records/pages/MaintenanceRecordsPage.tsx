@@ -323,7 +323,7 @@ function MaintenanceRecordsPage() {
         current={text('سجلات الصيانة', 'Maintenance records')}
         title={text('سجلات الصيانة', 'Maintenance records')}
         description={text('استعرض الأعمال المنفذة على الأجهزة الطبية، وابحث في تفاصيلها وسجّل صيانة جديدة.', 'Review work performed on medical devices, search details, and log new maintenance.')}
-        actions={canCreate && <button type="button" onClick={openCreateForm} className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-[#149978] px-4 text-sm font-semibold text-white transition hover:bg-[#117d64] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#149978] focus-visible:ring-offset-2"><Plus size={17} aria-hidden="true" />{text('تسجيل صيانة منفذة', 'Log maintenance')}</button>}
+        actions={canCreate && <button type="button" onClick={openCreateForm} className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-[#117d64] px-4 text-sm font-semibold text-white transition hover:bg-[#0e7560] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#149978] focus-visible:ring-offset-2"><Plus size={18} aria-hidden="true" />{text('تسجيل صيانة منفذة', 'Log maintenance')}</button>}
       />
 
       {successMessage && <p role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800">{successMessage}</p>}
