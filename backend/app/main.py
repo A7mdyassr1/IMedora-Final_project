@@ -66,6 +66,7 @@ def create_app() -> FastAPI:
         allow_credentials="*" not in origins,
         allow_methods=["*"],
         allow_headers=["*"],
+        expose_headers=["X-Report-Number"],  # the name of a report file
     )
 
     # One log line per request (request id, method, route template, status, duration) - never query values,

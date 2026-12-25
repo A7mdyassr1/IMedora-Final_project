@@ -8,7 +8,8 @@ import { Dialog, Notice } from './form'
 import { primaryButton, secondaryButton } from './form-styles'
 import LoadingState from './loading-state'
 
-/** Shows a PDF that needs the sign-in token. `load` runs once; what is shown, printed and saved is the same file. */
+/** Shows a PDF that needs the sign-in token. `load` runs once; what is shown, printed and saved is the same file.
+ *  A `File` keeps its own name; `fileName` names a plain blob. */
 export default function PdfDialog({ title, fileName, load, onClose }: { title: string; fileName: string; load: () => Promise<Blob>; onClose: () => void }) {
   const { language, text } = useLanguage()
   const [file, setFile] = useState<{ blob: Blob; url: string } | null>(null)
@@ -29,7 +30,7 @@ export default function PdfDialog({ title, fileName, load, onClose }: { title: s
         : !file ? <LoadingState label={text('جارٍ تجهيز الملف...', 'Preparing the file...')} count={4} />
         : <>
           <div className="mb-3 flex flex-wrap gap-2">
-            <button type="button" className={primaryButton} onClick={() => saveBlob(file.blob, fileName)}><Download size={16} aria-hidden="true" />{text('تحميل PDF', 'Download PDF')}</button>
+            <button type="button" className={primaryButton} onClick={() => saveBlob(file.blob, file.blob instanceof File ? file.blob.name : fileName)}><Download size={16} aria-hidden="true" />{text('تحميل PDF', 'Download PDF')}</button>
             <button type="button" className={secondaryButton} onClick={() => { frame.current?.contentWindow?.focus(); frame.current?.contentWindow?.print() }}><Printer size={16} aria-hidden="true" />{text('طباعة', 'Print')}</button>
           </div>
           <iframe ref={frame} src={file.url} title={title} className="h-[68dvh] w-full rounded-lg border border-slate-200 bg-slate-100" />

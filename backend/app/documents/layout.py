@@ -256,11 +256,11 @@ class Document(FPDF):
 
     def table(self, headings: Sequence[str], rows: Sequence[Sequence[Text]], widths: Sequence[float],  # type: ignore[override]
               total: Optional[Sequence[Text]] = None, size: float = 8.5, numbers: Sequence[int] = ()) -> None:
-        """Headings are repeated on every page. `numbers`: columns whose values line up at the end side."""
+        """Headings are repeated on every page. `numbers`: columns lined up on the right in both languages, so decimals stand under each other."""
         order = range(len(headings))
         if self.ar:
             order = list(reversed(order))
-        aligns = tuple({"R": "RIGHT", "L": "LEFT"}[self.other if i in numbers else self.side] for i in order)
+        aligns = tuple({"R": "RIGHT", "L": "LEFT"}["R" if i in numbers else self.side] for i in order)
 
         def cells(row: Sequence[Text]) -> List[str]:
             out = []
@@ -296,7 +296,8 @@ class Document(FPDF):
         gap, height = 4.0, 17.0
         for start in range(0, len(items), 4):
             row = items[start:start + 4]
-            width = (self.epw - gap * (len(row) - 1)) / len(row)
+            columns = min(4, len(items))  # a shorter second row keeps the same width
+            width = (self.epw - gap * (columns - 1)) / columns
             self.room(height + 3)
             top = self.get_y()
             for i, (label, value) in enumerate(row):

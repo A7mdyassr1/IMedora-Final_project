@@ -15,8 +15,8 @@ If the work stops, read this file and continue from the first step that is not "
 | 3. Maintenance companies | done | API tests, and a browser walk-through in Arabic (1440 px) and English (390 px) |
 | 4. Contracts | done | API tests, and a browser walk-through: draft, missing data, signature, company visit, amendment, every role, other hospital |
 | 5. Protocol document | done | PDF tests, every page looked at in Arabic and English, preview checked in a browser. The clause texts need a legal review |
-| 6. Branded reports | not started | |
-| 7. Demo data | not started | |
+| 6. Branded reports | done | Seven reports, PDF and Excel, Arabic and English; 15 API tests; every report type drawn and looked at; print buttons walked through in a browser (1440 and 390 px) |
+| 7. Demo data | in progress | |
 | 8. Verification and report | not started | |
 
 ## Inventory
@@ -28,6 +28,5 @@ If the work stops, read this file and continue from the first step that is not "
 | 3. Stock movements | not started |
 | 4. Totals | not started |
 | 5. Pages | not started |
-| 6. Reports | not started |
 | Demo data | not started |
 | Verification and report | not started |

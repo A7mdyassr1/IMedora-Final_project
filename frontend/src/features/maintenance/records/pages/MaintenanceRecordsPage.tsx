@@ -5,6 +5,7 @@ import { ApiError } from '../../../../services/apiClient'
 import { apiErrorText } from '../../../../locales/apiErrors'
 import type { Language } from '../../../../locales/translations'
 import PageHeader from '../../../../components/layout/PageHeader'
+import ReportButton from '../../../../components/ui/ReportButton'
 import { useAuth } from '../../../auth/context/AuthContext'
 import { deviceService } from '../../../../services/device.service'
 import { maintenanceService } from '../../../../services/maintenance.service'
@@ -327,7 +328,7 @@ function MaintenanceRecordsPage() {
         current={text('سجلات الصيانة', 'Maintenance records')}
         title={text('سجلات الصيانة', 'Maintenance records')}
         description={text('استعرض الأعمال المنفذة على الأجهزة الطبية، وابحث في تفاصيلها وسجّل صيانة جديدة.', 'Review work performed on medical devices, search details, and log new maintenance.')}
-        actions={canCreate && <button type="button" onClick={openCreateForm} className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-[#117d64] px-4 text-sm font-semibold text-white transition hover:bg-[#0e7560] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#149978] focus-visible:ring-offset-2"><Plus size={18} aria-hidden="true" />{text('تسجيل صيانة منفذة', 'Log maintenance')}</button>}
+        actions={<div className="flex flex-wrap gap-2"><ReportButton type="maintenance_records" title={text('تقرير أعمال الصيانة', 'Maintenance records report')} excel filters={{ search: filters.search.trim(), device_id: filters.deviceId, maintenance_type_id: filters.typeId, performed_by: filters.performerId, date_from: filters.performedFrom, date_to: filters.performedTo }} />{canCreate && <button type="button" onClick={openCreateForm} className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-[#117d64] px-4 text-sm font-semibold text-white transition hover:bg-[#0e7560] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#149978] focus-visible:ring-offset-2"><Plus size={18} aria-hidden="true" />{text('تسجيل صيانة منفذة', 'Log maintenance')}</button>}</div>}
       />
 
       {successMessage && <p role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800">{successMessage}</p>}

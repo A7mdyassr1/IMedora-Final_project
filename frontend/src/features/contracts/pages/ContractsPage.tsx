@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { CalendarClock, CircleCheck, FilePen, FileText, FileX, Plus, Search, Wallet } from 'lucide-react'
 
 import PageHeader from '../../../components/layout/PageHeader'
+import ReportButton from '../../../components/ui/ReportButton'
 import LoadingState from '../../../components/ui/loading-state'
 import SummaryCard from '../../../components/ui/SummaryCard'
 import { Card, EmptyState, Notice, Pager } from '../../../components/ui/form'
@@ -57,7 +58,7 @@ export default function ContractsPage() {
     <main dir={getLanguageDirection(language)} className="mx-auto min-h-full w-full max-w-[1600px] space-y-5 pb-24 text-slate-800">
       <PageHeader section={text('إدارة الصيانة', 'Maintenance')} current={text('عقود الصيانة', 'Maintenance contracts')} title={text('عقود الصيانة', 'Maintenance contracts')}
         description={text('تابع العقود والأجهزة المشمولة ومواعيد الانتهاء والزيارات المتفق عليها.', 'Follow contracts, covered devices, end dates and agreed visits.')}
-        actions={user && canManage(user.role) && <div className="flex flex-wrap gap-2"><Link to="/maintenance/contracts/template" className={secondaryButton}><FilePen size={16} aria-hidden="true" />{text('قالب البروتوكول', 'Protocol template')}</Link><Link to="/maintenance/contracts/new" className={primaryButton}><Plus size={18} aria-hidden="true" />{text('عقد جديد', 'New contract')}</Link></div>} />
+        actions={<div className="flex flex-wrap gap-2"><ReportButton type="contracts" title={text('قائمة عقود الصيانة', 'Maintenance contracts')} excel filters={{ search: query, contract_type: type, company_id: company, hospital_id: hospital, contract_status: statuses }} />{user && canManage(user.role) && <><Link to="/maintenance/contracts/template" className={secondaryButton}><FilePen size={16} aria-hidden="true" />{text('قالب البروتوكول', 'Protocol template')}</Link><Link to="/maintenance/contracts/new" className={primaryButton}><Plus size={18} aria-hidden="true" />{text('عقد جديد', 'New contract')}</Link></>}</div>} />
       <section aria-label={text('ملخص العقود', 'Contract summary')} className="grid grid-cols-2 gap-3 lg:grid-cols-5">
         {card('in_force', text('عقود سارية', 'In force'), s && s.by_status.active + s.by_status.expiring_soon, CircleCheck, 'teal')}
         {card('expiring_soon', text('تنتهي قريبًا', 'Ending soon'), s?.by_status.expiring_soon, CalendarClock, 'amber')}

@@ -155,13 +155,13 @@ class ContractRepository:
         return days or 0, total or 0
 
     def faults(self, contract: MaintenanceContract) -> list:
-        """(reported at, first visit under the contract or None, resolved at or None) for every request on a
+        """(reported at, first visit under the contract or None, resolved at or None, ticket id, device) for every request on a
         covered device reported while the contract was in force."""
         t, r = MaintenanceTicket, MaintenanceRecord
         first = (select(func.min(r.performed_at)).where(r.ticket_id == t.id, r.contract_id == contract.id)
                  .correlate(t).scalar_subquery())
         devices = select(ContractDevice.device_id).where(ContractDevice.contract_id == contract.id)
-        stmt = select(t.created_at, first, t.resolved_at).where(
+        stmt = select(t.created_at, first, t.resolved_at, t.id, Device).join(Device, Device.id == t.device_id).order_by(t.created_at).where(
             t.device_id.in_(devices), t.deleted_at.is_(None), t.status != "cancelled",
             cast(t.created_at, Date).between(contract.start_date, contract.end_date))
         if contract.cancelled_at is not None:

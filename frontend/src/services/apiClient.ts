@@ -99,6 +99,14 @@ export async function apiBlob(path: string): Promise<Blob> {
   return (await send(path, { headers: { Accept: '*/*' } })).blob()
 }
 
+/** A file made on request (a report). It is named after its number. */
+export async function apiFile(path: string, body: unknown): Promise<File> {
+  const response = await send(path, { method: 'POST', body: JSON.stringify(body), headers: { Accept: '*/*' } })
+  const blob = await response.blob()
+  const name = `${response.headers.get('X-Report-Number') ?? 'report'}.${blob.type.includes('pdf') ? 'pdf' : 'xlsx'}`
+  return new File([blob], name, { type: blob.type })
+}
+
 export const MAX_PAGE_SIZE = 100
 
 /** Every item of a paginated list. */

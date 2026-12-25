@@ -13,13 +13,15 @@ from dataclasses import dataclass
 from datetime import date, datetime
 from typing import List, Optional, Tuple
 
-from sqlalchemy import Date, cast, func, select
+from sqlalchemy import Date, String, cast, func, or_, select
 from sqlalchemy.orm import Session
 
 from app.core.access import AccessScope
 from app.models.device import Device
 from app.models.maintenance import MaintenanceRecord, MaintenanceSchedule, MaintenanceType
+from app.models.user import User
 from app.repositories.pagination import paginate
+from app.utils.ticket_number import id_prefix
 
 RECORD_SORT = {"performed_at": MaintenanceRecord.performed_at, "created_at": MaintenanceRecord.created_at}
 SCHEDULE_SORT = {"next_due_date": MaintenanceSchedule.next_due_date, "created_at": MaintenanceSchedule.created_at,
@@ -39,6 +41,7 @@ class RecordFilters:
     company_id: Optional[uuid.UUID] = None
     performed_from: Optional[datetime] = None   # inclusive
     performed_to: Optional[datetime] = None     # exclusive
+    search: Optional[str] = None                # reports: device, type, person, description or ticket number
 
 
 @dataclass
@@ -51,6 +54,20 @@ class ScheduleFilters:
     include_archived_devices: bool = False
     due_before: Optional[date] = None           # inclusive
     overdue: bool = False                       # next_due_date before today (database date)
+    due: Optional[str] = None                   # reports: upcoming (after today) | due_today
+    active: Optional[bool] = None               # reports: only active / only inactive
+    search: Optional[str] = None                # reports: device name or code
+
+
+def _devices_named(term: str):
+    return select(Device.id).where(or_(Device.name.icontains(term, autoescape=True), Device.device_code.icontains(term, autoescape=True)))
+
+
+def _types_named(term: str):
+    """Types are shown translated: the Arabic or English words find them as well as the stored name."""
+    from app.documents.labels import MAINTENANCE_TYPE
+    codes = [code for code, words in MAINTENANCE_TYPE.items() if any(term.casefold() in w.casefold() for w in words)]
+    return select(MaintenanceType.id).where(or_(MaintenanceType.name.icontains(term, autoescape=True), MaintenanceType.name.in_(codes)))
 
 
 def _scoped(model, scope: AccessScope) -> list:
@@ -102,6 +119,14 @@ class MaintenanceRepository:
             stmt = stmt.where(MaintenanceRecord.performed_at >= f.performed_from)
         if f.performed_to:
             stmt = stmt.where(MaintenanceRecord.performed_at < f.performed_to)
+        if f.search:
+            r, term = MaintenanceRecord, f.search
+            found = [r.device_id.in_(_devices_named(term)), r.maintenance_type_id.in_(_types_named(term)),
+                     r.performed_by.in_(select(User.id).where(User.full_name.icontains(term, autoescape=True))),
+                     r.description.icontains(term, autoescape=True)]
+            if (start := id_prefix(term)) is not None:
+                found.append(cast(r.ticket_id, String).like(start + "%"))
+            stmt = stmt.where(or_(*found))
         column = RECORD_SORT[sort]
         stmt = stmt.order_by(column.desc() if descending else column.asc(), MaintenanceRecord.id)
         return paginate(self.db, stmt, page, page_size)
@@ -151,6 +176,13 @@ class MaintenanceRepository:
             stmt = stmt.where(MaintenanceSchedule.next_due_date <= f.due_before)
         if f.overdue:
             stmt = stmt.where(MaintenanceSchedule.next_due_date < func.current_date())
+        if f.due is not None:
+            due = MaintenanceSchedule.next_due_date
+            stmt = stmt.where(due == func.current_date() if f.due == "due_today" else due > func.current_date())
+        if f.active is not None:
+            stmt = stmt.where(MaintenanceSchedule.is_active.is_(f.active))
+        if f.search:
+            stmt = stmt.where(MaintenanceSchedule.device_id.in_(_devices_named(f.search)))
         column = SCHEDULE_SORT[sort]
         stmt = stmt.order_by(column.desc() if descending else column.asc(), MaintenanceSchedule.id)
         return paginate(self.db, stmt, page, page_size)

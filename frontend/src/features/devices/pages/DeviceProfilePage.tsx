@@ -36,6 +36,7 @@ import type { DeviceResponse } from '../../../types/device.types'
 import type { MaintenanceCallerContext, MaintenanceRecordResponse } from '../../../types/maintenance.types'
 import type { QARecord } from '../../../types/qualityAssurance.types'
 import type { Ticket } from '../../../types/ticket.types'
+import ReportButton from '../../../components/ui/ReportButton'
 import { CoverageCard } from '../../contracts/components/Coverage'
 import { canReadMaintenance } from '../../../utils/maintenancePermissions'
 import MaintenanceRecordDetails from '../../maintenance/records/components/MaintenanceRecordDetails'
@@ -439,7 +440,7 @@ function DeviceProfilePage() {
               </span>
             </div>
           </div>
-          {canManageDevices && !device.is_archived && <button type="button" onClick={() => navigate(`/devices/${device.id}/edit`)} className="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-lg border border-slate-200 px-4 text-sm font-semibold text-slate-700 transition hover:border-teal-300 hover:text-teal-700"><Pencil size={16} />{text('تعديل الجهاز', 'Edit device')}</button>}
+          <div className="flex shrink-0 flex-wrap gap-2"><ReportButton type="device_history" title={text('السجل الكامل للجهاز', 'Full device history')} period excel filters={{ device_id: device.id }} />{canManageDevices && !device.is_archived && <button type="button" onClick={() => navigate(`/devices/${device.id}/edit`)} className="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-lg border border-slate-200 px-4 text-sm font-semibold text-slate-700 transition hover:border-teal-300 hover:text-teal-700"><Pencil size={16} />{text('تعديل الجهاز', 'Edit device')}</button>}</div>
         </div>
       </section>
 

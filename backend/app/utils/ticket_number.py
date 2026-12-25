@@ -11,7 +11,7 @@
 """
 import re
 import uuid
-from typing import Union
+from typing import Optional, Union
 
 PREFIX = "TKT-"
 HEX_CHARS = 8
@@ -22,3 +22,9 @@ def ticket_number(ticket_id: Union[uuid.UUID, str]) -> str:
     """The display number for a ticket UUID (a UUID object or its string form)."""
     value = ticket_id if isinstance(ticket_id, uuid.UUID) else uuid.UUID(str(ticket_id))
     return PREFIX + value.hex[:HEX_CHARS].upper()
+
+
+def id_prefix(term: str) -> Optional[str]:
+    """The beginning of the id a typed ticket number stands for ("TKT-3F9A" -> "3f9a"); None for other text."""
+    match = re.fullmatch(r"TKT-([0-9A-F]{1,8})", term.strip().upper())
+    return match.group(1).lower() if match else None

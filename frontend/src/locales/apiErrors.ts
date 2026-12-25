@@ -13,6 +13,7 @@ const arabic: Record<string, string> = {
   unsupported_file: 'نوع الملف غير مقبول أو الملف تالف.',
   contract_locked: 'العقد الموقع لا يتغير إلا بملحق تعديل.',
   contract_incomplete: 'لا يمكن توقيع العقد قبل استكمال البيانات الناقصة.',
+  report_too_large: 'عدد صفوف التقرير كبير جدًا. اختر فترة أقصر أو فلاتر أكثر.',
   in_use: 'هذا العنصر مرتبط ببيانات أخرى.',
   attachment_limit_reached: 'وصلت إلى الحد الأقصى لعدد الملفات.',
 }

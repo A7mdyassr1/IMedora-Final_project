@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Plus } from 'lucide-react'
 
 import PageHeader from '../../../../components/layout/PageHeader'
+import ReportButton from '../../../../components/ui/ReportButton'
 import { useAuth } from '../../../auth/context/AuthContext'
 import { maintenanceService } from '../../../../services/maintenance.service'
 import { deviceService } from '../../../../services/device.service'
@@ -33,7 +34,7 @@ function errorMessage(reason: unknown, fallback: string) {
 }
 
 function MaintenanceSchedulesPage() {
-  const { language, t } = useLanguage()
+  const { language, text, t } = useLanguage()
   const { user } = useAuth()
   const canRead = user ? canReadMaintenance(user.role) : false
   const canManage = user ? canManageMaintenanceSchedules(user.role) : false
@@ -249,7 +250,9 @@ function MaintenanceSchedulesPage() {
         current={t('scheduleBreadcrumb')}
         title={t('scheduleTitle')}
         description={t('scheduleDescription')}
-        actions={canManage && (
+        actions={<div className="flex flex-wrap gap-2">
+          <ReportButton type="preventive_schedule" title={text('تقرير الصيانة الوقائية والالتزام', 'Preventive maintenance and compliance')} excel filters={{ search: filters.search.trim(), device_id: filters.deviceId, department_id: filters.departmentId, maintenance_type_id: filters.maintenanceTypeId, schedule_state: filters.status === 'all' ? undefined : filters.status }} />
+          {canManage && (
           <button
             type="button"
             onClick={openCreateForm}
@@ -258,7 +261,8 @@ function MaintenanceSchedulesPage() {
             <Plus size={18} aria-hidden="true" />
             {t('addSchedule')}
           </button>
-        )}
+          )}
+        </div>}
       />
 
       {notice && <div role="status" aria-live="polite" className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{notice}</div>}

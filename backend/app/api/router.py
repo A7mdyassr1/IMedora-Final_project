@@ -6,7 +6,7 @@ from fastapi import APIRouter
 
 from app.api.endpoints import (
     ai, analytics, attachments, audit_logs, auth, catalog, companies, contracts, device_history, devices, health, imports, maintenance,
-    notifications, parts, qa_records, risk_assessments, staff, structure, tickets, users,
+    notifications, parts, qa_records, reports, risk_assessments, staff, structure, tickets, users,
 )
 
 api_v1_router = APIRouter()
@@ -30,6 +30,7 @@ api_v1_router.include_router(companies.router)
 api_v1_router.include_router(contracts.router)
 api_v1_router.include_router(contracts.device_router)
 api_v1_router.include_router(contracts.template_router)
+api_v1_router.include_router(reports.router)
 api_v1_router.include_router(parts.router)
 api_v1_router.include_router(notifications.router)
 api_v1_router.include_router(attachments.router)

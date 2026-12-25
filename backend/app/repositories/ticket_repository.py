@@ -13,7 +13,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Dict, Iterable, List, Optional, Tuple
 
-from sqlalchemy import exists, or_, select
+from sqlalchemy import String, cast, exists, or_, select
 from sqlalchemy.orm import Session
 
 from app.core.access import AccessScope, TicketAccess
@@ -24,6 +24,7 @@ from app.models.maintenance import MaintenanceRecord
 from app.models.ticket import MaintenanceTicket, TicketAssignment
 from app.models.user import User
 from app.repositories.pagination import paginate
+from app.utils.ticket_number import id_prefix
 
 TICKET_TABLE = MaintenanceTicket.__tablename__
 
@@ -128,8 +129,11 @@ class TicketRepository:
                 Device.organization_id == scope.organization_id,
                 or_(Device.name.icontains(term, autoescape=True), Device.device_code.icontains(term, autoescape=True)),
             )
-            stmt = stmt.where(or_(MaintenanceTicket.problem_description.icontains(term, autoescape=True),
-                                  MaintenanceTicket.device_id.in_(matching_devices)))
+            found = [MaintenanceTicket.problem_description.icontains(term, autoescape=True),
+                     MaintenanceTicket.device_id.in_(matching_devices)]
+            if (start := id_prefix(term)) is not None:  # the printed number, e.g. TKT-3F9A1C2B
+                found.append(cast(MaintenanceTicket.id, String).like(start + "%"))
+            stmt = stmt.where(or_(*found))
         column = SORT_COLUMNS[sort]
         stmt = stmt.order_by(column.desc() if descending else column.asc(), MaintenanceTicket.created_at.desc(),
                              MaintenanceTicket.id)

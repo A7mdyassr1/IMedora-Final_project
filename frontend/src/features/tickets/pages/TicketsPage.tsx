@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react'
 import { AlertTriangle, ClipboardList, RotateCw } from 'lucide-react'
 
 import PageHeader from '../../../components/layout/PageHeader'
+import ReportButton from '../../../components/ui/ReportButton'
 import { useAuth } from '../../auth/context/AuthContext'
 import { useTickets } from '../hooks/useTickets'
 import TicketBoard from '../components/TicketBoard'
@@ -47,6 +48,7 @@ function TicketsPage() {
         current={text('البلاغات', 'Tickets')}
         title={text('إدارة البلاغات', 'Ticket management')}
         description={text('تابع بلاغات الأجهزة الطبية حسب حالتها وأولويتها من مكان واحد.', 'Track medical device tickets by status and priority in one place.')}
+        actions={<ReportButton type="tickets" title={text('تقرير طلبات الصيانة', 'Maintenance requests report')} period excel filters={{ search: filters.search.trim(), priority: filters.priority === 'all' ? undefined : [filters.priority], ticket_status: filters.status === 'all' ? undefined : [filters.status] }} />}
       />
 
       <div className="flex items-center gap-2 self-start rounded-full border border-[#dcefe9] bg-[#eff9f5] px-3 py-1.5 text-xs font-bold text-[#0e7560]">

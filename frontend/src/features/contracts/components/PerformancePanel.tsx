@@ -1,3 +1,4 @@
+import ReportButton from '../../../components/ui/ReportButton'
 import LoadingState from '../../../components/ui/loading-state'
 import { Card, Notice } from '../../../components/ui/form'
 import { useLoad } from '../../../hooks/useLoad'
@@ -26,7 +27,7 @@ export default function PerformancePanel({ contractId }: { contractId: string })
     value.measured === 0 ? text('لا توجد أعطال مقاسة بعد.', 'No faults measured yet.') : value.within === null ? text(`أعطال مقاسة: ${n(value.measured)}`, `Faults measured: ${n(value.measured)}`) : text(`ضمن الاتفاق: ${n(value.within)} من ${n(value.measured)}`, `Within the agreement: ${n(value.within)} of ${n(value.measured)}`),
   ], value.within === null || !value.measured ? null : value.within / value.measured)
   return (
-    <Card title={text('الأداء مقابل الاتفاق', 'Performance against the agreement')}>
+    <Card title={text('الأداء مقابل الاتفاق', 'Performance against the agreement')} actions={<ReportButton type="contract_performance" title={text('تقرير أداء عقد الصيانة', 'Maintenance contract performance')} filters={{ contract_id: contractId }} />}>
       <div className="grid gap-3 p-5 sm:grid-cols-2 xl:grid-cols-4">
         {tile(text('الزيارات الوقائية المنفذة', 'Preventive visits done'), n(data.preventive_visits_done), [
           data.visits_expected_to_date === null ? text('لم يُتفق على عدد زيارات.', 'No number of visits was agreed.') : text(`المتوقع حتى الآن: ${n(data.visits_expected_to_date)}`, `Expected so far: ${n(data.visits_expected_to_date)}`),

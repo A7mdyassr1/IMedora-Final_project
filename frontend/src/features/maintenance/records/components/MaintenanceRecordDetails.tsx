@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom'
 import { CompanyLogo } from '../../../contracts/components/bits'
 import { companyName } from '../../../contracts/labels'
+import ReportButton from '../../../../components/ui/ReportButton'
 import LoadingState from '../../../../components/ui/loading-state'
 import { useState } from 'react'
 import { CalendarDays, ClipboardList, Ticket, Wrench, X } from 'lucide-react'
@@ -176,6 +177,7 @@ function MaintenanceRecordDetails({ record, loading, error, canCorrect, canAddPa
 
             <div className="flex flex-col-reverse gap-2 border-t border-slate-100 pt-4 sm:flex-row sm:justify-between">
               {canCorrect ? <button type="button" onClick={() => onEdit(record)} className="h-10 rounded-lg bg-[#117d64] px-4 text-sm font-semibold text-white transition hover:bg-[#0e7560]">{text('تعديل السجل', 'Edit record')}</button> : <span />}
+              <ReportButton type="maintenance_record" title={text('تقرير صيانة', 'Maintenance service report')} filters={{ record_id: record.id }} />
               <button type="button" onClick={onClose} className="h-10 rounded-lg border border-slate-200 px-4 text-sm font-semibold text-slate-600 hover:bg-slate-50">{text('إغلاق', 'Close')}</button>
             </div>
           </div>

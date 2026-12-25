@@ -14,13 +14,14 @@ from app.models.notification import Notification
 from app.models.organization import Organization
 from app.models.part import MaintenancePart, Part, PartInventory
 from app.models.qa import QARecord
+from app.models.report import IssuedReport
 from app.models.risk import RiskAssessment
 from app.models.role import Role
 from app.models.ticket import MaintenanceTicket, TicketAssignment
 from app.models.user import User
 
 __all__ = [
-    "Attachment", "AuditLog", "Base", "ContractAmendment", "ContractDevice", "ContractProtocolTemplate", "Department", "Device", "DeviceCategory", "DeviceModel", "Hospital",
+    "Attachment", "AuditLog", "Base", "ContractAmendment", "ContractDevice", "ContractProtocolTemplate", "Department", "Device", "DeviceCategory", "DeviceModel", "Hospital", "IssuedReport",
     "Location", "MaintenanceCompany", "MaintenanceContract", "MaintenancePart", "MaintenanceRecord", "MaintenanceSchedule", "MaintenanceTicket", "MaintenanceType", "Manufacturer",
     "Notification", "Organization", "Part", "PartInventory", "QARecord", "RiskAssessment", "Role", "TicketAssignment",
     "User",
