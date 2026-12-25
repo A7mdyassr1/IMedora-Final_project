@@ -429,6 +429,10 @@ def test_reports_match_the_api_and_hide_prices(client, inv):
         for language in ("ar", "en"):
             assert issue(client, h["eng_h1"], kind, language=language).status_code == 200
     assert "No price" in cells("inventory_stock")
+    only = " ".join(map(str, cells("inventory_stock", unpriced=True)))  # the "no price" card, printed
+    assert "Unpriced" in only and a["part_number"] not in only and "Price No price" in only and "Parts 1 " in only
+    err(issue(client, h["eng_h1"], "stock_movements", unpriced=True), 422)   # a filter that report does not have
+    err(issue(client, h["tech_h1"], "inventory_stock", unpriced=True), 403)  # would reveal which parts have a price
     assert any(isinstance(c, (int, float)) and abs(c + 111.11) < 0.001 for c in cells("stock_count", stock_count_id=count["id"]))
     for kind in ("inventory_stock", "stock_movements"):   # a technician's copy: quantities, no prices
         shown = " ".join(map(str, cells(kind, "tech_h1"))) + pdf_text(issue(client, h["tech_h1"], kind).content)
