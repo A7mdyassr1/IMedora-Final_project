@@ -87,11 +87,11 @@ export const apiGet = <T>(path: string, params: Record<string, QueryValue> = {})
 export const apiSend = <T>(method: 'POST' | 'PATCH' | 'PUT' | 'DELETE', path: string, body?: unknown) =>
   apiRequest<T>(path, { method, ...(body === undefined ? {} : { body: JSON.stringify(body) }) })
 
-export function apiUpload<T>(path: string, file: File, fields: Record<string, string> = {}): Promise<T> {
+export function apiUpload<T>(path: string, file: File, fields: Record<string, string> = {}, method: 'POST' | 'PUT' = 'POST'): Promise<T> {
   const form = new FormData()
   form.append('file', file, file.name)
   for (const [name, value] of Object.entries(fields)) form.append(name, value)
-  return apiRequest<T>(path, { method: 'POST', body: form })
+  return apiRequest<T>(path, { method, body: form })
 }
 
 /** Private files need the Authorization header, so they are fetched and shown as object URLs. */

@@ -270,30 +270,34 @@ export function displayPartName(name: string, language: Language): string {
   return partsEn[name] ?? name
 }
 
-export function displayPartUnitLabel(unit: string, language: Language): string {
+/** The part's own English name, or the Arabic (main) one. */
+export function displayPart(part: { name: string; name_en?: string | null }, language: Language): string {
+  return language === 'en' && part.name_en ? part.name_en : displayPartName(part.name, language)
+}
+
+/** [one, two, 3 to 10, more] in Arabic; [one, more] in English. */
+const partUnits: Record<string, { ar: readonly [string, string, string, string]; en: readonly [string, string] }> = {
+  piece: { ar: ['قطعة', 'قطعتان', 'قطع', 'قطعة'], en: ['piece', 'pieces'] },
+  metre: { ar: ['متر', 'متران', 'أمتار', 'متر'], en: ['metre', 'metres'] },
+  box: { ar: ['علبة', 'علبتان', 'علب', 'علبة'], en: ['box', 'boxes'] },
+}
+const unitAliases: Record<string, string> = { 'قطعة': 'piece', 'قطع': 'piece', 'قطعتان': 'piece', pieces: 'piece', meter: 'metre', metres: 'metre', 'متر': 'metre', boxes: 'box', 'علبة': 'box' }
+function partUnit(unit: string) {
   const normalized = unit.trim().toLowerCase()
-  if (language === 'ar') {
-    if (normalized === 'piece' || normalized === 'pieces') return 'قطعة'
-    return unit
-  }
-  if (normalized === 'قطعة' || normalized === 'قطع' || normalized === 'قطعتان' || normalized === 'piece') {
-    return 'Piece'
-  }
-  return unit
+  return partUnits[unitAliases[normalized] ?? normalized]
+}
+
+export function displayPartUnitLabel(unit: string, language: Language): string {
+  const known = partUnit(unit)
+  if (!known) return unit
+  return language === 'ar' ? known.ar[0] : known.en[0][0].toUpperCase() + known.en[0].slice(1)
 }
 
 export function displayPartUnitWithQuantity(quantity: number, unit: string, language: Language): string {
-  const normalized = unit.trim().toLowerCase()
-  if (language === 'ar') {
-    if (normalized !== 'قطعة' && normalized !== 'piece') return unit
-    if (quantity === 2) return 'قطعتان'
-    if (quantity >= 3 && quantity <= 10) return 'قطع'
-    return 'قطعة'
-  }
-  if (normalized === 'قطعة' || normalized === 'قطع' || normalized === 'قطعتان' || normalized === 'piece' || normalized === 'pieces') {
-    return quantity === 1 ? 'piece' : 'pieces'
-  }
-  return unit
+  const known = partUnit(unit)
+  if (!known) return unit
+  if (language === 'en') return known.en[quantity === 1 ? 0 : 1]
+  return known.ar[quantity === 1 ? 0 : quantity === 2 ? 1 : quantity >= 3 && quantity <= 10 ? 2 : 3]
 }
 
 export function displayDeviceStatus(status: DeviceStatus, language: Language): string {
@@ -433,7 +437,7 @@ export function displayTicketTimelineMessage(message: string, language: Language
 }
 
 export function displayNotificationTitle(title: string, language: Language): string {
-  if (language === 'ar') return title
+  if (language === 'ar') return title === 'Low stock' ? 'مخزون منخفض' : title === 'Out of stock' ? 'نفد المخزون' : title
 
   let match = title.match(/^بلاغ جديد (.+)$/)
   if (match) return `New ticket ${match[1]}`
@@ -469,7 +473,10 @@ export function displayNotificationTitle(title: string, language: Language): str
 }
 
 export function displayNotificationMessage(message: string, language: Language): string {
-  if (language === 'ar') return message
+  if (language === 'ar') {
+    const low = message.match(/^(.+) \((\S+)\) at (.+): (\d+) on hand(?:, minimum (\d+))?\.$/)
+    return low ? `${low[1]} (${low[2]}) في ${low[3]}: المتاح ${low[4]}${low[5] ? `، والحد الأدنى ${low[5]}` : ''}.` : message
+  }
 
   let match = message.match(/^(.+?) \((.+?)\): (.+)$/)
   if (match) {

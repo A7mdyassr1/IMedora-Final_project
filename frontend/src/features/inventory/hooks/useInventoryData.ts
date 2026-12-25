@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useAuth } from '../../auth/context/AuthContext'
 import { inventoryService } from '../../../services/inventory.service'
 import { subscribeDomainEvents } from '../../../services/domainEvents'
-import type { InventoryItem, InventoryPart } from '../../../types/inventory.types'
+import type { InventoryItem } from '../../../types/inventory.types'
 import type { MaintenanceCallerContext } from '../../../types/maintenance.types'
 import { useLanguage } from '../../../locales/languageStore'
 import { canReadMaintenance } from '../../../utils/maintenancePermissions'
@@ -53,14 +53,8 @@ function useInventoryRequest<T>(load: (caller: MaintenanceCallerContext) => Prom
 }
 
 const EMPTY_INVENTORY: InventoryItem[] = []
-const EMPTY_PARTS: InventoryPart[] = []
 
 export function useInventoryItems() {
   const load = useCallback((caller: MaintenanceCallerContext) => inventoryService.listInventory(caller), [])
   return useInventoryRequest(load, EMPTY_INVENTORY)
-}
-
-export function useInventoryParts() {
-  const load = useCallback((caller: MaintenanceCallerContext) => inventoryService.listParts(caller), [])
-  return useInventoryRequest(load, EMPTY_PARTS)
 }

@@ -1,5 +1,6 @@
 import type { CompanyRef } from './contract.types'
 import type { UserRole } from './auth.types'
+import type { PartCategory } from './inventory.types'
 
 export interface MaintenanceTypeResponse {
   id: string
@@ -31,6 +32,10 @@ export interface PartSummary {
   name: string
   part_number: string
   unit: string
+  name_en?: string | null
+  category?: PartCategory
+  main_photo_id?: string | null
+  is_active?: boolean
 }
 
 export interface PartUse {
@@ -42,6 +47,9 @@ export interface UsedPart {
   id: string
   part: PartSummary
   quantity: number
+  /** Average cost at the moment of use; null = no price, or hidden. */
+  unit_cost?: string | null
+  cost?: string | null
   created_at: string
   updated_at: string
 }
@@ -90,6 +98,9 @@ export interface MaintenanceRecordResponse {
   description: string
   performed_at: string
   parts: UsedPart[]
+  parts_cost?: string | null
+  parts_without_price?: number | null
+  prices_hidden?: boolean
   created_at: string
   updated_at: string
 }

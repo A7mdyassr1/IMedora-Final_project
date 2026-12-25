@@ -32,6 +32,11 @@ const RiskDeviceHistoryPage = lazy(() => import('../../features/risk-management/
 
 const InventoryPage = lazy(() => import('../../features/inventory/pages/InventoryPage'))
 const PartsListPage = lazy(() => import('../../features/inventory/pages/PartsListPage'))
+const PartDetailsPage = lazy(() => import('../../features/inventory/pages/PartDetailsPage'))
+const MovementsPage = lazy(() => import('../../features/inventory/pages/MovementsPage'))
+const PurchaseListPage = lazy(() => import('../../features/inventory/pages/PurchaseListPage'))
+const StockCountsPage = lazy(() => import('../../features/inventory/pages/StockCountsPage'))
+const StockCountPage = lazy(() => import('../../features/inventory/pages/StockCountPage'))
 
 const QualityAssurancePage = lazy(() => import('../../features/quality-assurance/pages/QualityAssurancePage'))
 const QARecordFormPage = lazy(() => import('../../features/quality-assurance/pages/QARecordFormPage'))
@@ -174,6 +179,13 @@ function AppRoutes() {
               </Suspense>
             }
           />
+
+          <Route path="inventory/parts/:partId" element={<Suspense fallback={loading(t('loadingPage'))}><PartDetailsPage /></Suspense>} />
+          <Route path="inventory/movements" element={<Suspense fallback={loading(t('loadingPage'))}><MovementsPage /></Suspense>} />
+          <Route path="inventory/purchase-list" element={<Suspense fallback={loading(t('loadingPage'))}><PurchaseListPage /></Suspense>} />
+          <Route path="inventory/counts" element={<Suspense fallback={loading(t('loadingPage'))}><StockCountsPage /></Suspense>} />
+          <Route path="inventory/counts/new" element={<Suspense fallback={loading(t('loadingPage'))}><StockCountPage key="new" /></Suspense>} />
+          <Route path="inventory/counts/:countId" element={<Suspense fallback={loading(t('loadingPage'))}><StockCountPage /></Suspense>} />
 
           <Route
             path="quality-assurance"

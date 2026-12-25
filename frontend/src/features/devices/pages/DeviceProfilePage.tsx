@@ -38,7 +38,8 @@ import type { QARecord } from '../../../types/qualityAssurance.types'
 import type { Ticket } from '../../../types/ticket.types'
 import ReportButton from '../../../components/ui/ReportButton'
 import { CoverageCard } from '../../contracts/components/Coverage'
-import { canReadMaintenance } from '../../../utils/maintenancePermissions'
+import DevicePartsCostCard from '../../inventory/components/DevicePartsCostCard'
+import { canCorrectMaintenanceRecord, canReadMaintenance } from '../../../utils/maintenancePermissions'
 import MaintenanceRecordDetails from '../../maintenance/records/components/MaintenanceRecordDetails'
 import EntityAttachmentsSection from '../../attachments/components/EntityAttachmentsSection'
 import { useLanguage } from '../../../locales/languageStore'
@@ -460,6 +461,7 @@ function DeviceProfilePage() {
       </div>}
 
       {canReadDeviceMaintenance && <CoverageCard deviceId={device.id} title={text('عقد الصيانة الحالي', 'Current maintenance contract')} />}
+      {user && canCorrectMaintenanceRecord(user.role) && <DevicePartsCostCard deviceId={device.id} />}
 
       {/* Summary cards */}
       <section className="grid grid-cols-1 gap-3 sm:grid-cols-3">

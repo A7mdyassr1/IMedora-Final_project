@@ -15,6 +15,10 @@ const arabic: Record<string, string> = {
   contract_incomplete: 'لا يمكن توقيع العقد قبل استكمال البيانات الناقصة.',
   report_too_large: 'عدد صفوف التقرير كبير جدًا. اختر فترة أقصر أو فلاتر أكثر.',
   in_use: 'هذا العنصر مرتبط ببيانات أخرى.',
+  insufficient_stock: 'الكمية المطلوبة أكبر من المخزون المتاح.',
+  opening_cost_required: 'الرصيد الحالي بدون سعر. أدخل تكلفته الافتتاحية أولًا.',
+  part_not_stocked: 'هذه القطعة غير مسجلة في مخزون مستشفى الجهاز.',
+  stock_changed: 'تغيّر رصيد بعض القطع بعد عدّها. أعد عدّها ثم حاول مرة أخرى.',
   attachment_limit_reached: 'وصلت إلى الحد الأقصى لعدد الملفات.',
 }
 
@@ -34,6 +38,17 @@ const messages: Record<string, string> = {
   'The maintenance company is archived.': 'شركة الصيانة مؤرشفة.',
   'The contract does not cover this device.': 'لا يغطي العقد هذا الجهاز.',
   'The visit date is outside the contract period.': 'تاريخ الزيارة خارج مدة العقد.',
+  'A part with this part number already exists.': 'رقم القطعة مستخدم من قبل.',
+  'This hospital already has a stock record for this part.': 'هذه القطعة مسجلة من قبل في مخزون هذا المستشفى.',
+  'The target quantity cannot be below the minimum.': 'لا يمكن أن تقل الكمية المستهدفة عن الحد الأدنى.',
+  'The receipt date cannot be in the future.': 'لا يمكن أن يكون تاريخ الاستلام في المستقبل.',
+  'Supplier does not exist in your organization': 'المورد غير موجود أو مؤرشف.',
+  'This part is archived': 'القطعة مؤرشفة، فلا يمكن استلام كميات جديدة منها.',
+  'This stock already has a cost.': 'لهذا الرصيد تكلفة مسجلة من قبل، ولا تتغير إلا مع استلام كميات بسعر.',
+  'One of the two hospitals has no price for this part.': 'القطعة بدون سعر في أحد المستشفيين. أدخل تكلفتها الافتتاحية أولًا.',
+  'A part can have at most': 'وصلت القطعة إلى الحد الأقصى لعدد الصور.',
+  'Only a draft count can be changed.': 'لا يمكن تعديل الجرد بعد اعتماده أو إلغائه.',
+  'Hospital is inactive': 'المستشفى غير نشط، فلا يمكن تغيير مخزونه.',
   'The signed copy can be added after the contract is signed.': 'يمكن إضافة النسخة الموقعة بعد توقيع العقد.',
 }
 

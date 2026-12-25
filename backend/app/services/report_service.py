@@ -216,6 +216,8 @@ class ReportService:
                 out.append((title, join(self.word(table, v) for v in values)))
         if f.assigned_to_me:
             out.append((self.say("المسند إليه", "Assigned to"), self.db.get(User, scope.user_id).full_name))
+        if f.unpriced:
+            out.append((self.say("السعر", "Price"), self.say("بدون سعر", "No price")))
         if f.place:
             out.append((self.say("المكان", "Place"), f.place))
         if f.search:
@@ -483,7 +485,7 @@ class ReportService:
     def _stock_filters(self) -> InventoryFilters:
         f = self.f
         return InventoryFilters(hospital_id=f.hospital_id, category=f.category, manufacturer_id=f.manufacturer_id,
-                                status=f.stock_status, place=f.place or None, q=f.search or None)
+                                status=f.stock_status, place=f.place or None, q=f.search or None, unpriced=bool(f.unpriced))
 
     def _currency_note(self, unpriced: int = 0) -> str:
         note = self.say("كل المبالغ بالجنيه المصري (EGP).", "All amounts are in Egyptian pounds (EGP).")

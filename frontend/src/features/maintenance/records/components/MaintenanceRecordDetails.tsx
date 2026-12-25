@@ -1,6 +1,9 @@
 import { Link } from 'react-router-dom'
 import { CompanyLogo } from '../../../contracts/components/bits'
 import { companyName } from '../../../contracts/labels'
+import { Money, PartPhoto } from '../../../inventory/components/bits'
+import PartPicker from '../../../inventory/components/PartPicker'
+import { formatMoney } from '../../../../utils/format'
 import ReportButton from '../../../../components/ui/ReportButton'
 import LoadingState from '../../../../components/ui/loading-state'
 import { useState } from 'react'
@@ -17,7 +20,7 @@ import {
   displayDepartmentName,
   displayDeviceName,
   displayMaintenanceType,
-  displayPartName,
+  displayPart,
   displayPartUnitWithQuantity,
   displayRoleLabel,
 } from '../../../../locales/displayLabels'
@@ -65,6 +68,8 @@ function MaintenanceRecordDetails({ record, loading, error, canCorrect, canAddPa
   function formatDate(value: string) {
     return new Date(value).toLocaleString(locale, { dateStyle: 'medium', timeStyle: 'short' })
   }
+
+  const showsCost = record?.prices_hidden === false
 
   async function performPartAction(action: () => Promise<void>, success: string) {
     if (partBusy) return
@@ -133,16 +138,17 @@ function MaintenanceRecordDetails({ record, loading, error, canCorrect, canAddPa
               ) : (
                 <div className="overflow-x-auto rounded-lg border border-slate-200">
                   <table className="w-full min-w-[420px] text-start text-sm">
-                    <thead className="bg-[#e8f8f6] text-xs text-[#173b50]"><tr><th className="px-3 py-2.5 font-semibold">{text('القطعة', 'Part')}</th><th className="px-3 py-2.5 font-semibold">{text('رقم القطعة', 'Part number')}</th><th className="px-3 py-2.5 font-semibold">{text('الكمية', 'Quantity')}</th></tr></thead>
+                    <thead className="bg-[#e8f8f6] text-xs text-[#173b50]"><tr><th className="px-3 py-2.5 font-semibold">{text('القطعة', 'Part')}</th><th className="px-3 py-2.5 font-semibold">{text('رقم القطعة', 'Part number')}</th><th className="px-3 py-2.5 font-semibold">{text('الكمية', 'Quantity')}</th>{showsCost && <><th className="px-3 py-2.5 font-semibold">{text('تكلفة الوحدة', 'Unit cost')}</th><th className="px-3 py-2.5 font-semibold">{text('التكلفة', 'Cost')}</th></>}</tr></thead>
                     <tbody className="divide-y divide-slate-100">
-                      {record.parts.map((part) => <tr key={part.id}><td className="px-3 py-2.5 font-medium text-slate-700">{displayPartName(part.part.name, language)}</td><td dir="ltr" className="px-3 py-2.5 text-end text-slate-600">{part.part.part_number}</td><td className="px-3 py-2.5 text-slate-600">{part.quantity} {displayPartUnitWithQuantity(part.quantity, part.part.unit, language)}</td></tr>)}
+                      {record.parts.map((part) => <tr key={part.id}><td className="px-3 py-2.5 font-medium text-slate-700"><span className="flex items-center gap-2"><PartPhoto part={part.part} size="h-9 w-9" />{displayPart(part.part, language)}</span></td><td dir="ltr" className="px-3 py-2.5 text-end text-slate-600">{part.part.part_number}</td><td className="px-3 py-2.5 text-slate-600">{part.quantity} {displayPartUnitWithQuantity(part.quantity, part.part.unit, language)}</td>{showsCost && <><td className="px-3 py-2.5 text-slate-600"><Money value={part.unit_cost} /></td><td className="px-3 py-2.5 font-semibold text-slate-800"><Money value={part.cost} /></td></>}</tr>)}
                     </tbody>
+                    {showsCost && <tfoot className="border-t border-slate-200 bg-slate-50 font-bold text-[#173b50]"><tr><td colSpan={4} className="px-3 py-2.5">{text('إجمالي تكلفة القطع', 'Total parts cost')}{Boolean(record.parts_without_price) && <span className="block text-xs font-normal text-slate-500">{text(`${record.parts_without_price} بدون سعر وغير داخلة في الإجمالي`, `${record.parts_without_price} without a price, not included`)}</span>}</td><td className="px-3 py-2.5">{formatMoney(record.parts_cost, 'EGP', language)}</td></tr></tfoot>}
                   </table>
                 </div>
               )}
               {canCorrectParts && record.parts.length > 0 && <div className="mt-3 space-y-2">
                 {record.parts.map((part) => {
-                  const partName = displayPartName(part.part.name, language)
+                  const partName = displayPart(part.part, language)
                   return (
                     <div key={part.id} className="flex flex-wrap items-center gap-2 rounded-lg border border-slate-100 p-2">
                       <span className="min-w-32 flex-1 text-xs text-slate-600">{partName} · {text('الحالي', 'Current')} {part.quantity}</span>
@@ -156,13 +162,8 @@ function MaintenanceRecordDetails({ record, loading, error, canCorrect, canAddPa
               {canAddParts && partStockLoading && <p role="status" className="mt-3 text-xs text-slate-500">{text('جارٍ تحميل المخزون المتاح...', 'Loading available stock...')}</p>}
               {canAddParts && !partStockLoading && partStockError && <div role="alert" className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-rose-50 px-3 py-2 text-xs text-rose-800"><span>{partStockError}</span><button type="button" onClick={onRetryPartStock} className="font-bold underline">{t('retry')}</button></div>}
               {canAddParts && !partStockLoading && !partStockError && partStock.length === 0 && <p className="mt-3 text-xs text-slate-500">{text('لا توجد قطع مسجلة في مخزون هذا المستشفى.', 'No spare parts are registered in this hospital’s inventory.')}</p>}
-              {canAddParts && !partStockLoading && !partStockError && partStock.length > 0 && <form className="mt-3 flex flex-wrap items-end gap-2 rounded-lg bg-slate-50 p-3" onSubmit={(event) => { event.preventDefault(); if (!partId || !onAddPart) return; void performPartAction(() => onAddPart(partId, Number(partQuantity)), text('تمت إضافة القطعة إلى سجل الصيانة.', 'Part added to the maintenance record.')) }}>
-                <label className="min-w-48 flex-1 text-xs font-semibold text-slate-600">{text('إضافة قطعة من المخزون المسجل', 'Add part from hospital inventory')}
-                  <select required value={partId} onChange={(event) => setPartId(event.target.value)} className="mt-1 block h-9 w-full rounded-lg border border-slate-200 bg-white px-2 text-sm">
-                    <option value="">{text('اختر قطعة', 'Select a part')}</option>
-                    {partStock.filter((stock) => !record.parts.some((part) => part.part.id === stock.part.id)).map((stock) => <option key={stock.part.id} value={stock.part.id}>{displayPartName(stock.part.name, language)} · {stock.part.part_number}</option>)}
-                  </select>
-                </label>
+              {canAddParts && !partStockLoading && !partStockError && partStock.length > 0 && <form className="mt-3 flex flex-wrap items-end gap-2 rounded-lg bg-slate-50 p-3" onSubmit={(event) => { event.preventDefault(); if (!partId || !onAddPart) return; void performPartAction(() => onAddPart(partId, Number(partQuantity)), text('تمت إضافة القطعة إلى سجل الصيانة.', 'Part added to the maintenance record.')).then(() => setPartId('')) }}>
+                <div className="w-full"><PartPicker stock={partStock.filter((stock) => !record.parts.some((part) => part.part.id === stock.part.id))} value={partId} onChange={setPartId} disabled={partBusy} /></div>
                 <label className="text-xs font-semibold text-slate-600">{text('الكمية', 'Quantity')}<input required type="number" min="1" max="100000" value={partQuantity} onChange={(event) => setPartQuantity(event.target.value)} className="mt-1 block h-9 w-24 rounded-lg border border-slate-200 px-2 text-sm" /></label>
                 <button type="submit" disabled={partBusy || !partId} className="h-9 rounded-lg bg-[#117d64] px-3 text-xs font-semibold text-white disabled:opacity-70">{text('إضافة قطعة', 'Add part')}</button>
               </form>}

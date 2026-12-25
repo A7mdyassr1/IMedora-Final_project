@@ -1,6 +1,7 @@
 import { apiFile } from './apiClient'
 
 export type ReportType = 'maintenance_record' | 'maintenance_records' | 'preventive_schedule' | 'device_history' | 'tickets' | 'contract_performance' | 'contracts'
+  | 'inventory_stock' | 'stock_movements' | 'parts_usage' | 'purchase_list' | 'stock_count'
 export type ReportFilters = Record<string, string | string[] | boolean | undefined>
 export interface ReportRequest { type: ReportType; language: 'ar' | 'en'; format: 'pdf' | 'xlsx'; filters: ReportFilters }
 

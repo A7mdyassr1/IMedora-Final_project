@@ -38,6 +38,7 @@ class ReportFilters(BaseModel):
     stock_status: Optional[StockStatus] = None
     place: Optional[Annotated[str, StringConstraints(strip_whitespace=True, max_length=100)]] = None
     movement_kind: Optional[List[MovementKind]] = None
+    unpriced: Optional[bool] = Field(default=None, description="Only stock on hand without a price (engineers, administrators).")
     search: Optional[Annotated[str, StringConstraints(strip_whitespace=True, max_length=100)]] = None
     date_from: Optional[date] = Field(default=None, description="Inclusive, a day in `timezone`.")
     date_to: Optional[date] = Field(default=None, description="Inclusive, a day in `timezone`.")
@@ -62,7 +63,7 @@ ALLOWED: Dict[str, set] = {
     "tickets": {"device_id", "hospital_id", "department_id", "ticket_status", "priority", "assigned_to_me", "search", "date_from", "date_to"},
     "contract_performance": {"contract_id"},
     "contracts": {"device_id", "hospital_id", "company_id", "contract_status", "contract_type", "search"},
-    "inventory_stock": {"hospital_id", "category", "manufacturer_id", "stock_status", "place", "search"},
+    "inventory_stock": {"hospital_id", "category", "manufacturer_id", "stock_status", "place", "search", "unpriced"},
     "stock_movements": {"hospital_id", "category", "inventory_id", "company_id", "movement_kind", "search", "date_from", "date_to"},
     "parts_usage": {"hospital_id", "device_id", "date_from", "date_to"},
     "purchase_list": {"hospital_id", "category", "manufacturer_id", "place", "search"},

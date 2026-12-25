@@ -45,7 +45,7 @@ import {
   displayDeviceName,
   displayHospitalName,
   displayInventoryStatus,
-  displayPartName,
+  displayPart,
   displayPartUnitLabel,
   displayQAStatus,
   displayQAType,
@@ -598,7 +598,7 @@ export class AnalyticsAggregator implements AnalyticsService {
       for (const usedPart of record.parts) {
         const existing = consumedMap.get(usedPart.part.id) ?? {
           part_id: usedPart.part.id,
-          part_name: displayPartName(usedPart.part.name, language),
+          part_name: displayPart(usedPart.part, language),
           part_number: usedPart.part.part_number,
           unit: displayPartUnitLabel(usedPart.part.unit, language),
           consumed_quantity: 0,
@@ -622,7 +622,7 @@ export class AnalyticsAggregator implements AnalyticsService {
       return {
         part_id: partId,
         part_name: stock
-          ? displayPartName(stock.part.name, language)
+          ? displayPart(stock.part, language)
           : consumption?.part_name ?? notSpecified,
         part_number: stock?.part.part_number ?? consumption?.part_number ?? notSpecified,
         unit: stock

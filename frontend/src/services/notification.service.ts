@@ -24,6 +24,7 @@ const CATEGORY: Record<string, NotificationCategory> = {
   maintenance_due: 'maintenance',
   qa_due: 'quality_assurance',
   risk_level_changed: 'risk',
+  part_low_stock: 'inventory',
 }
 const SEVERITY: Record<string, NotificationSeverity> = {
   ticket_resolved: 'success',
@@ -31,6 +32,7 @@ const SEVERITY: Record<string, NotificationSeverity> = {
   maintenance_due: 'warning',
   qa_due: 'warning',
   risk_level_changed: 'warning',
+  part_low_stock: 'warning',
 }
 
 export function toNotificationItem(item: ApiNotification, caller: NotificationCallerContext): NotificationItem {
@@ -48,8 +50,8 @@ export function toNotificationItem(item: ApiNotification, caller: NotificationCa
     message: item.body ?? '',
     entity_type: item.related_ticket_id ? 'ticket' : null,
     entity_id: item.related_ticket_id,
-    // Only tickets are linked by the backend; other notifications are text only.
-    link_path: item.related_ticket_id ? `/tickets/${encodeURIComponent(item.related_ticket_id)}` : null,
+    // Only tickets are linked by the backend. A low part is on the purchase list.
+    link_path: item.related_ticket_id ? `/tickets/${encodeURIComponent(item.related_ticket_id)}` : type === 'part_low_stock' ? '/inventory/purchase-list' : null,
     is_read: item.is_read,
     read_at: item.read_at,
     created_at: item.created_at,
