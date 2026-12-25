@@ -76,6 +76,8 @@ const menuGroups: SidebarMenuGroup[] = [
           { title: 'نظرة عامة', path: '/maintenance', key: 'maintenanceOverview', end: true },
           { title: 'جداول الصيانة', path: '/maintenance/schedules', key: 'schedules' },
           { title: 'سجلات الصيانة', path: '/maintenance/records', key: 'records' },
+          { title: 'عقود الصيانة', path: '/maintenance/contracts', key: 'contracts' },
+          { title: 'شركات الصيانة', path: '/maintenance/companies', key: 'companies' },
         ],
       },
       { title: 'طلبات الصيانة', path: '/tickets', icon: ClipboardList },
@@ -103,6 +105,9 @@ const menuGroups: SidebarMenuGroup[] = [
     ],
   },
 ]
+
+/** The backend refuses these to department users. */
+const STAFF_ONLY = new Set(['/maintenance/contracts', '/maintenance/companies'])
 
 const navGroupKeys: TranslationKey[] = ['navMain', 'navOperations', 'navQuality', 'navSystem']
 const navPathKeys: Record<string, TranslationKey> = {
@@ -194,7 +199,7 @@ function Sidebar({
                         icon={Icon}
                         collapsed={collapsed}
                         onNavigate={onClose}
-                        items={item.children.map((child) => ({
+                        items={item.children.filter((child) => !STAFF_ONLY.has(child.path) || user?.role !== 'department_user').map((child) => ({
                           path: child.path, end: child.end, title: language === 'ar' ? child.title : t(child.key),
                         }))}
                       />

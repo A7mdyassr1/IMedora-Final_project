@@ -13,6 +13,8 @@ import { getLocalDateString } from '../../dashboard/utils/maintenanceDate'
 import { useLanguage } from '../../../../locales/languageStore'
 import { getLanguageDirection } from '../../../../locales/direction.utils'
 import { displayDeviceName, displayMaintenanceType } from '../../../../locales/displayLabels'
+import { CompanyVisitFields, type CompanyVisit } from '../../../contracts/components/Coverage'
+import { visitInput } from '../../../contracts/visit'
 
 interface MaintenanceRecordFormProps {
   record: MaintenanceRecordResponse | null
@@ -45,6 +47,7 @@ function MaintenanceRecordForm({ record, devices, schedules, types, saving, erro
   const [scheduleId, setScheduleId] = useState('')
   const [workPerformed, setWorkPerformed] = useState(record?.description ?? '')
   const [performedDate, setPerformedDate] = useState(record ? toLocalDate(record.performed_at) : getLocalDateString())
+  const [visit, setVisit] = useState<CompanyVisit>({})
   const canEditDate = !record?.schedule_id
   const matchingSchedules = useMemo(
     () => schedules.filter((schedule) => schedule.is_active && schedule.device.id === deviceId && schedule.maintenance_type.id === typeId),
@@ -69,6 +72,7 @@ function MaintenanceRecordForm({ record, devices, schedules, types, saving, erro
       // Today: the server records the current time.
       ...(performedDate === getLocalDateString() ? {} : { performed_at: dateToInstant(performedDate) }),
       schedule_id: scheduleId || null,
+      ...visitInput(visit),
     } satisfies MaintenanceRecordCreate)
   }
 
@@ -92,7 +96,7 @@ function MaintenanceRecordForm({ record, devices, schedules, types, saving, erro
           ) : (
             <>
               <label className="block text-sm font-semibold text-slate-700">{t('deviceColumn')}
-                <select required value={deviceId} onChange={(event) => { setDeviceId(event.target.value); setScheduleId('') }} className={inputClass}>
+                <select required value={deviceId} onChange={(event) => { setDeviceId(event.target.value); setScheduleId(''); setVisit({}) }} className={inputClass}>
                   <option value="">{t('selectDevice')}</option>
                   {devices.map((device) => <option key={device.id} value={device.id}>{displayDeviceName(device.name, language)} · {device.device_code}</option>)}
                 </select>
@@ -123,6 +127,8 @@ function MaintenanceRecordForm({ record, devices, schedules, types, saving, erro
             <textarea required maxLength={4000} rows={4} value={workPerformed} onChange={(event) => setWorkPerformed(event.target.value)} disabled={saving} placeholder={text('اكتب ملخص الفحص أو الإصلاح المنفذ', 'Describe the inspection or repair performed')} className="mt-1.5 w-full resize-y rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm leading-6 text-slate-700 outline-none transition focus:border-[#149978] focus:ring-2 focus:ring-[#149978]/10 disabled:bg-slate-50" />
             <span className="mt-1 block text-end text-xs font-normal text-slate-400" dir="ltr">{workPerformed.length} / 4000</span>
           </label>
+
+          {!record && <CompanyVisitFields key={deviceId} deviceId={deviceId} value={visit} onChange={setVisit} disabled={saving} />}
 
           <p className="rounded-lg bg-slate-50 px-3 py-2 text-xs leading-5 text-slate-500">{text('يمكن رفع الملفات من تفاصيل السجل بعد حفظه.', 'Files can be uploaded from the record details after saving.')}</p>
 

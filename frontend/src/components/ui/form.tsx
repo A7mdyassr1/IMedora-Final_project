@@ -105,3 +105,49 @@ export function Pager({ page, pageSize, total, onChange }: { page: number; pageS
     </div>
   )
 }
+
+export function Card({ title, icon, actions, children, className = '' }: { title?: string; icon?: ReactNode; actions?: ReactNode; children: ReactNode; className?: string }) {
+  return (
+    <section className={`min-w-0 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm ${className}`}>
+      {(title || actions) && <header className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-4">
+        {title && <h2 className="flex items-center gap-2 text-base font-extrabold text-[#173b50]">{icon}{title}</h2>}{actions}
+      </header>}
+      {children}
+    </section>
+  )
+}
+
+export function EmptyState({ icon, title, hint, action }: { icon?: ReactNode; title: string; hint?: string; action?: ReactNode }) {
+  return (
+    <div className="flex flex-col items-center px-5 py-12 text-center">
+      {icon && <span className="mb-3 grid h-12 w-12 place-items-center rounded-full bg-slate-100 text-slate-500">{icon}</span>}
+      <p className="text-sm font-bold text-slate-700">{title}</p>{hint && <p className="mt-1 max-w-md text-sm leading-6 text-slate-500">{hint}</p>}{action && <div className="mt-4">{action}</div>}
+    </div>
+  )
+}
+
+export function Facts({ items, columns = 3 }: { items: (readonly [string, ReactNode] | false)[]; columns?: 2 | 3 }) {
+  return (
+    <dl className={`grid gap-x-6 gap-y-5 p-5 sm:grid-cols-2 ${columns === 3 ? 'xl:grid-cols-3' : ''}`}>
+      {items.map((item) => item && <div key={item[0]} className="min-w-0"><dt className="text-xs font-bold text-slate-500">{item[0]}</dt><dd className="mt-1 whitespace-pre-wrap break-words text-sm font-semibold leading-6 text-slate-800">{item[1] ?? '—'}</dd></div>)}
+    </dl>
+  )
+}
+
+export function Tabs<T extends string>({ label, tabs, value, onChange }: { label: string; tabs: { id: T; label: string; count?: number }[]; value: T; onChange: (id: T) => void }) {
+  const { language } = useLanguage()
+  function onKey(event: React.KeyboardEvent) {
+    const step = { ArrowRight: language === 'ar' ? -1 : 1, ArrowLeft: language === 'ar' ? 1 : -1 }[event.key]
+    if (!step) return
+    event.preventDefault()
+    const next = tabs[(tabs.findIndex((tab) => tab.id === value) + step + tabs.length) % tabs.length]
+    onChange(next.id)
+    event.currentTarget.querySelector<HTMLElement>(`[data-tab="${next.id}"]`)?.focus()
+  }
+  return (
+    <div role="tablist" aria-label={label} onKeyDown={onKey} className="flex gap-1 overflow-x-auto border-b border-slate-200">
+      {tabs.map((tab) => <button key={tab.id} type="button" role="tab" data-tab={tab.id} aria-selected={tab.id === value} tabIndex={tab.id === value ? 0 : -1} onClick={() => onChange(tab.id)}
+        className={`min-h-11 shrink-0 border-b-2 px-4 text-sm font-bold ${tab.id === value ? 'border-teal-700 text-teal-800' : 'border-transparent text-slate-500 hover:text-slate-700'}`}>{tab.label}{tab.count !== undefined && <span className="ms-1.5 text-xs font-semibold text-slate-500">({tab.count})</span>}</button>)}
+    </div>
+  )
+}

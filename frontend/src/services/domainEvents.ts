@@ -7,6 +7,7 @@ export type DomainTopic =
   | 'qa'
   | 'attachments'
   | 'notifications'
+  | 'contracts'
 
 type DomainListener = (topic: DomainTopic) => void
 

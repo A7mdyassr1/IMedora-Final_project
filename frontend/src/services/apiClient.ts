@@ -84,12 +84,13 @@ export async function apiRequest<T>(path: string, init: RequestInit = {}): Promi
 export const apiGet = <T>(path: string, params: Record<string, QueryValue> = {}) =>
   apiRequest<T>(`${path}${buildQuery(params)}`)
 
-export const apiSend = <T>(method: 'POST' | 'PATCH' | 'DELETE', path: string, body?: unknown) =>
+export const apiSend = <T>(method: 'POST' | 'PATCH' | 'PUT' | 'DELETE', path: string, body?: unknown) =>
   apiRequest<T>(path, { method, ...(body === undefined ? {} : { body: JSON.stringify(body) }) })
 
-export function apiUpload<T>(path: string, file: File): Promise<T> {
+export function apiUpload<T>(path: string, file: File, fields: Record<string, string> = {}): Promise<T> {
   const form = new FormData()
   form.append('file', file, file.name)
+  for (const [name, value] of Object.entries(fields)) form.append(name, value)
   return apiRequest<T>(path, { method: 'POST', body: form })
 }
 

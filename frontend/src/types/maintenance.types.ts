@@ -1,3 +1,4 @@
+import type { CompanyRef } from './contract.types'
 import type { UserRole } from './auth.types'
 
 export interface MaintenanceTypeResponse {
@@ -81,6 +82,10 @@ export interface MaintenanceRecordResponse {
   ticket_number: string | null
   schedule_id: string | null
   performed_by: MaintenancePerformer
+  /** Company visit: who did the work, and under which contract. */
+  contract?: { id: string; contract_number: string; title: string } | null
+  company?: CompanyRef | null
+  external_technician?: string | null
   /** Legacy alias retained for existing maintenance history consumers. */
   description: string
   performed_at: string
@@ -97,6 +102,9 @@ export interface MaintenanceRecordCreate {
   performed_at?: string | null
   ticket_id?: string | null
   schedule_id?: string | null
+  contract_id?: string | null
+  company_id?: string | null
+  external_technician?: string | null
   parts?: PartUse[]
 }
 

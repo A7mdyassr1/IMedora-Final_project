@@ -8,6 +8,10 @@ import { useLanguage } from '../../../locales/languageStore'
 import { getLanguageDirection } from '../../../locales/direction.utils'
 import { displayDeviceName, displayMaintenanceType } from '../../../locales/displayLabels'
 import type { Language } from '../../../locales/translations'
+import { CompanyVisitFields, type CompanyVisit } from '../../contracts/components/Coverage'
+import { visitInput } from '../../contracts/visit'
+import { ApiError } from '../../../services/apiClient'
+import { apiErrorText } from '../../../locales/apiErrors'
 
 interface TicketMaintenanceRecordModalProps {
   ticket: TicketDetail
@@ -21,6 +25,7 @@ const inputClass = 'mt-1.5 min-h-10 w-full rounded-lg border border-slate-200 bg
 function localizedError(reason: unknown, language: Language): string {
   const isEn = language === 'en'
   const message = reason instanceof Error ? reason.message : ''
+  if (reason instanceof ApiError && /contract|visit|company|external/i.test(message)) return apiErrorText(reason, language)
   if (message.includes('ticket does not exist') || message.includes('another device')) {
     return isEn ? 'Could not link the maintenance record to this device and ticket.' : 'تعذر ربط سجل الصيانة بهذا الجهاز والبلاغ.'
   }
@@ -67,6 +72,7 @@ export default function TicketMaintenanceRecordModal({ ticket, caller, onClose, 
   const typesError = typeResult?.key === typeRequestKey && typeResult.error
   const [typeId, setTypeId] = useState('')
   const [description, setDescription] = useState('')
+  const [visit, setVisit] = useState<CompanyVisit>({})
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -100,6 +106,7 @@ export default function TicketMaintenanceRecordModal({ ticket, caller, onClose, 
       maintenance_type_id: typeId,
       description: normalizedDescription,
       ticket_id: ticket.id,
+      ...visitInput(visit),
     }
     setSaving(true)
     setError(null)
@@ -144,6 +151,8 @@ export default function TicketMaintenanceRecordModal({ ticket, caller, onClose, 
           <textarea required maxLength={4000} rows={5} value={description} onChange={(event) => { setDescription(event.target.value); setError(null) }} disabled={saving} placeholder={text('اكتب ملخص الفحص أو الإصلاح المنفذ', 'Write a summary of the inspection or repair performed')} className="mt-1.5 w-full resize-y rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm leading-6 text-slate-700 outline-none transition focus:border-[#149978] focus:ring-2 focus:ring-[#149978]/10 disabled:bg-slate-50" />
           <span className="mt-1 block text-end text-xs text-slate-400">{description.length} / 4000</span>
         </label>
+
+        <CompanyVisitFields deviceId={ticket.device.id} value={visit} onChange={setVisit} disabled={saving} />
 
         <p className="rounded-lg bg-sky-50 px-3 py-2 text-xs leading-5 text-sky-900">{text('سيُسجّل المستخدم الحالي بصفته منفذ العمل، وسيُربط السجل بالبلاغ والجهاز المعروضين.', 'The current user will be recorded as the technician who performed the work, and the record will be linked to the ticket and device shown.')}</p>
         {error && <p role="alert" className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800">{error}</p>}

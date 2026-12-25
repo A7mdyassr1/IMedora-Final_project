@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Plus } from 'lucide-react'
 
+import { ApiError } from '../../../../services/apiClient'
+import { apiErrorText } from '../../../../locales/apiErrors'
+import type { Language } from '../../../../locales/translations'
 import PageHeader from '../../../../components/layout/PageHeader'
 import { useAuth } from '../../../auth/context/AuthContext'
 import { deviceService } from '../../../../services/device.service'
@@ -38,7 +41,8 @@ import { displayDemoMaintenanceText, displayDeviceName, displayMaintenanceType }
 
 const PAGE_SIZE = 10
 
-function errorMessage(reason: unknown, text: (ar: string, en: string) => string) {
+function errorMessage(reason: unknown, text: (ar: string, en: string) => string, language: Language) {
+  if (reason instanceof ApiError && /contract|visit|company|external/i.test(reason.message)) return apiErrorText(reason, language)
   if (!(reason instanceof Error)) return text('حدث خطأ أثناء تنفيذ العملية.', 'An error occurred while performing the operation.')
   if (reason.message.includes('future')) return text('لا يمكن أن يكون تاريخ التنفيذ في المستقبل.', 'The execution date cannot be in the future.')
   if (reason.message.includes('description')) return text('أدخل وصفًا للعمل المنفذ لا يتجاوز 4000 حرف.', 'Enter a work description not exceeding 4,000 characters.')
@@ -163,7 +167,7 @@ function MaintenanceRecordsPage() {
         setSchedules([...firstSchedules.items, ...remainingSchedulePages.flatMap((result) => result.items)])
         setTypes(maintenanceTypes)
       } catch (reason) {
-        if (active) setError(errorMessage(reason, text))
+        if (active) setError(errorMessage(reason, text, language))
       } finally {
         if (active) setLoading(false)
       }
@@ -171,7 +175,7 @@ function MaintenanceRecordsPage() {
 
     void loadPageData()
     return () => { active = false }
-  }, [caller, canRead, reloadKey, text])
+  }, [caller, canRead, reloadKey, text, language])
 
   const filterDevices = useMemo(() => {
     const all = new Map<string, MaintenanceDeviceSummary>()
@@ -250,7 +254,7 @@ function MaintenanceRecordsPage() {
       const detail = await maintenanceService.getRecord(record.id, caller)
       setDetailRecord(detail)
     } catch (reason) {
-      setDetailError(errorMessage(reason, text))
+      setDetailError(errorMessage(reason, text, language))
     } finally {
       setDetailLoading(false)
     }
@@ -302,7 +306,7 @@ function MaintenanceRecordsPage() {
           : text('تم تسجيل الصيانة بنجاح.', 'Maintenance record logged successfully.'),
       )
     } catch (reason) {
-      setFormError(errorMessage(reason, text))
+      setFormError(errorMessage(reason, text, language))
     } finally {
       setSaving(false)
     }

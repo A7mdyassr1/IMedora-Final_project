@@ -36,6 +36,7 @@ import type { DeviceResponse } from '../../../types/device.types'
 import type { MaintenanceCallerContext, MaintenanceRecordResponse } from '../../../types/maintenance.types'
 import type { QARecord } from '../../../types/qualityAssurance.types'
 import type { Ticket } from '../../../types/ticket.types'
+import { CoverageCard } from '../../contracts/components/Coverage'
 import { canReadMaintenance } from '../../../utils/maintenancePermissions'
 import MaintenanceRecordDetails from '../../maintenance/records/components/MaintenanceRecordDetails'
 import EntityAttachmentsSection from '../../attachments/components/EntityAttachmentsSection'
@@ -456,6 +457,8 @@ function DeviceProfilePage() {
           </div>
         </section>
       </div>}
+
+      {canReadDeviceMaintenance && <CoverageCard deviceId={device.id} title={text('عقد الصيانة الحالي', 'Current maintenance contract')} />}
 
       {/* Summary cards */}
       <section className="grid grid-cols-1 gap-3 sm:grid-cols-3">

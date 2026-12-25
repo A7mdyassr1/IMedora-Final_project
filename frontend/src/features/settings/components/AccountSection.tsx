@@ -6,7 +6,7 @@ import { displayRoleLabel } from '../../../locales/displayLabels'
 import { apiErrorText } from '../../../locales/apiErrors'
 import { authService } from '../../../services/auth.service'
 import { useAuth } from '../../auth/context/AuthContext'
-import ImagePicker, { type ImageChange } from './ImagePicker'
+import ImagePicker, { type ImageChange } from '../../../components/ui/ImagePicker'
 import SettingsSection, { type Feedback } from './SettingsSection'
 
 export default function AccountSection({ onDirty }: { onDirty: (dirty: boolean) => void }) {

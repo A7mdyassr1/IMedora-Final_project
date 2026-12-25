@@ -10,7 +10,7 @@ import { displayHospitalName } from '../../../locales/displayLabels'
 import { apiErrorText } from '../../../locales/apiErrors'
 import { settingsService } from '../services/settingsService'
 import type { CurrentOrganization, HospitalRecord } from '../types'
-import ImagePicker, { type ImageChange } from './ImagePicker'
+import ImagePicker, { type ImageChange } from '../../../components/ui/ImagePicker'
 import SettingsSection, { type Feedback } from './SettingsSection'
 
 const noLogo = (label: string) => <span className="text-xs text-slate-500">{label}</span>

@@ -1,8 +1,8 @@
 import { useEffect, useId, useState, type ReactNode } from 'react'
 import { Trash2, Upload } from 'lucide-react'
 
-import { secondaryButton } from '../../../components/ui/form-styles'
-import { useLanguage } from '../../../locales/languageStore'
+import { secondaryButton } from './form-styles'
+import { useLanguage } from '../../locales/languageStore'
 
 /** `undefined` = unchanged, a file = replace, `null` = remove. */
 export type ImageChange = File | null | undefined

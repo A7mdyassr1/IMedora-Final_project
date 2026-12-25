@@ -61,6 +61,13 @@ function ProtectedRoute({ children }: { children: React.ReactNode }) {
   return <>{children}</>
 }
 
+const ContractsPage = lazy(() => import('../../features/contracts/pages/ContractsPage'))
+const ContractFormPage = lazy(() => import('../../features/contracts/pages/ContractFormPage'))
+const ContractDetailsPage = lazy(() => import('../../features/contracts/pages/ContractDetailsPage'))
+const ProtocolTemplatePage = lazy(() => import('../../features/contracts/pages/ProtocolTemplatePage'))
+const CompaniesPage = lazy(() => import('../../features/contracts/pages/CompaniesPage'))
+const CompanyDetailsPage = lazy(() => import('../../features/contracts/pages/CompanyDetailsPage'))
+
 function AppRoutes() {
   const { language, t } = useLanguage()
   const loading = (label: string) => <div dir={getLanguageDirection(language)}><LoadingState variant="page" label={`${t('loadingPage')} ${label}`} /></div>
@@ -88,6 +95,13 @@ function AppRoutes() {
           <Route path="maintenance" element={<MaintenanceDashboardPage />} />
           <Route path="maintenance/schedules" element={<MaintenanceSchedulesPage />} />
           <Route path="maintenance/records" element={<MaintenanceRecordsPage />} />
+          <Route path="maintenance/contracts" element={<Suspense fallback={loading(t('loadingPage'))}><ContractsPage /></Suspense>} />
+          <Route path="maintenance/contracts/new" element={<Suspense fallback={loading(t('loadingPage'))}><ContractFormPage /></Suspense>} />
+          <Route path="maintenance/contracts/template" element={<Suspense fallback={loading(t('loadingPage'))}><ProtocolTemplatePage /></Suspense>} />
+          <Route path="maintenance/contracts/:contractId" element={<Suspense fallback={loading(t('loadingPage'))}><ContractDetailsPage /></Suspense>} />
+          <Route path="maintenance/contracts/:contractId/edit" element={<Suspense fallback={loading(t('loadingPage'))}><ContractFormPage /></Suspense>} />
+          <Route path="maintenance/companies" element={<Suspense fallback={loading(t('loadingPage'))}><CompaniesPage /></Suspense>} />
+          <Route path="maintenance/companies/:companyId" element={<Suspense fallback={loading(t('loadingPage'))}><CompanyDetailsPage /></Suspense>} />
 
           <Route
             path="tickets"

@@ -12,6 +12,7 @@ import { referenceService } from '../../../services/reference.service'
 import { ticketService } from '../../../services/ticket.service'
 import { maintenanceService } from '../../../services/maintenance.service'
 import TicketMaintenanceRecordModal from '../components/TicketMaintenanceRecordModal'
+import { CoverageCard } from '../../contracts/components/Coverage'
 import { canReadMaintenance } from '../../../utils/maintenancePermissions'
 import { useLanguage } from '../../../locales/languageStore'
 import { getLanguageDirection, getLanguageLocale } from '../../../locales/direction.utils'
@@ -413,6 +414,8 @@ export default function TicketDetailsPage() {
         </div>}
         {workflowFeedback && <p role={workflowFeedback.type === 'error' ? 'alert' : 'status'} className={`rounded-lg px-3 py-2 text-sm lg:col-span-2 ${workflowFeedback.type === 'error' ? 'bg-rose-50 text-rose-800' : 'bg-emerald-50 text-emerald-800'}`}>{workflowFeedback.message}</p>}
       </section>}
+
+      {user && canReadMaintenance(user.role) && ticket.device.id && <CoverageCard deviceId={ticket.device.id} title={text('تغطية عقد الصيانة', 'Maintenance contract coverage')} />}
 
       <div className="grid gap-4 xl:grid-cols-2">
         <Panel title={text('معلومات البلاغ', 'Ticket information')} icon={<ClipboardList size={18} className="text-[#0e7560]" aria-hidden="true" />}>

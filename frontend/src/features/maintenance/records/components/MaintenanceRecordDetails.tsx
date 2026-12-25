@@ -1,3 +1,6 @@
+import { Link } from 'react-router-dom'
+import { CompanyLogo } from '../../../contracts/components/bits'
+import { companyName } from '../../../contracts/labels'
 import LoadingState from '../../../../components/ui/loading-state'
 import { useState } from 'react'
 import { CalendarDays, ClipboardList, Ticket, Wrench, X } from 'lucide-react'
@@ -107,6 +110,8 @@ function MaintenanceRecordDetails({ record, loading, error, canCorrect, canAddPa
               <Detail label={text('تاريخ التنفيذ', 'Execution date')} value={formatDate(record.performed_at)} icon={<CalendarDays size={16} aria-hidden="true" />} />
               <Detail label={text('مرجع الجدول', 'Schedule reference')} value={record.schedule_id ?? text('غير مرتبط بجدول', 'Not linked to a schedule')} icon={<ClipboardList size={16} aria-hidden="true" />} />
             </div>
+
+            {record.company && <section className="flex flex-wrap items-center gap-3 rounded-lg border border-teal-200 p-3 text-sm"><CompanyLogo company={record.company} size="h-12 w-16" /><div className="min-w-0"><p className="text-xs text-slate-500">{text('نفّذت العمل شركة الصيانة', 'Work done by the maintenance company')}</p><p className="font-bold text-[#173b50]">{companyName(record.company, language)}{record.external_technician && ` · ${record.external_technician}`}</p>{record.contract && <Link to={`/maintenance/contracts/${record.contract.id}`} className="font-semibold text-teal-800 hover:underline"><span dir="auto">{record.contract.title}</span> <span dir="ltr">({record.contract.contract_number})</span></Link>}</div></section>}
 
             <RecordText label={text('العمل المنفذ', 'Work performed')} value={displayDemoMaintenanceText(record.description, language)} emptyLabel={text('غير مسجل', 'Not recorded')} />
 

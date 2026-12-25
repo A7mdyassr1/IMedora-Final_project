@@ -15,6 +15,7 @@ import {
 } from 'lucide-react'
 import { useAuth } from '../../features/auth/context/AuthContext'
 import { useDashboard } from '../../features/dashboard/hooks/useDashboard'
+import EndingSoonCard from '../../features/contracts/components/EndingSoonCard'
 import { canReadMaintenance } from '../../utils/maintenancePermissions'
 import { useLanguage } from '../../locales/languageStore'
 import {
@@ -578,6 +579,7 @@ const greeting =
         <HeartPulse size={16} />
         {t('dashboardAutoUpdated')}
       </div>
+      {canReadOperational && <EndingSoonCard />}
     </main>
   )
 }
