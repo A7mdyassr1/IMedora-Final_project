@@ -16,3 +16,4 @@ manufacturer's manual = دليل الشركة المصنعة
 alarm = إنذار
 maintenance ticket = بلاغ صيانة
 spare part = قطعة غيار
+priority = الأولوية

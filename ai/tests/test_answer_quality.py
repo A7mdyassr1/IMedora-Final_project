@@ -136,6 +136,10 @@ def test_open_tickets_of_a_device_and_empty_stock_are_counted_by_the_tools():
             assert data["open_count"] == sum(t["status"] in ("open", "assigned", "in_progress", "waiting_for_parts") for t in data["items"])
     low = session.execute("get_low_stock_parts", {"hospital_id": "h1"}).data
     assert low["out_of_stock"]["count"] == sum(p["quantity_on_hand"] == 0 for p in low["items"])
+    stock = session.execute("get_part_inventory", {"hospital_id": "h1"}).data
+    assert stock["out_of_stock"]["count"] == sum(p["quantity_on_hand"] == 0 for p in stock["items"])
+    one = session.execute("get_part_inventory", {"hospital_id": "h1", "part_name": stock["items"][0]["part_name"]}).data
+    assert one["items"] and "out_of_stock" not in one  # its own quantity says it
 
 
 def test_the_ticket_list_written_by_code_names_every_ticket_and_says_when_it_is_cut():

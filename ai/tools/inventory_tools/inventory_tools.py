@@ -31,7 +31,8 @@ def get_part_inventory(provider: DataProvider, hospital_id: str, part_name: Opti
     result = many(rows, "inventory records")
     if rows:
         result["in_stock"] = any(r.quantity_on_hand > 0 for r in rows)
-        result["out_of_stock"] = _out_of_stock(rows)
+        if not part_name:  # beside one part's stock it only led to a second, needless claim
+            result["out_of_stock"] = _out_of_stock(rows)
         if used != part_name:
             result["filters_applied"] = {"part_name": used}
     elif part_name:  # nothing is known about this part: neither "in stock" nor "out of stock"

@@ -148,6 +148,42 @@ def ticket_question(question: str) -> Optional[str]:
     return None
 
 
+# ---- other records a role may not read ---------------------------------------------------------------------
+# Without a lookup the model writes "no such part was found", which is not what happened. Words only: which tools a user
+# may use is decided by the registry.
+STOCK_TOOLS = frozenset({"get_part_inventory", "get_low_stock_parts", "get_part_usage"})
+DEVICE_RECORD_TOOLS = frozenset({"search_devices", "get_device", "get_next_maintenance", "get_maintenance_history"})
+RECORDS_NOT_PERMITTED = {
+    STOCK_TOOLS: (
+        "I can't look up spare parts or stock for your account, so I can't say what is available. Please check "
+        "the Inventory page in IMedora or ask the biomedical engineering team.",
+        "لا يمكنني البحث في قطع الغيار والمخزون من خلال حسابك، لذلك لا أستطيع تأكيد المتاح منها. "
+        "يرجى مراجعة صفحة المخزون في IMedora أو الرجوع إلى فريق الهندسة الطبية."),
+    DEVICE_RECORD_TOOLS: (
+        "I can't look up device or maintenance records for your account, so I can't answer from them. Please open the "
+        "device in IMedora or ask the biomedical engineering team.",
+        "لا يمكنني البحث في سجلات الأجهزة والصيانة من خلال حسابك، لذلك لا أستطيع الإجابة منها. "
+        "يرجى فتح صفحة الجهاز في IMedora أو الرجوع إلى فريق الهندسة الطبية."),
+}
+_EN_STOCK = re.compile(r"\b(?:in stock|out of stock|low stock|stock (?:level|quantity)|inventory|spare parts?)\b")
+_AR_STOCK = re.compile(_ar("مخزون|مخزن", suffix="") + r"|(?<!\w)(?:و|ف|ب|ل)?(?:ال)?قطع(?:ه)?\s+(?:ال)?غيار(?!\w)")
+_DEVICE_CODE = re.compile(r"(?<![\w-])[a-z][a-z0-9]*(?:-[a-z0-9]+)*-\d+(?![\w-])", re.I)
+_EN_DEVICE_RECORD = re.compile(r"\b(?:maintenance|serviced?|calibrat\w+|warranty|status|location|located|due)\b")
+_AR_DEVICE_RECORD = re.compile(_ar("صيانه|صيانات|معايره|ضمان|حاله|موقع|مكان", suffix=""))
+
+
+def records_question(question: str) -> Optional[frozenset]:
+    """The kind of records a question asks for (a key of RECORDS_NOT_PERMITTED), or None. Tickets: ticket_question."""
+    english, arabic = question.casefold(), normalise_arabic(question)
+    if _EN_HOW_TO.search(english) or _AR_HOW_TO.search(arabic):
+        return None
+    if (_EN_STOCK.search(english) and _EN_RECORDS.search(english)) or (_AR_STOCK.search(arabic) and _AR_RECORDS.search(arabic)):
+        return STOCK_TOOLS
+    if _DEVICE_CODE.search(question) and (_EN_DEVICE_RECORD.search(english) or _AR_DEVICE_RECORD.search(arabic)):
+        return DEVICE_RECORD_TOOLS
+    return None
+
+
 _ONE_DEVICE = re.compile(r"\bdevice\b|\b[a-z]\w*-\w*\d|جهاز", re.I)
 
 

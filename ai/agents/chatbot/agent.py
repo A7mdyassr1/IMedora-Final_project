@@ -385,6 +385,9 @@ class ChatbotAgent:
             return self._fixed_turn(CLINICAL_REFUSAL_AR if arabic_question else CLINICAL_REFUSAL)
         route = self._document_route(question)
         wanted = lookups.ticket_question(question) if any(map(self.registry.has, lookups.TICKET_TOOLS)) else None
+        records = None if route or wanted or cause_question(question) else lookups.records_question(question)
+        if records and not (any(map(self.registry.has, records)) and records.isdisjoint(offered)):
+            records = None  # this user has a lookup for them
         one_device = bool(device_id) or lookups.names_one_device(question)
         executed: List[_Executed] = []
         see_also: List[AnswerReference] = []
@@ -416,6 +419,8 @@ class ChatbotAgent:
         details: List[str] = []
         listed: Optional[str] = None
         fixed = None if failed else self._no_answer_possible(question, wanted, executed, offered)
+        if records and not (failed or fixed or available):  # not even tried: "nothing was found" would be untrue
+            fixed = lookups.RECORDS_NOT_PERMITTED[records][arabic_question]
         if failed:
             message = self._retrieval_failed_message(executed)  # nothing to ground an answer on: don't ask the model
         elif fixed:

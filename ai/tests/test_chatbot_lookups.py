@@ -186,6 +186,34 @@ def test_the_nurse_gets_no_claim_when_the_question_was_not_recognised(lang):
     assert turn.response.message == NOT_PERMITTED[lang]
 
 
+STOCK, DEVICE = lookups.STOCK_TOOLS, lookups.DEVICE_RECORD_TOOLS
+
+
+@pytest.mark.parametrize("question, kind, arabic", [
+    ("How many of the part Power cable are in stock?", STOCK, False), ("Which spare parts are out of stock?", STOCK, False),
+    ("كم الكمية المتاحة من القطعة Power cable في المخزون؟", STOCK, True), ("ما قطع الغيار الناقصة؟", STOCK, True),
+    (f"When is the next maintenance of device {MON2} due?", DEVICE, False), (f"Where is {MON2} located?", DEVICE, False),
+    (f"ما موعد الصيانة القادمة للجهاز {MON2}؟", DEVICE, True), (f"ما حالة الجهاز {MON2}؟", DEVICE, True),
+])
+def test_a_role_without_the_lookup_is_told_so_and_never_that_nothing_exists(question, kind, arabic):
+    backend = Backend()
+    turn, llm = ask(question, backend, NO_MORE_TOOLS, "No such record was found.", **NURSE)
+    assert turn.response.message == lookups.RECORDS_NOT_PERMITTED[kind][arabic]
+    assert backend.requests == [] and len(llm.calls) == 1  # it chose no lookup, and was not asked to write a reply
+    assert turn.response.verification.checked is False and not turn.response.data_available
+    # the same question from someone with access still reaches the model and the records
+    turn, llm = ask(question, backend, NO_MORE_TOOLS, "Reply.")
+    assert len(llm.calls) == 2 and turn.response.message not in lookups.RECORDS_NOT_PERMITTED[kind]
+
+
+@pytest.mark.parametrize("question", [
+    "How should spare parts be stored?", "How do I check the maintenance status of IMD-1?", "كيف يتم تخزين قطع الغيار؟",
+    "What causes a battery alarm?", "What is preventive maintenance?", "ما هي الصيانة الوقائية؟", "ما فائدة المعايرة؟",
+])
+def test_general_questions_are_not_taken_for_records(question):
+    assert lookups.records_question(question) is None
+
+
 def test_access_is_unchanged_a_nurse_context_is_offered_no_hospital_tool():
     registry = build_registry(BackendDataProvider(BASE, transport=httpx.MockTransport(Backend())))
     trusted = LocalContextIssuer().trusted(organization_id=ORG, correlation_id=CID, **NURSE)
