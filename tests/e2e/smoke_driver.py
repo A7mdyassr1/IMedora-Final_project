@@ -1,5 +1,5 @@
 """Local end-to-end smoke test: real backend + real AI service (scripted local mock model) + PostgreSQL
-`imedora_integration_test`. Started by tests/e2e/run_e2e_smoke.ps1 with the backend venv; never run it by hand
+`imedora_disposable_test`. Started by tests/e2e/run_e2e_smoke.ps1 with the backend venv; never run it by hand
 against any other database (it refuses).
 
 Synthetic data only (organizations, hospitals, users and devices named `E2E <suffix>`), created at the start and
@@ -180,7 +180,7 @@ def run(w: dict, backend: str, ai: str, log: Path) -> None:
 
 
 def main() -> int:
-    check_test_database_url(os.environ["DATABASE_URL"], None)  # exactly imedora_integration_test, or it raises
+    check_test_database_url(os.environ["DATABASE_URL"], None)  # exactly imedora_disposable_test, or it raises
     backend, ai, log = os.environ["E2E_BACKEND_URL"], os.environ["E2E_AI_URL"], Path(os.environ["E2E_BACKEND_LOG"])
     sfx = uuid.uuid4().hex[:8]
     w = seed(sfx)

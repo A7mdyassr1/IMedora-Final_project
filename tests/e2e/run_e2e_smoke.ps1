@@ -1,7 +1,7 @@
 <#
 .SYNOPSIS
     Local end-to-end smoke test: real backend (uvicorn, one worker) + real AI service (scripted local mock model)
-    + PostgreSQL `imedora_integration_test`, synthetic data only. Nothing leaves the machine.
+    + PostgreSQL `imedora_disposable_test`, synthetic data only. Nothing leaves the machine.
 
 .DESCRIPTION
         powershell -ExecutionPolicy Bypass -File tests\e2e\run_e2e_smoke.ps1

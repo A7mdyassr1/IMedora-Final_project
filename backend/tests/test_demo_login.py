@@ -82,9 +82,10 @@ def test_usernames_are_off_by_default_and_emails_keep_working(client, accounts, 
 
 
 @pytest.mark.parametrize("env, database, on, active", [
-    ("development", "imedora_integration_test", True, True), ("development", "imedora_integration_test", False, False),
-    ("production", "imedora_integration_test", True, False), ("development", "imedora", True, False),
-    ("development", "imedora_integration_test_2", True, False), ("development", "x?options=imedora_integration_test", True, False),
+    ("development", "imedora_demo", True, True), ("development", "imedora_demo", False, False),
+    ("production", "imedora_demo", True, False), ("development", "imedora", True, False),
+    ("development", "imedora_demo_2", True, False), ("development", "x?options=imedora_demo", True, False),
+    ("development", "imedora_integration_test", True, False),
 ])
 def test_usernames_need_the_setting_the_synthetic_database_and_no_production(env, database, on, active):
     settings = Settings(_env_file=None, app_env=env, jwt_secret_key="x" * 40, demo_login_aliases_enabled=on,

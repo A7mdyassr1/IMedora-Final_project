@@ -27,6 +27,10 @@ a database that already has the EHG organization (use --force to add
 more on top anyway, e.g. after changing --scale, though this is meant
 for a single generation, not repeated additive runs).
 """
+from protected import refuse_protected_database
+
+refuse_protected_database()  # first: nothing else is loaded for a protected database
+
 import argparse
 import os
 import random

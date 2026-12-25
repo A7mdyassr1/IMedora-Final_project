@@ -40,7 +40,7 @@ from urllib.parse import quote
 
 APPROVED_DATABASE = "imedora_disposable_test"
 APPROVED_ROLE = "imedora_disposable_test"
-FORBIDDEN_DATABASES = frozenset({"imedora", "imedora_test", "imedora_integration_test"})
+FORBIDDEN_DATABASES = frozenset({"imedora", "imedora_test", "imedora_integration_test", "imedora_demo"})
 LOOPBACK_HOSTS = frozenset({"localhost", "127.0.0.1", "::1"})
 REDIRECTING_LIBPQ_VARIABLES = ("PGSERVICE", "PGSERVICEFILE", "PGHOSTADDR", "PGOPTIONS")
 REPO_ROOT = Path(__file__).resolve().parents[2]

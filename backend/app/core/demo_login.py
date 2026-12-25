@@ -4,14 +4,14 @@ IMedora signs people in with their email. For the local demo, POST /auth/login a
 standing for the email of one demo account. All of this must hold, otherwise a name is just an unknown email:
   - DEMO_LOGIN_ALIASES_ENABLED=true (default: false);
   - APP_ENV is not production;
-  - DATABASE_URL names exactly `imedora_integration_test`.
+  - DATABASE_URL names exactly `imedora_demo`.
 Only the identifier is translated: the password check, account status, role and token are those of the account.
 """
 from sqlalchemy.engine import make_url
 
 from app.core.config import Settings, get_settings
 
-DEMO_DATABASE = "imedora_integration_test"
+DEMO_DATABASE = "imedora_demo"
 _DOMAIN = "synthetic-aichat.imedora.example"
 DEMO_ACCOUNTS = {name: f"demo-{name}@{_DOMAIN}" for name in ("admin", "engineer", "technician", "nurse")}
 

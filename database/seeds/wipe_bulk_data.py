@@ -50,7 +50,10 @@ import os
 import psycopg2
 from dotenv import load_dotenv
 
+from protected import refuse_protected_database
+
 load_dotenv()
+refuse_protected_database()
 DATABASE_URL = os.environ["DATABASE_URL"].replace("postgresql+psycopg2://", "postgresql://")
 
 ORG_CODE = "EHG"

@@ -135,6 +135,6 @@ def test_cleanup_requires_the_typed_name_and_validates_before_dropping():
     typed_at = CLEANUP.index("$typed = Read-Host")
     # typed confirmation first, then the password, then the one psql session that drops
     assert typed_at < CLEANUP.index("$AdminPassword = Read-AdminPassword") < CLEANUP.index("Invoke-PsqlAsAdmin $sql")
-    assert '"imedora", "imedora_test", "imedora_integration_test"' in CLEANUP
+    assert '"imedora", "imedora_test", "imedora_integration_test", "imedora_demo"' in CLEANUP
     assert CLEANUP.index("is owned by %") < CLEANUP.rindex("DROP DATABASE")
     assert "WITH (FORCE)" not in CLEANUP

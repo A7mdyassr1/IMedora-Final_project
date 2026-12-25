@@ -4,7 +4,7 @@
 powershell -ExecutionPolicy Bypass -File tests\e2e\run_e2e_smoke.ps1
 ```
 
-Needs the disposable database `imedora_integration_test`, created and migrated by
+Needs the disposable database `imedora_disposable_test`, created and migrated by
 `backend\scripts\setup_test_database.ps1` (see `docs/database/test-database-setup.md`), the backend venv
 (`D:\imedora\venvs\backend`) and the repository `.venv` (AI service). Nothing leaves the machine.
 
@@ -15,4 +15,4 @@ Needs the disposable database `imedora_integration_test`, created and migrated b
 | `smoke_driver.py` | seeds synthetic organizations, hospitals, users and a device model (suffix per run), then over HTTP: health of both services, login (and a wrong password), device creation through the API, tenant isolation (404), AI chat without sign-in (401), a technician's chat (200 with the AI's answer, the Decision 7 callback `GET /api/v1/devices/{id}` allowed, `ai_data_reads=1`), a department user's chat (no data token: no callback, `ai_data_reads=off`), another organization's user (404 before the AI), no token or password in the logs; then removes every synthetic row of the run, also on failure |
 
 The AI service never receives a database URL; the backend receives only the integration database's. The driver
-refuses any database other than `imedora_integration_test`.
+refuses any database other than `imedora_disposable_test`.
