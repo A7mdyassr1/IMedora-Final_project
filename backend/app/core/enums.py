@@ -37,6 +37,14 @@ class QAStatus(StrEnum):
     PENDING = "pending"
 
 
+class ContractType(StrEnum):
+    """Mirror of the PostgreSQL `contract_type` enum (migration 0009), in database order."""
+    FULL_SERVICE = "full_service"
+    PREVENTIVE_ONLY = "preventive_only"
+    LABOUR_ONLY = "labour_only"
+    WARRANTY = "warranty"
+
+
 class AuditAction(StrEnum):
     """Mirror of the PostgreSQL `audit_action` enum (migration 0005)."""
     INSERT = "insert"

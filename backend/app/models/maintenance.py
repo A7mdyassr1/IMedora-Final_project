@@ -24,6 +24,8 @@ from sqlalchemy.dialects.postgresql import UUID as PG_UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.models.base import Base
+from app.models.company import MaintenanceCompany
+from app.models.contract import MaintenanceContract
 from app.models.device import Device
 from app.models.part import MaintenancePart
 from app.models.user import User
@@ -80,6 +82,18 @@ class MaintenanceRecord(Base):
             ["maintenance_schedules.id", "maintenance_schedules.device_id", "maintenance_schedules.maintenance_type_id"],
             name="fk_record_schedule_same_device_and_type", ondelete="RESTRICT",
         ),
+        # company visits (0009): the contract's own company, and a device the contract lists
+        ForeignKeyConstraint(["company_id", "organization_id"],
+                             ["maintenance_companies.id", "maintenance_companies.organization_id"],
+                             name="fk_record_company_same_organization", ondelete="RESTRICT"),
+        ForeignKeyConstraint(["contract_id", "company_id"], ["maintenance_contracts.id", "maintenance_contracts.company_id"],
+                             name="fk_record_contract_company", ondelete="RESTRICT"),
+        ForeignKeyConstraint(["contract_id", "device_id"], ["contract_devices.contract_id", "contract_devices.device_id"],
+                             name="fk_record_contract_device", ondelete="RESTRICT"),
+        CheckConstraint("company_id IS NOT NULL OR (contract_id IS NULL AND external_technician IS NULL)",
+                        name="ck_record_external_needs_company"),
+        Index("ix_records_contract_id", "contract_id"),
+        Index("ix_records_company_id", "company_id"),
         Index("ix_records_organization_id", "organization_id"),
         Index("ix_records_hospital_id", "hospital_id"),
         Index("ix_records_device_id", "device_id"),
@@ -97,6 +111,9 @@ class MaintenanceRecord(Base):
     ticket_id: Mapped[Optional[uuid.UUID]] = mapped_column(PG_UUID(as_uuid=True))
     schedule_id: Mapped[Optional[uuid.UUID]] = mapped_column(PG_UUID(as_uuid=True))
     performed_by: Mapped[uuid.UUID] = mapped_column(PG_UUID(as_uuid=True), ForeignKey("users.id", ondelete="RESTRICT"))
+    contract_id: Mapped[Optional[uuid.UUID]] = mapped_column(PG_UUID(as_uuid=True))
+    company_id: Mapped[Optional[uuid.UUID]] = mapped_column(PG_UUID(as_uuid=True))
+    external_technician: Mapped[Optional[str]] = mapped_column(String(255))
     description: Mapped[str] = mapped_column(Text)
     performed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
@@ -105,6 +122,12 @@ class MaintenanceRecord(Base):
     device: Mapped[Device] = relationship(lazy="selectin")
     maintenance_type: Mapped[MaintenanceType] = relationship(lazy="selectin")
     performer: Mapped[User] = relationship(lazy="selectin", foreign_keys=[performed_by])
+    contract: Mapped[Optional[MaintenanceContract]] = relationship(
+        lazy="selectin", viewonly=True, foreign_keys=[contract_id],
+        primaryjoin=lambda: MaintenanceContract.id == MaintenanceRecord.contract_id)
+    company: Mapped[Optional[MaintenanceCompany]] = relationship(
+        lazy="selectin", viewonly=True, foreign_keys=[company_id],
+        primaryjoin=lambda: MaintenanceCompany.id == MaintenanceRecord.company_id)
     # B5: parts used (maintenance_parts). Read-only here: usage is written by app/services/part_usage.py
     # under stock row locks, and the database trigger adjusts the stock.
     parts_used: Mapped[List[MaintenancePart]] = relationship(

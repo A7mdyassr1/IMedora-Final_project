@@ -28,7 +28,14 @@ CONSTRAINT_MESSAGES = {
     "uq_inventory_hospital_part": "This hospital already has a stock record for this part.",
     "uq_record_part": "This part is already listed on this maintenance record; change its quantity instead.",
     "uq_company_organization_name": "A maintenance company with this Arabic name already exists.",
+    "uq_contract_hospital_number": "This hospital already has a contract with this number.",
+    "uq_contract_device": "This device is already listed in this contract.",
+    "uq_attachment_final_protocol": "This contract already has its final protocol.",
     # check
+    "ck_contract_end_after_start": "The contract cannot end before it starts.",
+    "ck_contract_value_non_negative": "The contract value cannot be negative.",
+    "ck_contract_signed_completely": "A signed contract needs the signing date and both signatories.",
+    "ck_contract_cancel_has_reason": "Cancelling a contract needs a reason.",
     "ck_device_warranty_after_installation": "Warranty expiry cannot be before the installation date.",
     "ck_ticket_resolved_status_has_timestamp": "A resolved or closed ticket must have a resolution time.",
     "ck_ticket_resolved_after_created": "A ticket cannot be resolved before it was created.",
@@ -41,6 +48,9 @@ CONSTRAINT_MESSAGES = {
     # composite foreign keys of maintenance records (B4 CP3; the service checks these first)
     "fk_record_ticket_same_device": "The ticket belongs to another device.",
     "fk_record_schedule_same_device_and_type": "The schedule belongs to another device or maintenance type.",
+    "fk_contract_device_same_hospital": "A contract covers only devices of its own hospital.",
+    "fk_record_contract_device": "The contract does not cover this device.",
+    "fk_record_contract_company": "The visit's company is not the contract's company.",
     # restrict foreign keys (delete blocked because something still points at the row)
     "devices_department_id_fkey": "This department still has devices assigned to it.",
     "devices_device_model_id_fkey": "This model is still used by devices.",

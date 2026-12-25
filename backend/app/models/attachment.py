@@ -1,7 +1,7 @@
 """Attachments (B5 CP4, Decision 5) - exact mirror of the `attachments` table (migration 0005 + the
 0006 index).
 
-Database rules declared here: exactly one parent - device, ticket or maintenance record
+Database rules declared here: exactly one parent - device, ticket, maintenance record or contract (0009)
 (ck_attachment_exactly_one_parent); size never negative; every reference RESTRICT.
 `file_url` holds an INTERNAL storage reference ("local:<key>", app/storage), never a public URL;
 rows written before B5 (seed data) may hold other values - their files are reported as not
@@ -25,10 +25,20 @@ class Attachment(Base):
         CheckConstraint(
             "(CASE WHEN device_id IS NOT NULL THEN 1 ELSE 0 END) + "
             "(CASE WHEN ticket_id IS NOT NULL THEN 1 ELSE 0 END) + "
-            "(CASE WHEN maintenance_record_id IS NOT NULL THEN 1 ELSE 0 END) = 1",
+            "(CASE WHEN maintenance_record_id IS NOT NULL THEN 1 ELSE 0 END) + "
+            "(CASE WHEN contract_id IS NOT NULL THEN 1 ELSE 0 END) = 1",
             name="ck_attachment_exactly_one_parent",
         ),
         CheckConstraint("file_size_bytes IS NULL OR file_size_bytes >= 0", name="ck_attachment_size_non_negative"),
+        CheckConstraint(
+            "(contract_id IS NULL AND document_kind IS NULL AND contract_amendment_id IS NULL) OR (contract_id IS NOT NULL "
+            "AND document_kind IS NOT NULL AND document_kind IN ('final_protocol', 'amendment', 'signed_scan', 'other') "
+            "AND ((document_kind = 'amendment') = (contract_amendment_id IS NOT NULL)))",
+            name="ck_attachment_contract_document_kind",
+        ),
+        Index("ix_attachments_contract_id", "contract_id"),
+        Index("uq_attachment_final_protocol", "contract_id", unique=True,
+              postgresql_where=text("document_kind = 'final_protocol'")),
         Index("ix_attachments_organization_id", "organization_id"),
         Index("ix_attachments_hospital_id", "hospital_id"),
         Index("ix_attachments_device_id", "device_id"),
@@ -45,6 +55,11 @@ class Attachment(Base):
         PG_UUID(as_uuid=True), ForeignKey("maintenance_tickets.id", ondelete="RESTRICT"))
     maintenance_record_id: Mapped[Optional[uuid.UUID]] = mapped_column(
         PG_UUID(as_uuid=True), ForeignKey("maintenance_records.id", ondelete="RESTRICT"))
+    contract_id: Mapped[Optional[uuid.UUID]] = mapped_column(
+        PG_UUID(as_uuid=True), ForeignKey("maintenance_contracts.id", ondelete="RESTRICT"))
+    contract_amendment_id: Mapped[Optional[uuid.UUID]] = mapped_column(
+        PG_UUID(as_uuid=True), ForeignKey("contract_amendments.id", ondelete="RESTRICT"))
+    document_kind: Mapped[Optional[str]] = mapped_column(String(30))  # contract documents only
     uploaded_by: Mapped[uuid.UUID] = mapped_column(PG_UUID(as_uuid=True), ForeignKey("users.id", ondelete="RESTRICT"))
     file_url: Mapped[str] = mapped_column(String(500))
     file_name: Mapped[Optional[str]] = mapped_column(String(255))

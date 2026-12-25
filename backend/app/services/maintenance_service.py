@@ -28,6 +28,9 @@ Rules:
   it, with the DEVICE ROW LOCKED (lock order: ticket, then device), audited when it changes.
 - Dates of timestamps are taken in the database's time zone (one deployment per organization).
 - Every mutation writes its audit rows in the same transaction.
+- Company visits: a record may name a contract (signed, not cancelled, covering the device on the work date;
+  the company is the contract's) or only a company, plus the company's technician. performed_by stays the user
+  who recorded it. The contract row is share-locked, so it cannot be cancelled or amended meanwhile.
 
 Parts used (B5 CP2; stock arithmetic by the database trigger, see app/services/part_usage.py):
 
@@ -66,6 +69,7 @@ from app.schemas.maintenance import (
     MaintenanceRecordCreate, MaintenanceRecordUpdate, MaintenanceScheduleCreate, MaintenanceScheduleUpdate,
 )
 from app.schemas.part import PartUse
+from app.services.contract_service import ContractService
 from app.services.audit_service import AuditService, snapshot
 from app.services.part_usage import PartUsage
 
@@ -200,6 +204,15 @@ class MaintenanceService:
                                      "can record work on it.")
         performed_at = self._check_work_time(data.performed_at, ticket)
 
+        contract, company_id = None, None
+        if data.contract_id is not None:
+            contract = ContractService(self.db).contract_for_visit(scope, data.contract_id, device.id)
+            company_id = contract.company_id
+            if data.company_id not in (None, company_id):
+                raise BadRequestError("The visit's company is not the contract's company.")
+        elif data.company_id is not None:
+            company_id = ContractService(self.db).active_company(scope, data.company_id)
+
         schedule = None
         if data.schedule_id is not None:
             self.repo.lock_device(device.id)
@@ -212,11 +225,14 @@ class MaintenanceService:
         record = MaintenanceRecord(
             organization_id=device.organization_id, hospital_id=device.hospital_id, device_id=device.id,
             maintenance_type_id=mtype.id, ticket_id=data.ticket_id, schedule_id=data.schedule_id,
-            performed_by=scope.user_id, description=data.description,
+            performed_by=scope.user_id, description=data.description, contract_id=data.contract_id,
+            company_id=company_id, external_technician=data.external_technician,
         )
         if performed_at is not None:
             record.performed_at = performed_at
         self.repo.add(record)
+        if contract is not None:
+            ContractService.check_visit_date(contract, self.repo.date_of(record.performed_at))
         self.audit.inserted(scope.user_id, record)
 
         if schedule is not None:
@@ -252,6 +268,8 @@ class MaintenanceService:
             if record.ticket_id is not None:
                 ticket = self.tickets.get(scope, record.ticket_id, include_deleted=True)
             new_time = self._check_work_time(data.performed_at, ticket)
+            if record.contract is not None:
+                ContractService.check_visit_date(record.contract, self.repo.date_of(new_time))
             if new_time != record.performed_at:
                 changes["performed_at"] = new_time
         if not changes:

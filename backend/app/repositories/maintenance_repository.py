@@ -35,6 +35,8 @@ class RecordFilters:
     performed_by: Optional[uuid.UUID] = None
     ticket_id: Optional[uuid.UUID] = None
     schedule_id: Optional[uuid.UUID] = None
+    contract_id: Optional[uuid.UUID] = None
+    company_id: Optional[uuid.UUID] = None
     performed_from: Optional[datetime] = None   # inclusive
     performed_to: Optional[datetime] = None     # exclusive
 
@@ -90,7 +92,8 @@ class MaintenanceRepository:
         for column, value in ((MaintenanceRecord.device_id, f.device_id), (MaintenanceRecord.hospital_id, f.hospital_id),
                               (MaintenanceRecord.maintenance_type_id, f.maintenance_type_id),
                               (MaintenanceRecord.performed_by, f.performed_by), (MaintenanceRecord.ticket_id, f.ticket_id),
-                              (MaintenanceRecord.schedule_id, f.schedule_id)):
+                              (MaintenanceRecord.schedule_id, f.schedule_id),
+                              (MaintenanceRecord.contract_id, f.contract_id), (MaintenanceRecord.company_id, f.company_id)):
             if value is not None:
                 stmt = stmt.where(column == value)
         if f.department_id:

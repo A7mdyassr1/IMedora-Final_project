@@ -61,7 +61,8 @@ def create_type(body: MaintenanceTypeCreate, user: User = AdminOnly, db: Session
         "`ticket_id`: corrective work on that ticket (same device; not closed, cancelled or deleted; technicians must "
         "be assigned to it) - this is what allows the ticket to be resolved. `schedule_id`: preventive work for that "
         "active schedule (same device and type) - it moves the schedule's next due date to work date + frequency and "
-        "updates the device's next maintenance date. Archived devices and inactive hospitals are refused."
+        "updates the device's next maintenance date. `contract_id`: a company visit under a signed contract that covers "
+        "the device on that date (409 otherwise). Archived devices and inactive hospitals are refused."
     ),
 )
 def create_record(body: MaintenanceRecordCreate, user: User = CurrentUser, db: Session = Depends(get_db)):
@@ -78,6 +79,8 @@ def list_records(
     performed_by: Optional[uuid.UUID] = None,
     ticket_id: Optional[uuid.UUID] = None,
     schedule_id: Optional[uuid.UUID] = None,
+    contract_id: Optional[uuid.UUID] = None,
+    company_id: Optional[uuid.UUID] = Query(None, description="Company visits of this maintenance company"),
     performed_from: Optional[datetime] = Query(None, description="Inclusive; ISO 8601, UTC if no offset"),
     performed_to: Optional[datetime] = Query(None, description="Exclusive; ISO 8601, UTC if no offset"),
     sort: Literal["performed_at", "created_at"] = "performed_at",
@@ -87,7 +90,8 @@ def list_records(
 ):
     f = RecordFilters(device_id=device_id, hospital_id=hospital_id, department_id=department_id,
                       maintenance_type_id=maintenance_type_id, performed_by=performed_by, ticket_id=ticket_id,
-                      schedule_id=schedule_id, performed_from=performed_from, performed_to=performed_to)
+                      schedule_id=schedule_id, contract_id=contract_id, company_id=company_id,
+                      performed_from=performed_from, performed_to=performed_to)
     items, total = MaintenanceService(db).list_records(scope_for(user), f, sort, order == "desc", p.page, p.page_size)
     return _records(items, total, p)
 

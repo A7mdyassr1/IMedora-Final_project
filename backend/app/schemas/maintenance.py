@@ -9,6 +9,7 @@ from typing import Annotated, List, Optional
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator, model_validator
 
+from app.schemas.contract import CompanyRef
 from app.schemas.part import PartUse, UsedPart
 from app.utils.ticket_number import ticket_number
 
@@ -62,6 +63,11 @@ class MaintenanceRecordCreate(BaseModel):
     performed_at: Optional[datetime] = Field(default=None, description="Defaults to now. ISO 8601; UTC if no offset.")
     ticket_id: Optional[uuid.UUID] = Field(default=None, description="Corrective work on this ticket (same device).")
     schedule_id: Optional[uuid.UUID] = Field(default=None, description="Preventive work for this schedule (same device and type).")
+    contract_id: Optional[uuid.UUID] = Field(default=None, description="A company visit under this contract: it must cover "
+                                             "the device on the work date. The company is the contract's.")
+    company_id: Optional[uuid.UUID] = Field(default=None, description="Company work without a contract.")
+    external_technician: Optional[Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=255)]] = \
+        Field(default=None, description="The company's technician; only with a contract or company.")
     parts: List[PartUse] = Field(default_factory=list, max_length=MAX_PART_LINES,
                                  description="Spare parts used, taken from the stock of the device's hospital (B5).")
 
@@ -71,6 +77,12 @@ class MaintenanceRecordCreate(BaseModel):
         if len({line.part_id for line in v}) != len(v):
             raise ValueError("each part can be listed only once")
         return v
+
+    @model_validator(mode="after")
+    def _external_needs_company(self):
+        if self.external_technician and not (self.contract_id or self.company_id):
+            raise ValueError("external_technician needs a contract or a company")
+        return self
 
 
 class MaintenanceRecordUpdate(BaseModel):
@@ -86,6 +98,13 @@ class MaintenanceRecordUpdate(BaseModel):
         return self
 
 
+class VisitContract(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: uuid.UUID
+    contract_number: str
+    title: str
+
+
 class MaintenanceRecordResponse(BaseModel):
     id: uuid.UUID
     device: MaintenanceDevice
@@ -95,6 +114,9 @@ class MaintenanceRecordResponse(BaseModel):
     ticket_number: Optional[str] = None
     schedule_id: Optional[uuid.UUID] = None
     performed_by: Performer
+    contract: Optional[VisitContract] = Field(default=None, description="Company visit: the contract, if any.")
+    company: Optional[CompanyRef] = Field(default=None, description="Company visit: who did the work.")
+    external_technician: Optional[str] = None
     description: str
     performed_at: datetime
     parts: List[UsedPart] = Field(default_factory=list, description="Spare parts used (B5).")
@@ -109,6 +131,8 @@ class MaintenanceRecordResponse(BaseModel):
             ticket_id=r.ticket_id, ticket_number=ticket_number(r.ticket_id) if r.ticket_id else None,
             schedule_id=r.schedule_id,
             performed_by=Performer(id=r.performer.id, name=r.performer.full_name, role=r.performer.role.name),
+            contract=VisitContract.model_validate(r.contract) if r.contract else None,
+            company=CompanyRef.model_validate(r.company) if r.company else None, external_technician=r.external_technician,
             description=r.description, performed_at=r.performed_at,
             parts=[UsedPart.build(mp) for mp in r.parts_used], created_at=r.created_at, updated_at=r.updated_at,
         )

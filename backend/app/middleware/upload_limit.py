@@ -11,7 +11,8 @@ size at the reverse proxy.
     ---------------------------------------  ----------------------------
     POST /tickets/{id}/attachments (photos)  MAX_UPLOAD_MB
     POST /devices/{id}/attachments,          MAX_UPLOAD_MB
-         /maintenance-records/{id}/attachments (documents, B13)
+         /maintenance-records/{id}/attachments (documents, B13),
+         /maintenance-contracts/{id}/attachments
     POST .../logo (organization, hospital,   MAX_UPLOAD_MB
          maintenance company)
     POST /imports/{kind}/preview (B12)       IMPORT_MAX_MB
@@ -31,7 +32,7 @@ class UploadSizeLimitMiddleware:
         prefix = re.escape(api_prefix)
         # (path pattern, settings -> (limit in bytes, limit in MB))
         self.uploads = (
-            (re.compile(rf"^{prefix}/(tickets|devices|maintenance-records)/[^/]+/attachments/?$"),
+            (re.compile(rf"^{prefix}/(tickets|devices|maintenance-records|maintenance-contracts)/[^/]+/attachments/?$"),
              lambda s: (s.max_upload_bytes, s.max_upload_mb)),
             (re.compile(rf"^{prefix}/(organizations/current|(hospitals|maintenance-companies)/[^/]+)/logo/?$"),
              lambda s: (s.max_upload_bytes, s.max_upload_mb)),

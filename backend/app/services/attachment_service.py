@@ -72,9 +72,11 @@ from app.core.exceptions import AppError, BadRequestError, ConflictError, Forbid
 from app.core.roles import Role
 from app.core.ticket_workflow import TERMINAL, TicketFacts, is_active_assignee, manages
 from app.models.attachment import Attachment
+from app.models.contract import MaintenanceContract
 from app.models.hospital import Hospital
 from app.models.ticket import MaintenanceTicket
 from app.repositories.attachment_repository import AttachmentRepository
+from app.repositories.contract_repository import ContractRepository
 from app.repositories.device_repository import DeviceRepository
 from app.repositories.maintenance_repository import MaintenanceRepository
 from app.repositories.ticket_repository import TicketRepository
@@ -278,6 +280,30 @@ class AttachmentService:
         logger.info("Record document stored id=%s record=%s bytes=%s type=%s", a.id, record.id, len(content), mime)
         return self.repo.get(scope.organization_id, a.id)
 
+    # ---- contract documents ----------------------------------------------------------------------------
+    # They contain prices: engineers of the hospital and administrators only. They are never deleted.
+    def _contract(self, scope: AccessScope, contract_id: uuid.UUID, *, lock: bool = False) -> MaintenanceContract:
+        contract = (ContractRepository(self.db).get(scope, contract_id, "update" if lock else None)
+                    if scope.role in DOCUMENT_MANAGERS else None)
+        if contract is None:
+            raise NotFoundError("Maintenance contract not found.")
+        return contract
+
+    def upload_contract_document(self, scope: AccessScope, contract_id: uuid.UUID, kind: str, file_name: Optional[str],
+                                 data: bytes) -> Attachment:
+        self._contract(scope, contract_id)
+        content, mime, ext = self._document(data)
+        contract = self._contract(scope, contract_id, lock=True)
+        if kind == "signed_scan" and contract.signed_date is None:
+            raise ConflictError("The signed copy can be added after the contract is signed.")
+        if self.repo.count_uploaded_for_contract(contract.id) >= MAX_PER_DOCUMENT_PARENT:
+            raise AttachmentLimitError(f"A contract can have at most {MAX_PER_DOCUMENT_PARENT} added documents.")
+        a = self._store(scope, content, mime, clean_file_name(file_name, ext, "document"),
+                        organization_id=contract.organization_id, hospital_id=contract.hospital_id,
+                        contract_id=contract.id, document_kind=kind)
+        logger.info("Contract document stored id=%s contract=%s kind=%s", a.id, contract.id, kind)
+        return self.repo.get(scope.organization_id, a.id)
+
     def for_device(self, scope: AccessScope, device_id: uuid.UUID) -> List[Attachment]:
         return self.repo.for_device(self._device(scope, device_id).id)
 
@@ -302,6 +328,8 @@ class AttachmentService:
                 scope, a.maintenance_record_id) is not None
         if a.device_id is not None:
             return scope.device_access is not DeviceAccess.NONE and DeviceRepository(self.db).get(scope, a.device_id) is not None
+        if a.contract_id is not None:
+            return scope.role in DOCUMENT_MANAGERS and ContractRepository(self.db).get(scope, a.contract_id) is not None
         return False
 
     # ---- delete -------------------------------------------------------------------------------------
@@ -342,6 +370,8 @@ class AttachmentService:
         a = self.repo.get(scope.organization_id, attachment_id)
         if a is None or not self._visible(scope, a):
             raise NotFoundError("Attachment not found.")
+        if a.contract_id is not None:
+            raise ConflictError("Documents of a contract are kept and cannot be deleted.")
         # lock order as for uploads: the parent's row first (keeps its count exact), then the row
         if a.ticket_id is not None:
             ticket = self.tickets.get_for_update(scope, a.ticket_id, include_deleted=scope.is_admin)

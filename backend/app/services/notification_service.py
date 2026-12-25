@@ -34,6 +34,9 @@ B13 adds three types for the biomedical team (engineers and technicians of the d
                           AHEAD days, and again once it is overdue           (scripts/run_reminders.py)
     qa_due                the latest QA record of a device and type is due   by the reminders job
                           within REMINDER_DAYS_AHEAD days, and once overdue
+Contracts add two, sent by the same job to the organization's administrators and the hospital's engineers:
+    contract_expiring     a contract entered its renewal notice period
+    contract_expired      a contract ended (in the last CONTRACT_ENDED_DAYS days)
 Reminders are sent once per due date and stage (due soon / overdue) per user, whether or not the user
 read the first one; a new due date (after the work is done) starts again.
 
@@ -76,6 +79,8 @@ PASSWORD_RESET_REQUESTED = "password_reset_requested"
 RISK_LEVEL_CHANGED = "risk_level_changed"  # B13
 MAINTENANCE_DUE = "maintenance_due"        # B13
 QA_DUE = "qa_due"                          # B13
+CONTRACT_EXPIRING = "contract_expiring"
+CONTRACT_EXPIRED = "contract_expired"
 TYPES = (TICKET_CREATED, TICKET_ASSIGNED, TICKET_STATUS_CHANGED, TICKET_RESOLVED, DEVICE_ALERT)
 
 BIOMEDICAL_TEAM = (Role.BIOMEDICAL_ENGINEER.value, Role.TECHNICIAN.value)
@@ -156,6 +161,13 @@ class Notifier:
         team = self.repo.hospital_staff(device.organization_id, device.hospital_id, BIOMEDICAL_TEAM)
         sent = self.repo.received(kind, body, team)
         return len(self._send(None, device.organization_id, [u for u in team if u not in sent], kind, title, body))
+
+    def contract_reminder(self, contract, kind: str, title: str, body: str) -> int:
+        """To the organization's administrators and the hospital's engineers, once per text and user."""
+        people = {*self.repo.organization_admins(contract.organization_id),
+                  *self.repo.hospital_staff(contract.organization_id, contract.hospital_id, (Role.BIOMEDICAL_ENGINEER.value,))}
+        sent = self.repo.received(kind, body, people)
+        return len(self._send(None, contract.organization_id, people - sent, kind, title, body))
 
     # ---- tickets ----------------------------------------------------------------------------------------
     def ticket_created(self, actor_id: uuid.UUID, ticket: MaintenanceTicket) -> None:

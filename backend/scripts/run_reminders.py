@@ -1,5 +1,5 @@
 """
-Send maintenance and QA due / overdue reminders (B13). Rules: app/services/reminder_service.py.
+Send maintenance, QA and contract reminders (B13). Rules: app/services/reminder_service.py.
 
 Run from the backend/ directory, with the API's own settings (the restricted role is enough: it only
 reads and inserts notifications and audit rows):
@@ -42,7 +42,7 @@ def main(argv=None) -> int:
     except Exception as exc:  # logged without parameters (hide_parameters) and without the message text
         logger.error("Reminders failed: %s", type(exc).__name__)
         return 1
-    print(f"{r.today}: {r.maintenance_items} maintenance and {r.qa_items} QA items due; "
+    print(f"{r.today}: {r.maintenance_items} maintenance and {r.qa_items} QA items due, {r.contract_items} contracts ending; "
           f"{r.notifications} notifications sent{' (dry run)' if args.dry_run else ''}")
     return 0
 

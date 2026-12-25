@@ -55,3 +55,9 @@ class AttachmentRepository:
     def count_for_record(self, record_id: uuid.UUID) -> int:
         return self.db.scalar(select(func.count()).select_from(Attachment)
                               .where(Attachment.maintenance_record_id == record_id)) or 0
+
+    # ---- contract documents ----------------------------------------------------------------------------
+    def count_uploaded_for_contract(self, contract_id: uuid.UUID) -> int:
+        """Files added by people; the final protocol and the amendments are produced by the system."""
+        return self.db.scalar(select(func.count()).select_from(Attachment).where(
+            Attachment.contract_id == contract_id, Attachment.document_kind.in_(("signed_scan", "other")))) or 0

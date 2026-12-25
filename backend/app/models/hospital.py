@@ -2,7 +2,7 @@ import uuid
 from datetime import datetime
 from typing import Optional
 
-from sqlalchemy import Boolean, DateTime, FetchedValue, ForeignKey, String, func, text
+from sqlalchemy import Boolean, DateTime, FetchedValue, ForeignKey, String, UniqueConstraint, func, text
 from sqlalchemy.dialects.postgresql import UUID as PG_UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -11,6 +11,7 @@ from app.models.base import Base, logo_version
 
 class Hospital(Base):
     __tablename__ = "hospitals"
+    __table_args__ = (UniqueConstraint("id", "organization_id", name="uq_hospital_id_organization"),)  # 0009
 
     id: Mapped[uuid.UUID] = mapped_column(PG_UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()"))
     organization_id: Mapped[uuid.UUID] = mapped_column(PG_UUID(as_uuid=True), ForeignKey("organizations.id", ondelete="RESTRICT"))
