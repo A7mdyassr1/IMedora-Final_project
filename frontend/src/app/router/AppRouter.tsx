@@ -22,6 +22,8 @@ import { useAuth } from '../../features/auth/context/AuthContext'
 import { useLanguage } from '../../locales/languageStore'
 import { getLanguageDirection } from '../../locales/direction.utils'
 
+const LandingPage = lazy(() => import('../../pages/Landing/LandingPage'))
+
 const TicketsPage = lazy(() => import('../../features/tickets/pages/TicketsPage'))
 const TicketDetailsPage = lazy(() => import('../../features/tickets/pages/TicketDetailsPage'))
 
@@ -78,18 +80,25 @@ function AppRoutes() {
   const loading = (label: string) => <div dir={getLanguageDirection(language)}><LoadingState variant="page" label={`${t('loadingPage')} ${label}`} /></div>
   return (
       <Routes>
+        {/* Public: also shown to signed-in users. Its Login link opens the dashboard for them (LoginPage). */}
+        <Route
+          path="/"
+          element={
+            <Suspense fallback={<div dir={getLanguageDirection(language)}><AppLoader label={t('loadingPage')} /></div>}>
+              <LandingPage />
+            </Suspense>
+          }
+        />
+
         <Route path="/login" element={<LoginPage />} />
 
         <Route
-          path="/"
           element={
             <ProtectedRoute>
               <DashboardLayout />
             </ProtectedRoute>
           }
         >
-          <Route index element={<Navigate to="/dashboard" replace />} />
-
           <Route path="dashboard" element={<DashboardPage />} />
 
           <Route path="devices" element={<DevicesPage />} />
