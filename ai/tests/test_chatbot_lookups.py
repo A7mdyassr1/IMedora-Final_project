@@ -28,7 +28,7 @@ MONITORS = [device(DEV1, device_code=MON1, name="Demo Bedside Monitor 1"),
 ONE_OPEN = [{**ticket(), "device": {**ticket()["device"], "device_code": MON1}}]
 NURSE = {"hospitals": [], "organization_permissions": sorted([KNOWLEDGE_READ, DOCUMENTS_READ])}  # app/core/ai_context.py
 ASK = {"en": "What are the open maintenance tickets?", "ar": "ما هي بلاغات الصيانة المفتوحة؟"}
-NONE = {"en": "There are no open tickets.", "ar": "لا توجد بلاغات صيانة مفتوحة مسجلة في النظام حاليًا."}
+NONE = {"en": "There are no open tickets.", "ar": "لا توجد بلاغات صيانة مفتوحة مسجلة في النظام حاليا."}
 NOT_PERMITTED = {"en": lookups.TICKETS_NOT_PERMITTED, "ar": lookups.TICKETS_NOT_PERMITTED_AR}
 NOT_COMPLETE = {"en": lookups.TICKETS_NOT_COMPLETE, "ar": lookups.TICKETS_NOT_COMPLETE_AR}
 both = pytest.mark.parametrize("lang", ["en", "ar"])
@@ -213,7 +213,9 @@ def test_a_denial_of_a_ticket_that_was_found_is_not_shown(lang):
     turn, _ = ask(ASK[lang], Backend(), plan(("get_open_tickets", {})), NO_MORE_TOOLS, NONE[lang])
     assert NONE[lang] not in turn.response.message
     if lang == "ar":
-        assert turn.response.message == lookups.TICKETS_FOUND_AR.format(count=1)
+        lines = turn.response.message.split("\n")                       # the ticket itself, from the record
+        assert lines[0] == lookups.TICKETS_FOUND_AR.format(count=1) and len(lines) == 2 and MON1 in lines[1]
+        assert turn.response.verification.checked is False and turn.response.answer_type == "hospital_records"
     else:
         assert turn.response.verification.outcome == O.BLOCK
 

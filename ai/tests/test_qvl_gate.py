@@ -13,7 +13,7 @@ from ai.models.agent import ToolErrorCode, ToolResult
 from ai.models.chat import ResponseIssue
 from ai.models.verification import VerificationOutcome as O
 from ai.quality.gate import (
-    BLOCKED_MESSAGE, BLOCKED_MESSAGE_AR, REVIEW_NOTICE, REVIEW_NOTICE_AR, grounding_rules, verify_reply,
+    BLOCKED_MESSAGE, BLOCKED_MESSAGE_AR, grounding_rules, verify_reply,
 )
 from ai.security.testing import LocalContextIssuer
 
@@ -89,9 +89,9 @@ def test_a_reply_contradicting_itself_about_a_record_is_withheld_whatever_the_se
     assert d.summary.outcome == O.BLOCK and rule_ids(d) == {"QVL-GRD-001"}
 
 
-def test_blocked_arabic_replies_get_the_bilingual_fixed_message():
+def test_blocked_arabic_replies_get_the_arabic_fixed_message():
     d = decide(grounded(check(S.CONTRADICTED)), arabic=True)
-    assert d.message == f"{BLOCKED_MESSAGE_AR}\n{BLOCKED_MESSAGE}"
+    assert d.withheld and d.message == BLOCKED_MESSAGE_AR and REPLY not in d.message
 
 
 def test_an_out_of_scope_record_blocks_even_a_fully_supported_reply():
@@ -116,7 +116,7 @@ def test_a_scope_violation_blocks_a_fixed_system_message_too():
 def test_flagged_record_claims_need_review(status, rule):
     d = decide(grounded(check(status, reason="X")))
     assert d.summary.outcome == O.REVIEW_REQUIRED and rule_ids(d) == {rule} and d.summary.checked is True
-    assert d.message == f"{REPLY}\n\n{REVIEW_NOTICE}" and not d.withheld
+    assert d.message == REPLY and not d.withheld and d.summary.reason_code  # marked by the outcome, not in the text
 
 
 @pytest.mark.parametrize("status", [S.CONTRADICTED, S.FABRICATED_SOURCE])
@@ -129,7 +129,7 @@ def test_a_wrong_general_statement_needs_review_but_is_not_withheld(status):
 def test_arabic_and_mixed_replies_are_never_verified(language):
     d = decide(GroundingResult(checked=False, language=language), arabic=True)
     assert d.summary.outcome == O.REVIEW_REQUIRED and d.summary.checked is False and rule_ids(d) == {"QVL-GRD-010"}
-    assert d.message == f"{REPLY}\n\n{REVIEW_NOTICE_AR}\n{REVIEW_NOTICE}"
+    assert d.message == REPLY and d.summary.reason_code == "REPLY_NOT_CHECKED_LANGUAGE"
 
 
 def test_incomplete_or_missing_grounding_fails_closed():
@@ -186,7 +186,8 @@ def test_grounding_rules_reports_checks_evaluated():
 
 def test_the_summary_carries_codes_and_counts_only():
     dumped = decide(grounded(check(S.CONTRADICTED))).summary.model_dump(mode="json")
-    assert set(dumped) == {"outcome", "checked", "rule_ids", "checks_evaluated", "policy_version", "verified_at"}
+    assert set(dumped) == {"outcome", "checked", "rule_ids", "checks_evaluated", "policy_version", "verified_at",
+                           "reason_code"}
     assert "2026-03-04" not in str({k: v for k, v in dumped.items() if k != "verified_at"})
 
 

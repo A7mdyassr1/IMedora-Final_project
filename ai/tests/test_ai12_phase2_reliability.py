@@ -509,10 +509,11 @@ def test_an_answer_cut_off_twice_is_returned_as_explicitly_incomplete():
     llm = Scripted(NO_MORE_TOOLS, Cut("First half"), Cut("A shorter but still cut"), "never used")
     turn = agent_for(llm).respond("hello")
     assert len(llm.calls) == 3                                               # 1 plan + 2 answer attempts, no more
-    assert turn.incomplete is True and turn.response.message.startswith("A shorter but still cut")
-    # QVL v1: a cut-off reply is REVIEW_REQUIRED (QVL-OUT-001); its notice follows the length note
-    from ai.quality.gate import REVIEW_NOTICE
-    assert turn.response.message.endswith(f"{INCOMPLETE_REPLY_NOTE}\n\n{REVIEW_NOTICE}")
+    assert turn.incomplete is True and turn.response.message == "A shorter but still cut"
+    # QVL v1: a cut-off reply is REVIEW_REQUIRED (QVL-OUT-001); the length note is a field, not part of the text
+    assert turn.response.details == [INCOMPLETE_REPLY_NOTE]
+    assert turn.response.verification.outcome.value == "REVIEW_REQUIRED"
+    assert turn.response.verification.reason_code == "REPLY_INCOMPLETE"
     assert "QVL-OUT-001" in turn.response.verification.rule_ids
 
 
@@ -521,10 +522,9 @@ def test_a_partial_answer_is_never_a_clean_fact_check():
     turn = agent_for(Scripted(NO_MORE_TOOLS, Cut("General guidance only"), Cut("General guidance only"))).respond("hello")
     assert turn.incomplete and turn.grounding is not None
     assert INCOMPLETE_GROUNDING_WARNING in turn.grounding.warnings          # internal record says: incomplete
-    from ai.quality.gate import REVIEW_NOTICE                               # and so does the reply, last (QVL v1)
-    assert turn.response.message.endswith(f"{INCOMPLETE_REPLY_NOTE}\n\n{REVIEW_NOTICE}")
+    assert INCOMPLETE_REPLY_NOTE in turn.response.details                   # and so does the response (QVL v1)
     assert turn.response.verification.outcome.value == "REVIEW_REQUIRED"
-    assert "verified" not in turn.response.message.lower().replace("not been verified", "")
+    assert "verified" not in turn.response.message.lower()
 
 
 def test_a_refused_or_filtered_answer_fails_safely_without_provider_text():
@@ -540,10 +540,12 @@ def test_a_refused_or_filtered_answer_fails_safely_without_provider_text():
         orchestrator.close()
 
 
-def test_an_arabic_incomplete_answer_gets_the_bilingual_note():
+def test_an_arabic_incomplete_answer_gets_the_arabic_note():
     llm = Scripted(NO_MORE_TOOLS, Cut("الجواب"), Cut("الجواب"))
     turn = agent_for(llm).respond("مرحبا")
-    assert f"{INCOMPLETE_REPLY_NOTE_AR}\n{INCOMPLETE_REPLY_NOTE}" in turn.response.message
+    assert turn.response.details == [INCOMPLETE_REPLY_NOTE_AR]              # in the language of the question only
+    assert INCOMPLETE_REPLY_NOTE_AR not in turn.response.message
+    assert turn.response.verification.outcome.value == "REVIEW_REQUIRED"
 
 
 def test_an_empty_cut_off_answer_is_an_error_not_an_answer():

@@ -16,6 +16,12 @@ from ai.tools.base import many, stats, tool, to_date
 from ai.tools.device_tools.device_tools import singular
 
 
+def _out_of_stock(rows) -> dict:
+    """Counted here: a small model leaves rows out when it picks them from a long list."""
+    empty = [f"{r.part_name} ({r.part_number})" if r.part_number else r.part_name for r in rows if r.quantity_on_hand == 0]
+    return {"count": len(empty), "parts": empty}
+
+
 @tool("inventory")
 def get_part_inventory(provider: DataProvider, hospital_id: str, part_name: Optional[str] = None) -> dict:
     """Current stock (quantity on hand) of the spare parts at a hospital. For the stock of one part give part_name in English, e.g. battery."""
@@ -25,6 +31,7 @@ def get_part_inventory(provider: DataProvider, hospital_id: str, part_name: Opti
     result = many(rows, "inventory records")
     if rows:
         result["in_stock"] = any(r.quantity_on_hand > 0 for r in rows)
+        result["out_of_stock"] = _out_of_stock(rows)
         if used != part_name:
             result["filters_applied"] = {"part_name": used}
     elif part_name:  # nothing is known about this part: neither "in stock" nor "out of stock"
@@ -38,7 +45,10 @@ def get_part_inventory(provider: DataProvider, hospital_id: str, part_name: Opti
 @tool("inventory")
 def get_low_stock_parts(provider: DataProvider, hospital_id: str) -> dict:
     """Only the parts at or below their reorder threshold. Not for the stock of a given part: use get_part_inventory."""
-    result = many(provider.get_low_stock_parts(hospital_id), "low-stock parts")
+    rows = provider.get_low_stock_parts(hospital_id)
+    result = many(rows, "low-stock parts")
+    if rows:
+        result["out_of_stock"] = _out_of_stock(rows)
     if not result["items"]:  # none is low: say what there is, so it cannot be read as "nothing is recorded"
         result["stock_of_recorded_parts"] = [
             {"part_id": r.part_id, "part_name": r.part_name, "part_number": r.part_number, "hospital_id": r.hospital_id,

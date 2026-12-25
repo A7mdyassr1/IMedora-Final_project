@@ -28,3 +28,16 @@ def tokenize(text: str, drop_stopwords: bool = True) -> List[str]:
             tok = tok[:-1]
         out.append(tok)
     return out
+
+
+_ARABIC_LETTERS = str.maketrans({"أ": "ا", "إ": "ا", "آ": "ا", "ٱ": "ا", "ة": "ه", "ى": "ي"})
+_ARABIC_PREFIX = re.compile(r"(?<!\w)(?:لل|[وفبك]{0,2}ال|[وفبلك](?=(?:جهاز|اجهزه|مضخ|شاشه)))")
+
+
+def plain_words(text: str) -> str:
+    """Words only, for finding a name inside a question: lower case, one spelling of the Arabic letters, no diacritics,
+    and no attached "ال / و / ب / ل" ("لجهاز مراقبة المريض" and "جهاز مراقبة مريض" give the same words). A plural "s"
+    is dropped."""
+    text = _ARABIC_MARKS.sub("", text.lower()).translate(_ARABIC_LETTERS)
+    words = re.sub(r"[^\w]+", " ", _ARABIC_PREFIX.sub("", text)).split()
+    return " ".join(w[:-1] if len(w) > 3 and w.endswith("s") and not w.endswith("ss") else w for w in words)

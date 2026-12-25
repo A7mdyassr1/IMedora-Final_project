@@ -14,7 +14,7 @@ Families:
   QVL-SYS  fixed system messages, gate failures, missing verification    -> PASS / REVIEW_REQUIRED
 """
 from dataclasses import dataclass
-from typing import Dict, Iterable
+from typing import Dict, Iterable, Optional
 
 from ai.models.verification import VerificationOutcome
 
@@ -114,6 +114,14 @@ def worst(outcomes: Iterable[VerificationOutcome]) -> VerificationOutcome:
         if _RANK[o] > _RANK[result]:
             result = o
     return result
+
+
+def reason_of(rule_ids: Iterable[str]) -> Optional[str]:
+    """The name of the first rule (by id) that forces the outcome, or None when no rule applied."""
+    ids = sorted(rule_ids)
+    outcome = outcome_of(ids)
+    return next((RULES[r].name if r in RULES else "UNKNOWN_RULE" for r in ids
+                 if (RULES[r].outcome if r in RULES else REVIEW) == outcome), None)
 
 
 def outcome_of(rule_ids: Iterable[str]) -> VerificationOutcome:

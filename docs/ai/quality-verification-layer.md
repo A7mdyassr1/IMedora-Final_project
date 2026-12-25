@@ -149,12 +149,18 @@ Failed results and results without data are not evidence. Any violation is `BLOC
   The result is `ChatResponse.verification` (optional, additive; `ai/models/verification.py`), forwarded unchanged by
   the orchestrator's `public_dict()`. The `chatbot …` log line gains `verification=<OUTCOME>`.
 - **Backend** - `AiServiceClient` reads `response.verification` on its own (`ai_client.py` `_verification`,
-  `_answer`): a valid one is forwarded and the text is left exactly as the AI wrote it (the AI has already added its
-  own notice to a `REVIEW_REQUIRED` answer, or replaced a `BLOCK` answer). None (an AI service older than QVL v1, or a
+  `_answer`): a valid one is forwarded and the text is left exactly as the AI wrote it (a `BLOCK` answer
+  has already been replaced by the fixed text). None (an AI service older than QVL v1, or a
   200 with only `message`) or an unreadable one (unknown outcome, non-strict types, malformed rule ids) becomes
-  `REVIEW_REQUIRED` / `QVL-SYS-003` - never `PASS` - and the answer is still delivered **with the same fixed
-  "has not been verified" notice appended by the backend** (`UNVERIFIED_NOTICE`; for an Arabic answer the Arabic line
-  first, then the English one; each language at most once - a line already present is not added again), so clients that show only `text` see it. The backend's own fixed 403 text is `PASS`, `checked: false`,
+  `REVIEW_REQUIRED` / `QVL-SYS-003` - never `PASS` - and the answer is still delivered, marked by those fields.
+- **One notice (2026-12-25)** - no layer writes a warning into the text any more. The response carries `verification`
+  (with `reason_code`, the name of the deciding rule), `answer_type`, `references` and `details` (what the data, fact and
+  document checks found). The web and mobile apps send `structured_notice: true` and show exactly one notice from these
+  fields; for any other client the backend appends the same single notice to `text` (`ai_notice.py`). "Verified against
+  IMedora records" needs all of: `hospital_records`, `PASS`, `checked: true`, not `NO_CHECKABLE_CLAIMS`, source not `mixed`.
+  The rules, the outcomes and `BLOCK` are unchanged. Deploy the AI service and the backend together: an AI service older
+  than this change still writes its notices into the text.
+- **Backend's own answer** - The backend's own fixed 403 text is `PASS`, `checked: false`,
   `QVL-SYS-001`. `AiChatResponse.verification` is additive; the `AI chat …` log line gains `verification=<OUTCOME>`.
 - **Errors are not answers.** Every failure outside a chatbot answer is an HTTP error, never a 200: admission and
   context failures (`ai/service/app.py` `_error`, `_denied`: 400/401/408/413/415/503), request validation

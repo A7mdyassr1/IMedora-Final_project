@@ -15,13 +15,15 @@ Chatbot Agent (Phase AI-8; hardened in AI-8.1): answers one user message, ground
 0. ROUTE   - (AI-12, routing.py) a question that clearly asks about documents (manual, SOP, policy, guideline...,
              English or Arabic, or an indexed document's title) gets one search_documents call made in code before
              planning, through the same ToolSession; the planner sees its result, and the same search is not repeated.
-5. ENFORCE - a conflict the reply doesn't state, or an unconfirmed value it uses, is appended as a data-check note.
+5. ENFORCE - nothing below is written into the reply: findings go to ChatResponse.details, and the app shows ONE
+             notice from `verification` and `answer_type`.
+             A conflict the reply doesn't state, or an unconfirmed value it uses, is a data-check detail.
              A document question (or any document search) with no retrieved passage gets a fixed note saying so; a
              reply that says a document does not cover something, when only excerpts were retrieved, gets one too.
 6. GROUND  - (AI-10, ai/grounding/) the model's reply is checked in code, claim by claim, against the evidence of
              this request: dates, numbers and units, ids, statuses, calculations, document/page citations and
              "there are none" statements. Contradicted, misattributed, unsupported or conversation-only facts,
-             conflicts and citations of things that were not retrieved are appended as a "Fact check" note - the
+             conflicts and citations of things that were not retrieved are reported in a "Fact check" detail - the
              reply itself is never rewritten. The GroundingResult is kept on ChatTurn (internal).
 
 source_type, sources, data_available and issues on the ChatResponse are decided in code, never by the model.
@@ -34,7 +36,7 @@ AI-12 Phase 2 - every model call fits the context window (prompt_budget.py, ai/s
 rules, templates, the tool catalogue, the access scope, the question and the data checks are never trimmed (a question
 that cannot fit is refused as invalid input); tool results are reduced structurally first, conversation history
 (oldest turns first) after. A reply the model reports as cut off is retried once with a request for a shorter reply,
-and otherwise returned with a note saying it is incomplete. A request whose deadline passed or that was cancelled
+and otherwise returned and reported as incomplete (QVL-OUT-001). A request whose deadline passed or that was cancelled
 starts no further model call, tool call or fact check.
 
 Grounding is deterministic and conservative: it checks what can be checked in code and does not understand free
@@ -52,15 +54,21 @@ from pydantic import BaseModel, Field, model_validator
 from ai.agents.chatbot.consistency import cross_check_calls, find_issues
 from ai.agents.chatbot import lookups
 from ai.agents.chatbot.prompt_budget import HISTORY_SHARE, MIN_RESULT_TOKENS, allocate, bound_payload, dumps
-from ai.agents.chatbot.routing import claims_document_silence, document_intent, search_query
+from ai.agents.chatbot.routing import (
+    CLINICAL_REFUSAL, CLINICAL_REFUSAL_AR, cause_question, claims_document_silence, clinical_question, concept_question,
+    document_intent, english_terms,
+    fault_question, normalise_arabic, search_query,
+)
+from ai.agents.chatbot.wording import has_foreign_script, tidy, without_foreign_script
 from ai.agents.prompts import load_prompt
 from ai.agents.untrusted import fence, new_boundary, planner_view
-from ai.grounding import Grounder, GroundingResult, render_note
-from ai.grounding.grounder import detect_language
+from ai.grounding import Grounder, GroundingResult
+from ai.grounding.grounder import ARABIC_NOTE, GENERAL_LABEL_NOTE, detect_language
 from ai.tools.rag_tools.rag_tools import indexed_document_names, search_key
 from ai.models.agent import AgentResult, ExecutionStatus, ToolErrorCode, ToolResult
-from ai.models.chat import ChatMessage, ChatResponse, ChatRole, ResponseIssue, SourceType
+from ai.models.chat import AnswerReference, AnswerType, ChatMessage, ChatResponse, ChatRole, ResponseIssue, SourceType
 from ai.quality import verify_reply
+from ai.services.knowledge.knowledge_base import get_knowledge_base
 from ai.services.llm.base import LLMService
 from ai.services.llm.budget import ContextBudget, PromptBudgetExceeded, estimate_tokens
 from ai.services.llm.common import structured_instruction
@@ -70,6 +78,7 @@ from ai.security.context import TrustedAuthContext
 from ai.security.errors import PUBLIC_MESSAGES, AuthErrorCode, AuthorizationError
 from ai.security.permissions import CROSS_HOSPITAL_READ
 from ai.tools.registry import ToolRegistry, ToolSession
+from ai.tools.ticket_tools.ticket_tools import OPEN_STATUSES
 from ai.tools.validation import ID_PATTERN
 
 logger = logging.getLogger("imedora.ai.agents.chatbot")
@@ -95,21 +104,21 @@ PLAIN_REASON = {
 }
 # Case A - a document question (or a document search) retrieved NO passage. Says nothing about what a document holds.
 NO_DOCUMENT_EVIDENCE_NOTE = (
-    "Document check (added automatically): No supporting passage was retrieved. This reply is therefore not based on "
+    "Document check: No supporting passage was retrieved. This reply is therefore not based on "
     "IMedora's indexed documents, and this does not show that a document lacks this information or is missing from "
     "the index.")
 NO_DOCUMENT_EVIDENCE_NOTE_AR = (
-    "تنبيه (أُضيف تلقائياً): لم يتم استرجاع أي مقتطف يدعم الإجابة. لذلك لا يستند هذا الرد إلى الوثائق المفهرسة في "
+    "لم يتم استرجاع أي مقتطف يدعم الإجابة. لذلك لا يستند هذا الرد إلى الوثائق المفهرسة في "
     "IMedora، ولا يعني ذلك أن الوثيقة تخلو من هذه المعلومات أو أنها غير موجودة في الفهرس.")
 # Case B - passages WERE retrieved, but the reply says a document does not specify something. Only excerpts were
 # reviewed: never say or imply that the full document was.
 EXCERPT_SCOPE_NOTE = (
-    "Document check (added automatically): this reply says a document does not cover something, but only the "
+    "Document check: this reply says a document does not cover something, but only the "
     "{passages} retrieved excerpt(s) were reviewed for this question, not the full document. The full document may "
     "contain additional information; check it before relying on that statement.")
 EXCERPT_SCOPE_NOTE_AR = (
-    "تنبيه (أُضيف تلقائياً): يذكر هذا الرد أن وثيقة لا تتناول أمراً ما، لكن تمت مراجعة المقتطفات المسترجعة فقط "
-    "({passages}) لهذا السؤال، وليس الوثيقة كاملة. قد تحتوي الوثيقة الكاملة على معلومات إضافية؛ يُرجى الرجوع إليها "
+    "يذكر هذا الرد أن وثيقة لا تتناول أمرا ما، لكن تمت مراجعة المقتطفات المسترجعة فقط "
+    "({passages}) لهذا السؤال، وليس الوثيقة كاملة. قد تحتوي الوثيقة الكاملة على معلومات إضافية؛ يرجى الرجوع إليها "
     "قبل الاعتماد على ذلك.")
 # AI-12 Phase 2 - prompt budget and incomplete answers.
 SHORTER_REPLY_INSTRUCTION = ("\n\nYour previous reply was cut off by the length limit before it was complete. Write a "
@@ -120,15 +129,16 @@ HISTORY_FENCE_TOKENS = 96   # the CONVERSATION block's heading and untrusted-blo
 INCOMPLETE_GROUNDING_WARNING = ("the reply was cut off at the model's output limit: only the part shown was checked; "
                                 "the reply is incomplete")
 INCOMPLETE_REPLY_NOTE = (
-    "Length check (added automatically): this reply was cut off by the model's length limit and is incomplete. Ask a "
+    "Length check: this reply was cut off by the model's length limit and is incomplete. Ask a "
     "narrower question for a complete answer.")
 INCOMPLETE_REPLY_NOTE_AR = (
-    "تنبيه (أُضيف تلقائياً): "
     "انقطع هذا الرد بسبب حد "
     "الطول لدى النموذج وهو "
-    "غير مكتمل. اطرح سؤالاً "
+    "غير مكتمل. اطرح سؤالا "
     "أضيق للحصول على إجابة "
     "كاملة.")
+PLACEHOLDER_IDS = frozenset({"unknown", "none", "null", "n/a", "any", "all", "string"})
+FAULT_FILLER = frozenset("what common causes cause alarm alarms error fault problem should check when will does with that this give gives inflate patient device machine".split())
 MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October",
           "November", "December"]
 
@@ -136,6 +146,10 @@ MONTHS = ["January", "February", "March", "April", "May", "June", "July", "Augus
 class ToolCall(BaseModel):
     tool: str = Field(description="Exact tool name from the TOOL CATALOGUE.")
     arguments: Dict[str, Any] = Field(default_factory=dict, description="Parameter name -> value.")
+
+
+class IssueChoice(BaseModel):
+    issue: int = Field(ge=0, le=100, description="Number of the matching issue in the ISSUES list; 0 when none matches.")
 
 
 class ToolPlan(BaseModel):
@@ -178,6 +192,50 @@ class _Executed:
     resolves_code: bool = False  # device search made in code to turn a device code into its id (lookups.py)
 
 
+def _glossary_keys(line: str) -> List[str]:
+    english, _, arabic = line.partition("=")
+    first = english.split()[0].lower() if english.split() else ""
+    return [k for k in (english.strip().lower(), first if len(first) > 9 else "", normalise_arabic(arabic).strip()) if k]
+
+
+def _device_codes(executed: Sequence["_Executed"]) -> set:
+    return {e.result.data["item"].get("device_code") for e in executed
+            if e.call.tool in ("get_device", "get_device_profile") and has_data(e.result)} - {None}
+
+
+def _named_devices(executed: Sequence["_Executed"], question: str) -> Dict[str, set]:
+    """Code -> internal ids of the devices found (by any device lookup) whose code is in the question."""
+    found: Dict[str, set] = {}
+    for e in executed:
+        if e.call.tool in ("get_device", "get_device_profile", "search_devices") and has_data(e.result):
+            for item in [e.result.data["item"]] if "item" in e.result.data else e.result.data.get("items") or []:
+                code = item.get("device_code")
+                if code and re.search(rf"(?<![\w-]){re.escape(code)}(?![\w-])", question, re.I):
+                    found.setdefault(code, set()).update(
+                        str(i) for i in (item.get("device_id"), e.call.arguments.get("device_id")) if i)
+    return found
+
+
+def glossary_for(question: str, executed: Sequence["_Executed"]) -> str:
+    """Only the glossary lines whose term is in the question or the results: a small model writes about every device the
+    list names."""
+    text = normalise_arabic(question + " " + dumps([e.result.data for e in executed])).lower()
+    title, *lines = load_prompt("shared", "glossary").splitlines()
+    kept = [line for line in lines if any(term in text for term in _glossary_keys(line))]
+    return "\n".join([title, *kept]) + "\n\n" if kept else ""
+
+
+_UUID = re.compile(r"[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}", re.I)
+
+
+def without_internal_ids(data: Any, keep: str = "") -> Any:
+    """Records without their database ids (people use codes and part numbers), except an id the user wrote."""
+    if isinstance(data, dict):
+        return {k: without_internal_ids(v, keep) for k, v in data.items()
+                if not (k.endswith("_id") and isinstance(v, str) and _UUID.fullmatch(v) and v.lower() not in keep.lower())}
+    return [without_internal_ids(v, keep) for v in data] if isinstance(data, list) else data
+
+
 def has_data(result: ToolResult) -> bool:
     """True when a tool actually returned information (not a failure, not 'not found', not an empty list)."""
     return result.success and _content(result.data)
@@ -208,6 +266,35 @@ def classify_sources(registry: ToolRegistry, results: Sequence[ToolResult]) -> T
             if n not in sources:
                 sources.append(n)
     return source_type, sources, True
+
+
+def answer_type(registry: ToolRegistry, results: Sequence[ToolResult], source_type: SourceType) -> AnswerType:
+    """Which kind of answer this is: from the sources that returned data, else from the lookups that were tried."""
+    tried = {CATEGORY_SOURCE.get(registry.get(r.tool_name).category, SourceType.structured_data)
+             for r in results if registry.has(r.tool_name) and (has_data(r) or source_type == SourceType.unavailable)}
+    if SourceType.structured_data in tried:
+        return AnswerType.hospital_records
+    # A document search that found nothing is no document answer.
+    return AnswerType.documents if source_type == SourceType.rag_document else AnswerType.general_knowledge
+
+
+def answer_references(registry: ToolRegistry, results: Sequence[ToolResult]) -> List[AnswerReference]:
+    """Record areas and documents that returned data, each once, in the order they were used."""
+    found: Dict[Tuple[str, str], AnswerReference] = {}
+    for r in results:
+        if not registry.has(r.tool_name) or not has_data(r):
+            continue
+        category = registry.get(r.tool_name).category
+        if CATEGORY_SOURCE.get(category, SourceType.structured_data) == SourceType.structured_data:
+            found.setdefault(("records", category), AnswerReference(kind="records", name=category))
+        elif category == "rag":
+            for item in r.data.get("items", []):
+                name = item.get("document_name") or item.get("document_id")
+                if name:
+                    ref = found.setdefault(("document", name), AnswerReference(kind="document", name=str(name)[:200]))
+                    if isinstance(item.get("page"), int) and item["page"] not in ref.pages:
+                        ref.pages.append(item["page"])
+    return list(found.values())
 
 
 def _mentions(text: str, value: Any) -> bool:
@@ -293,14 +380,31 @@ class ChatbotAgent:
         # AI-12 Phase 2: before any tool or model call - the question must fit with every mandatory instruction
         self._plan_prompt(question, device_id, history, boundary, system, catalogue, [])
         self._answer_prompt(question, device_id, history, boundary, system, [], [])
+        arabic_question = detect_language(question) != "en"
+        if clinical_question(question):  # patient care is never answered, whatever the model or the documents say
+            return self._fixed_turn(CLINICAL_REFUSAL_AR if arabic_question else CLINICAL_REFUSAL)
         route = self._document_route(question)
         wanted = lookups.ticket_question(question) if any(map(self.registry.has, lookups.TICKET_TOOLS)) else None
         one_device = bool(device_id) or lookups.names_one_device(question)
         executed: List[_Executed] = []
+        see_also: List[AnswerReference] = []
+        fault: List[_Executed] = []
+        both: List[_Executed] = []
         if wanted is None or offered & lookups.TICKET_TOOLS:  # else: no ticket lookup exists for this user, see below
             routed = self._routed_search(question, session) if route else []
-            executed = self._gather(question, device_id, history, system, boundary, session, catalogue, initial=routed)
+            fault = [] if route or wanted or device_id else self._fault_lookup(question, session)
+            if fault:
+                executed, see_also = fault, self._manual_pages(question, fault[0], session)
+            elif not (device_id or routed or history) and concept_question(question):
+                executed = []  # nothing to look up
+            else:
+                executed = self._gather(question, device_id, history, system, boundary, session, catalogue, initial=routed)
             executed += self._ticket_lookup(wanted, one_device, executed, offered, session)
+            # "What causes this alarm on NKH-001, and does it have tickets?": both halves are known data, see _both_parts
+            if wanted == lookups.OPEN_TICKETS and not route and cause_question(question) \
+                    and self._tickets_of_named_device(question, executed) is not None:
+                both = self._device_type_lookup(question, session)
+                executed += both
             executed += self._cross_check(executed, session)
         results = [e.result for e in executed]
 
@@ -309,6 +413,8 @@ class ChatbotAgent:
         failed = not available and any(result_status(r) in SYSTEM_FAILURES for r in results)
         grounding: Optional[GroundingResult] = None
         incomplete = False
+        details: List[str] = []
+        listed: Optional[str] = None
         fixed = None if failed else self._no_answer_possible(question, wanted, executed, offered)
         if failed:
             message = self._retrieval_failed_message(executed)  # nothing to ground an answer on: don't ask the model
@@ -316,7 +422,16 @@ class ChatbotAgent:
             message = fixed  # the lookup this question needs was not possible: say so, don't ask the model
         else:
             prompt = self._answer_prompt(question, device_id, history, boundary, system, issues, executed)
-            message, incomplete = self._answer(prompt, system)
+            message = self._fault_answer(question, executed[0], system, boundary) if fault else ""
+            if both:
+                message = self._both_parts(question, executed, both[0], system, boundary)
+            if not message:
+                message, incomplete = self._answer(prompt, system)
+            if has_foreign_script(message, prompt):  # a small model sometimes slips into another alphabet: ask once more
+                message, incomplete = self._answer(prompt, system)
+                message = without_foreign_script(message, prompt)
+            records = source_type in (SourceType.structured_data, SourceType.mixed)
+            message = tidy(message, terms=not records, disclaimers=source_type != SourceType.mixed)
             if not message:
                 raise LLMError("The model returned an empty answer.")
             reply = message  # the model's own words, before any note is added
@@ -325,28 +440,29 @@ class ChatbotAgent:
             grounding = self._ground(message, executed, question, history, issues, device_id)  # the model's own words
             if incomplete:  # never a clean result for a cut-off reply: only the part shown was checked
                 grounding.warnings.append(INCOMPLETE_GROUNDING_WARNING)
-            message = self._enforce_data_checks(message, issues)
-            note = render_note(grounding)
-            if note:
-                message = f"{message}\n\n{note}"
-            message = self._enforce_document_evidence(message, question, route, executed)
+            details = self._data_check_details(message, issues)
+            details += [n for n in grounding.notes if n not in (ARABIC_NOTE, GENERAL_LABEL_NOTE)]  # both are fields
+            details += self._document_details(message, arabic_question, route, executed)
             if incomplete:
-                note = INCOMPLETE_REPLY_NOTE
-                if detect_language(message) != "en" or detect_language(question) != "en":
-                    note = f"{INCOMPLETE_REPLY_NOTE_AR}\n{note}"
-                message = f"{message}\n\n{note}"
+                details.append(INCOMPLETE_REPLY_NOTE_AR if arabic_question else INCOMPLETE_REPLY_NOTE)
             unresolved = self._unresolved_devices(executed)
+            if _named_devices(executed, question):  # the device was found: a code nobody wrote was made up by the model
+                written = " ".join([question, *(m.content for m in history)]).casefold()
+                unresolved = {code: why for code, why in unresolved.items() if code.casefold() in written}
             if unresolved:
                 message = f"{message}\n\n{lookups.unresolved_message(unresolved, question)}"
-            fixed = self._unproven_ticket_denial(reply, question, one_device, executed, offered)
-            message = fixed or message
+            fixed = self._unproven_ticket_denial(reply, question, one_device or bool(both), executed, offered)
+            listed = None if fixed else self._tickets_denied(reply, question, one_device, executed)
+            if listed:  # nothing of the reply is left, only the records
+                incomplete, details = False, []
+            message = fixed or listed or message
         if fixed:  # nothing of a reply or its data is shown: it is not a source for the fixed message
-            source_type, sources, available, incomplete = SourceType.unavailable, [], False, False
+            source_type, sources, available, incomplete, details = SourceType.unavailable, [], False, False, []
 
         # QVL v1 (ai/quality/): a deterministic outcome from the results above; nothing here asks the model again
         arabic = (grounding is not None and grounding.language != "en") or detect_language(question) != "en"
         decision = verify_reply(message, grounding=grounding, issues=issues, results=results, trusted=self.context,
-                                incomplete=incomplete, system_message=failed or bool(fixed), arabic=arabic,
+                                incomplete=incomplete, system_message=failed or bool(fixed or listed), arabic=arabic,
                                 incomplete_warning=INCOMPLETE_GROUNDING_WARNING)
         logger.info(
             "chatbot tools=%s source_type=%s data_available=%s issues=%s retrieval_failed=%s grounding=%s route=%s "
@@ -355,12 +471,16 @@ class ChatbotAgent:
             grounding.summary() if grounding else None,  # counts only: no reply text, no evidence values
             route, incomplete, bool(fixed), decision.summary.outcome.value,
         )
+        kind = answer_type(self.registry, results, source_type)
         if decision.withheld:  # BLOCK: a fixed text; nothing from the withheld reply or its data is returned
             response = ChatResponse(message=decision.message, source_type=SourceType.unavailable, sources=[],
-                                    data_available=False, issues=[], verification=decision.summary)
+                                    data_available=False, issues=[], verification=decision.summary,
+                                    answer_type=kind)
         else:
             response = ChatResponse(message=decision.message, source_type=source_type, sources=sources,
-                                    data_available=available, issues=issues, verification=decision.summary)
+                                    data_available=available, issues=issues, verification=decision.summary,
+                                    answer_type=kind, details=details,
+                                    references=[] if fixed else [*answer_references(self.registry, results), *see_also])
         return ChatTurn(response, results, retrieval_failed=failed, grounding=grounding, incomplete=incomplete)
 
     def run(self, question: str, device_id: Optional[str] = None, history: Sequence[ChatMessage] = ()) -> AgentResult:
@@ -442,7 +562,8 @@ class ChatbotAgent:
         """Calls with the same key run once. Searches compare what they would actually retrieve (AI-12: case,
         spacing, placeholder filters and the ignored min_score don't make a different search)."""
         if call.tool == "search_documents" and isinstance(call.arguments, dict):
-            key = search_key(call.arguments)
+            query = call.arguments.get("query")  # the routed search drops "what does the SOP say": the same search
+            key = search_key({**call.arguments, "query": search_query(query)} if isinstance(query, str) else call.arguments)
             if key is not None:
                 return key
         return (call.tool, json.dumps(call.arguments, sort_keys=True, default=str))
@@ -465,38 +586,129 @@ class ChatbotAgent:
         if "search_documents" not in self.allowed_tools \
                 or "search_documents" not in self.registry.usable_tools(self.context, self.allowed_tools):
             return []
-        call = ToolCall(tool="search_documents", arguments={"query": search_query(question)})
+        query = english_terms(question) or search_query(question)
+        call = ToolCall(tool="search_documents", arguments={"query": query})
         return [_Executed(call, session.execute(call.tool, call.arguments), routed=True)]
 
+    def _fault_lookup(self, question: str, session: ToolSession) -> List[_Executed]:
+        """The curated entry of the device type a fault question names. Made in code: a small model searches with the
+        wrong words, or for another device type. Empty when it cannot be made; then the planner decides."""
+        return self._device_type_lookup(question, session) if fault_question(question) else []
+
+    def _device_type_lookup(self, question: str, session: ToolSession) -> List[_Executed]:
+        if "get_device_knowledge" not in self.allowed_tools \
+                or "get_device_knowledge" not in self.registry.usable_tools(self.context, self.allowed_tools):
+            return []
+        category = get_knowledge_base().mentioned_in(question)
+        if category is None:
+            return []
+        arguments = {"category": category, **({"language": "ar"} if detect_language(question) != "en" else {})}
+        call = ToolCall(tool="get_device_knowledge", arguments=arguments)
+        result = session.execute(call.tool, call.arguments)
+        return [_Executed(call, result, routed=True)] if has_data(result) else []
+
+    def _fault_answer(self, question: str, lookup: _Executed, system: str, boundary: str) -> str:
+        """The model only chooses which curated issue the question is about; the answer is that entry, word for word, so
+        that no cause or step can be invented or mistranslated. "" when none fits: then the model writes the reply."""
+        item = lookup.result.data["item"]
+        issues = item["common_issues"]
+        listed = "\n".join(f"{n}. {i['issue']}" for n, i in enumerate(issues, 1))
+        prompt = (f"{load_prompt('chatbot', 'issue')}\nISSUES ({item['category']}):\n{listed}\n\n"
+                  f"{fence('USER MESSAGE', question, boundary)}")
+        try:
+            number = self.llm.generate_structured(prompt, IssueChoice, system=system).issue
+        except LLMOutputError as exc:
+            logger.warning("chatbot issue choice not usable cause=%s", exc.cause)
+            return ""
+        if not 1 <= number <= len(issues):
+            return ""
+        issue, arabic = issues[number - 1], lookup.call.arguments.get("language") == "ar"
+        first, causes, checks = ("السبب الأكثر احتمالا", "الأسباب الشائعة", "خطوات الفحص الأولى") if arabic \
+            else ("Most likely cause", "Common causes", "First checks")
+        return "\n".join([f"{first}: {issue['typical_causes'][0]}.", "", f"{causes}:",
+                          *(f"- {c}" for c in issue["typical_causes"][:5]), "", f"{checks}:",
+                          *(f"{n}. {c}" for n, c in enumerate(issue["first_checks"], 1)), "", item["when_to_stop"]])
+
     @staticmethod
-    def _enforce_document_evidence(message: str, question: str, route: Optional[str],
-                                   executed: Sequence[_Executed]) -> str:
+    def _tickets_of_named_device(question: str, executed: Sequence[_Executed]) -> Optional[List[Dict[str, Any]]]:
+        """The open tickets of the one device whose code is in the question; None when no complete lookup covers it."""
+        named = _named_devices(executed, question)
+        if len(named) != 1:
+            return None
+        for e in executed:
+            if e.call.tool == lookups.OPEN_TICKETS and lookups.covers_tickets(e.call.tool, e.call.arguments, e.result, False):
+                return [t for t in e.result.data.get("items") or [] if t.get("device_code") in named]
+        (ids,) = named.values()
+        for e in executed:  # every ticket of that same device: keep the open ones
+            if e.call.tool == "get_device_tickets" and str(e.call.arguments.get("device_id")) in ids \
+                    and lookups.covers_tickets(e.call.tool, e.call.arguments, e.result, True):
+                return [t for t in e.result.data.get("items") or [] if t.get("status") in OPEN_STATUSES]
+        return None
+
+    def _both_parts(self, question: str, executed: Sequence[_Executed], lookup: _Executed, system: str, boundary: str) -> str:
+        """The records first, then the general information, each from its own source. "" when no curated issue fits."""
+        general = self._fault_answer(question, lookup, system, boundary)
+        if not general:
+            return ""
+        tickets, arabic = self._tickets_of_named_device(question, executed) or [], detect_language(question) != "en"
+        (code,) = _named_devices(executed, question)
+        return (f"{'الجهاز' if arabic else 'Device'} {code}: {lookups.list_tickets(len(tickets), tickets, arabic)}\n\n"
+                f"{'معلومات عامة عن العطل:' if arabic else 'General information about the fault:'}\n{general}")
+
+    def _manual_pages(self, question: str, fault: _Executed, session: ToolSession) -> List[AnswerReference]:
+        """Pages of an indexed manual of this device type that mention the fault, to read beside the answer. They are not
+        given to the model: a manual is about one product, and its values must not enter a general answer."""
+        entry = get_knowledge_base().get(fault.call.arguments["category"])
+        if not entry or not entry.manuals or "search_documents" not in self.registry.usable_tools(self.context, self.allowed_tools):
+            return []
+        words = english_terms(question) or " ".join(
+            w for w in re.findall(r"[a-z0-9]{4,}", question.casefold()) if w not in FAULT_FILLER and w not in entry.category.lower())
+        terms = [w for w in words.lower().split() if w not in ("alarm", "alarms")]
+        if not terms:
+            return []
+        found = session.execute("search_documents", {"query": f"{entry.category} {words}"[:200], "top_k": 10})
+        pages: Dict[str, List[int]] = {}
+        for item in (found.data or {}).get("items") or [] if has_data(found) else []:
+            if item.get("document_name") in entry.manuals and isinstance(item.get("page"), int) \
+                    and all(t.rstrip("s") in str(item.get("text") or "").lower() for t in terms):
+                pages.setdefault(item["document_name"], []).append(item["page"])
+        return [AnswerReference(kind="see_also", name=name, pages=sorted(set(p))[:5]) for name, p in pages.items()]
+
+    def _fixed_turn(self, message: str) -> ChatTurn:
+        """A fixed text about something the assistant does not answer: no lookup and no model call."""
+        decision = verify_reply(message, grounding=None, issues=[], results=[], trusted=self.context, system_message=True)
+        return ChatTurn(ChatResponse(message=decision.message, source_type=SourceType.unavailable, data_available=False,
+                                     verification=decision.summary, answer_type=AnswerType.general_knowledge), [])
+
+    @staticmethod
+    def _document_details(message: str, arabic: bool, route: Optional[str],
+                          executed: Sequence[_Executed]) -> List[str]:
         """Two distinct cases, decided in code whatever the model wrote (the reply itself is never edited):
         A. a document question, or any document search, with NO retrieved passage -> the no-passage note (never the
            excerpt note, and never a statement about what a document contains);
         B. passages were retrieved but the reply says a document does not specify/contain something -> the excerpt
            note: only the retrieved excerpts were reviewed, not the full document.
-        Language follows the grounder's convention: Arabic line first, then English, when the question or the reply
-        is Arabic (or mixed); English only otherwise."""
+        In the language of the question."""
         searches = [e for e in executed if e.call.tool == "search_documents"]
         found = [e for e in searches if has_data(e.result)]
-        arabic = detect_language(message) != "en" or detect_language(question) != "en"
         if found:  # case B (or nothing to add)
             if not claims_document_silence(message):
-                return message
+                return []
             passages = sum(len((e.result.data or {}).get("items") or []) for e in found)
             english, local = EXCERPT_SCOPE_NOTE.format(passages=passages), EXCERPT_SCOPE_NOTE_AR.format(passages=passages)
         elif route or searches:  # case A
             english, local = NO_DOCUMENT_EVIDENCE_NOTE, NO_DOCUMENT_EVIDENCE_NOTE_AR
         else:
-            return message
-        return f"{message}\n\n{local}\n{english}" if arabic else f"{message}\n\n{english}"
+            return []
+        return [local if arabic else english]
 
     def _execute(self, call: ToolCall, session: ToolSession, executed: Sequence[_Executed] = ()) -> List[_Executed]:
         """What was newly executed for this call. Authorization, scope and validation are decided by the session - never by the
         model's explanation. A device CODE is first looked up (lookups.py), as a call of its own: its result is the
         evidence that the code and the id are the same device."""
         code = call.arguments.get("device_id")
+        if isinstance(code, str) and code.strip().lower() in PLACEHOLDER_IDS:
+            return []  # the model had no device: there is no code to look up or to report
         if not self._is_device_code(code) or not self.registry.has(call.tool):
             return [_Executed(call, session.execute(call.tool, call.arguments))]
         code = code.strip()
@@ -565,18 +777,27 @@ class ChatbotAgent:
 
     def _unproven_ticket_denial(self, reply: str, question: str, one_device: bool,
                                 executed: Sequence[_Executed], offered: Iterable[str]) -> Optional[str]:
-        """The fixed message to show instead of a reply that says there are no tickets without a lookup that covers it
-        (or, in Arabic, against the tickets that were found; the fact check does that for English)."""
+        """The fixed message to show instead of a reply that says there are no tickets without a lookup that covers it."""
         if not lookups.denies_tickets(reply):
             return None
         if not any(lookups.covers_tickets(e.call.tool, e.call.arguments, e.result, one_device) for e in executed):
             return self._no_tickets_message(question, offered)
-        count = max((e.result.data["count"] for e in executed
-                     if e.call.tool == lookups.OPEN_TICKETS and has_data(e.result)), default=0)
-        if count and lookups.denies_every_open_ticket_in_arabic(reply):
-            text = lookups.TICKETS_FOUND_AR if detect_language(question) != "en" else lookups.TICKETS_FOUND
-            return text.format(count=count)
         return None
+
+    @staticmethod
+    def _tickets_denied(reply: str, question: str, one_device: bool, executed: Sequence[_Executed]) -> Optional[str]:
+        """The open tickets that were found, when an Arabic reply says there are none (the fact check judges an English
+        one). Written from the records in code."""
+        found = max((e.result.data for e in executed if e.call.tool == lookups.OPEN_TICKETS and has_data(e.result)),
+                    key=lambda data: data["count"], default=None)
+        if found is None or not lookups.denies_every_open_ticket_in_arabic(reply):
+            return None
+        count, items = found["count"], found.get("items") or []
+        codes = set(_named_devices(executed, question)) or (_device_codes(executed) if one_device else set())
+        if codes:  # a question about one device: the tickets of the others do not contradict the reply
+            items = [t for t in items if t.get("device_code") in codes]
+            count = len(items)
+        return lookups.list_tickets(count, items, detect_language(question) != "en") if count else None
 
     def _cross_check(self, executed: Sequence[_Executed], session: ToolSession) -> List[_Executed]:
         done: List[_Executed] = []
@@ -645,9 +866,9 @@ class ChatbotAgent:
                 + "\n".join(f"- {line}" for line in lines))
 
     @staticmethod
-    def _enforce_data_checks(message: str, issues: Sequence[ResponseIssue]) -> str:
+    def _data_check_details(message: str, issues: Sequence[ResponseIssue]) -> List[str]:
         """Never let a conflict pass silently: if the reply doesn't state every conflicting value (or uses an
-        unconfirmed one), append the finding. Errs on the side of adding the note."""
+        unconfirmed one), report the finding. Errs on the side of reporting it."""
         notes = []
         for i in issues:
             if i.code == ToolErrorCode.DATA_CONFLICT:
@@ -656,10 +877,7 @@ class ChatbotAgent:
                     notes.append(i.message)
             elif i.details.get("status") == "unconfirmed" and _mentions(message, i.details.get("unconfirmed_value")):
                 notes.append(i.message)
-        if not notes:
-            return message
-        return (f"{message}\n\nData check (added automatically): {' '.join(notes)} "
-                "Please verify these records before relying on them.")
+        return [f"Data check: {' '.join(notes)} Please verify these records before relying on them."] if notes else []
 
     # ---- prompt blocks ----
     def _context_block(
@@ -714,7 +932,7 @@ class ChatbotAgent:
         return data
 
     def _results_block(self, executed: Sequence[_Executed], boundary: str, for_planner: bool = False,
-                       token_budget: Optional[int] = None) -> str:
+                       token_budget: Optional[int] = None, question: str = "") -> str:
         """AI-12 Phase 2: each result is reduced STRUCTURALLY (prompt_budget.bound_payload) to at most
         result_char_limit characters and, with `token_budget`, to its share of that budget - the JSON stays valid,
         identifiers and access-control metadata are kept, and omissions are marked for the model."""
@@ -729,6 +947,8 @@ class ChatbotAgent:
             payload["data"] = self._cap_items(payload.get("data"))
             if for_planner:
                 payload = planner_view(payload)
+            else:
+                payload["data"] = without_internal_ids(payload.get("data"), keep=question)
             header = f"call: {e.call.tool} {json.dumps(e.call.arguments, ensure_ascii=False, default=str)[:300]}"
             if e.cross_check:
                 header += " (cross-check made by IMedora)"
@@ -757,22 +977,29 @@ class ChatbotAgent:
             prompt = head + self._context_block(ask, device_id, history, boundary, history_tokens)
             return prompt + (f"\n\n{results}{FOLLOW_UP_INSTRUCTION}" if results else "")
 
-        return self._fit(build, history, executed, boundary, system, for_planner=True,
+        return self._fit(build, history, executed, boundary, system, for_planner=True, question=question,
                          measure=lambda p: self.budget.measure(structured_instruction(p, ToolPlan), system))
 
     def _answer_prompt(self, question: str, device_id: Optional[str], history: Sequence[ChatMessage], boundary: str,
                        system: str, issues: Sequence[ResponseIssue], executed: Sequence[_Executed]) -> str:
         answer, checks = load_prompt("chatbot", "answer"), self._data_checks_block(issues)
+        headings = ""
+        if any(e.routed and e.call.tool == "get_device_knowledge" for e in executed):
+            answer += "\n\n" + load_prompt("chatbot", "troubleshooting")
+            headings = "\n" + load_prompt("chatbot", "troubleshooting_arabic")
+        # Last, next to where the reply starts: small models follow it best there.
+        language = "\n\n" + glossary_for(question, executed) + load_prompt("chatbot", "arabic") + headings \
+            if detect_language(question) != "en" else ""
 
         def build(history_tokens: int, results: str, ask: str = question) -> str:
             return "\n\n".join([answer, self._context_block(ask, device_id, history, boundary, history_tokens),
-                                 checks, results or self._results_block([], boundary)])
+                                 checks, results or self._results_block([], boundary)]) + language
 
-        return self._fit(build, history, executed, boundary, system, for_planner=False,
+        return self._fit(build, history, executed, boundary, system, for_planner=False, question=question,
                          measure=lambda p: self.budget.measure(p + SHORTER_REPLY_INSTRUCTION, system))
 
     def _fit(self, build: Callable[..., str], history: Sequence[ChatMessage], executed: Sequence[_Executed],
-             boundary: str, system: str, for_planner: bool, measure: Callable[[str], int]) -> str:
+             boundary: str, system: str, for_planner: bool, measure: Callable[[str], int], question: str = "") -> str:
         """The prompt for one model call within the context budget. Mandatory parts (system rules, templates, the
         catalogue, scope, question, data checks) are never trimmed; results are bounded first, then history."""
         limit = self.budget.prompt_limit
@@ -789,7 +1016,7 @@ class ChatbotAgent:
         history_need = estimate_tokens(self._context_block("", None, history, boundary)) if history else 0
         results_room = room - min(history_need, int(room * HISTORY_SHARE))
         for _ in range(4):
-            results = self._results_block(executed, boundary, for_planner, results_room) if executed else ""
+            results = self._results_block(executed, boundary, for_planner, results_room, question) if executed else ""
             used = measure(build(0, results)) - fixed
             prompt = build(max(0, room - used - HISTORY_FENCE_TOKENS), results)
             if measure(prompt) <= limit:
@@ -797,7 +1024,7 @@ class ChatbotAgent:
             if measure(build(0, results)) <= limit:
                 return build(0, results)        # the estimate of the turns was low: drop history, keep results
             results_room = int(results_room * 0.8)  # results still too large: give them less
-        prompt = build(0, self._results_block(executed, boundary, for_planner, MIN_RESULT_TOKENS) if executed else "")
+        prompt = build(0, self._results_block(executed, boundary, for_planner, MIN_RESULT_TOKENS, question) if executed else "")
         if measure(prompt) <= limit:
             return prompt
         raise PromptBudgetExceeded("The tool results do not fit the model's context window even when reduced.")

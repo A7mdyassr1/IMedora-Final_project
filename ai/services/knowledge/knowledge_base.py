@@ -15,7 +15,7 @@ from typing import Dict, List, Optional
 
 from ai.config import get_settings
 from ai.models.knowledge import DeviceKnowledge
-from ai.services.text_utils import slugify, tokenize
+from ai.services.text_utils import plain_words, slugify, tokenize
 
 logger = logging.getLogger("imedora.ai.knowledge")
 
@@ -33,8 +33,11 @@ class KnowledgeBase:
         self._entries = entries
         self._alias_index: Dict[str, str] = {}
         for slug, entry in entries.items():
-            for name in [slug, entry.category, *entry.aliases]:
+            for name in [slug, entry.category, *entry.aliases, *(entry.arabic.aliases if entry.arabic else [])]:
                 self._alias_index.setdefault(slugify(name), slug)
+        names = {plain_words(n): slug for slug, e in entries.items()
+                 for n in [e.category, *e.aliases, *(e.arabic.aliases if e.arabic else [])]}
+        self._names = sorted(((n, s) for n, s in names.items() if n), key=lambda x: -len(x[0]))
         self._flat = self._flatten()
 
     # ---- loading ----
@@ -61,6 +64,15 @@ class KnowledgeBase:
     def get(self, name: str) -> Optional[DeviceKnowledge]:
         slug = self.resolve(name)
         return self._entries[slug] if slug else None
+
+    def mentioned_in(self, text: str) -> Optional[str]:
+        """The one device type a text names (longest name first), or None: none, or more than one."""
+        rest, found = f" {plain_words(text)} ", set()
+        for name, slug in self._names:
+            if f" {name} " in rest:
+                found.add(slug)
+                rest = rest.replace(f" {name} ", "  ")
+        return self._entries[found.pop()].category if len(found) == 1 else None
 
     # ---- search ----
     def _flatten(self) -> List[KnowledgeMatch]:

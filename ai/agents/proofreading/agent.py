@@ -203,7 +203,7 @@ class ArabicProofreadingAgent:
         gate = self._model_gate()
         started = self._clock()
         failed = False
-        system = load_prompt("proofreading", "system") if gate is None else ""
+        system = f"{load_prompt('proofreading', 'system')}\n\n{load_prompt('shared', 'glossary')}" if gate is None else ""
         for pair in pairs:
             status: Optional[ModelReviewStatus] = gate
             received, accepted = 0, []

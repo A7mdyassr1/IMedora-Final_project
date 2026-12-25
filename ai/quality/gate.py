@@ -8,7 +8,7 @@ tool), so no model-generated content can upgrade an outcome: the model's text is
     outcome = worst rule that applied (ai/quality/rules.py):
       BLOCK            the generated reply is withheld and replaced by BLOCKED_MESSAGE (fixed, written here);
                        its sources and issues are dropped too (they may describe the withheld data)
-      REVIEW_REQUIRED  the reply is kept and REVIEW_NOTICE is appended: it is never shown as verified
+      REVIEW_REQUIRED  the reply is kept, and the outcome sent with it makes the app mark it as not verified
       PASS             the reply is unchanged
 
 Fail closed: an exception inside the gate is QVL-SYS-002 (REVIEW_REQUIRED - never PASS); the scope check runs first
@@ -22,7 +22,7 @@ from typing import Any, Iterable, Optional, Sequence, Set, Tuple
 from ai.grounding.models import ClaimClass, ClaimStatus, GroundingResult
 from ai.models.agent import ToolErrorCode, ToolResult
 from ai.models.verification import VerificationOutcome, VerificationSummary
-from ai.quality.rules import POLICY_VERSION, outcome_of
+from ai.quality.rules import POLICY_VERSION, outcome_of, reason_of
 from ai.quality.scope import check_scope
 
 logger = logging.getLogger("imedora.ai.quality")
@@ -33,14 +33,7 @@ BLOCKED_MESSAGE = (
     "different way.")
 BLOCKED_MESSAGE_AR = (
     "تم حجب هذه الإجابة: لم يتمكن التحقق التلقائي من تأكيد أنها آمنة للعرض "
-    "(لم تتطابق مع سجلات IMedora أو مصادرها). يُرجى مراجعة السجلات في IMedora مباشرةً أو طرح السؤال بصيغة أخرى.")
-REVIEW_NOTICE = (
-    "Verification (added automatically): REVIEW REQUIRED - this answer has not been verified: it could not be fully "
-    "checked against IMedora's records and sources. Confirm the details in IMedora before acting on them.")
-REVIEW_NOTICE_AR = (
-    "تحقق (أُضيف تلقائياً): هذه الإجابة غير مُتحقَّق منها - تعذّر التحقق منها بالكامل مقابل سجلات IMedora "
-    "ومصادرها. يُرجى تأكيد التفاصيل في IMedora قبل الاعتماد عليها.")
-
+    "(لم تتطابق مع سجلات IMedora أو مصادرها). يرجى مراجعة السجلات في IMedora مباشرة أو طرح السؤال بصيغة أخرى.")
 # Grounding statuses -> rule ids. CONTRADICTED and FABRICATED_SOURCE count whether or not the grounder flagged them
 # for its note (stricter only); every other status counts only when the grounder flagged it as wrong or unconfirmed
 # for the user (ai/grounding/verification.py `_flag`: e.g. a general statement with no lookup is not flagged).
@@ -90,6 +83,7 @@ def verify_reply(
         checked = False
     outcome = outcome_of(rule_ids)
     summary = VerificationSummary(outcome=outcome, checked=checked, rule_ids=sorted(rule_ids),
+                                  reason_code=reason_of(rule_ids),
                                   checks_evaluated=evaluated, policy_version=POLICY_VERSION)
     logger.info("qvl outcome=%s checked=%s rules=%s checks=%d system_message=%s hospital_results=%d "
                 "reference_results=%d records=%d policy=%s correlation_id=%s",
@@ -144,9 +138,8 @@ def issue_rules(issues: Iterable[Any]) -> Set[str]:
 
 
 def present(message: str, outcome: VerificationOutcome, arabic: bool = False) -> str:
+    """The text to show. No notice is written into it: the outcome travels in `verification`, and the app shows its one
+    notice for it (the backend adds the notice for an app that cannot)."""
     if outcome == VerificationOutcome.BLOCK:
-        return f"{BLOCKED_MESSAGE_AR}\n{BLOCKED_MESSAGE}" if arabic else BLOCKED_MESSAGE
-    if outcome == VerificationOutcome.REVIEW_REQUIRED:
-        notice = f"{REVIEW_NOTICE_AR}\n{REVIEW_NOTICE}" if arabic else REVIEW_NOTICE
-        return f"{message}\n\n{notice}"
+        return BLOCKED_MESSAGE_AR if arabic else BLOCKED_MESSAGE
     return message

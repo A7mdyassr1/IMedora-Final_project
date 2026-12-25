@@ -253,6 +253,6 @@ def test_t3_cross_tenant_count_through_the_chatbot_and_ai9():
                                                    "There are 3 active devices at Alexandria General Hospital."]),
                          REGISTRY, context=H1_ONLY)
     turn = agent.respond("How many active devices does Alexandria General Hospital have?")
-    assert FACT_CHECK in turn.response.message
+    assert FACT_CHECK in " ".join(turn.response.details) and turn.response.verification.outcome.value == "REVIEW_REQUIRED"
     assert all(r.scope["hospital_ids"] == ["h1"] for r in turn.tool_results if r.scope)
     assert "Alexandria" in note(turn.grounding)

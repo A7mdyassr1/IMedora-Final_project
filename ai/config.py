@@ -26,7 +26,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Literal, Optional
 
-from pydantic import SecretStr, ValidationError, ValidationInfo, field_validator
+from pydantic import Field, SecretStr, ValidationError, ValidationInfo, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from ai.runtime.environment import EnvFileResolution, resolve_env_file
@@ -56,6 +56,9 @@ class AISettings(BaseSettings):
     # with LLM_MAX_TOKENS reserved for the answer (ai/services/llm/budget.py). 8192 = this deployment's Ollama
     # context; set it to the server's real context length (a larger value only helps if the server has it).
     llm_context_tokens: int = 8192
+    # Sampling temperature. Unset: 0.2 for a local / OpenAI-compatible server (LLM_BASE_URL), whose own default is far more
+    # random and makes a small model repeat itself and invent words; nothing is sent to the hosted APIs.
+    llm_temperature: Optional[float] = Field(default=None, ge=0, le=2)
     llm_timeout_seconds: float = 60.0
 
     # Embedding provider configuration (Phase AI-6/7).

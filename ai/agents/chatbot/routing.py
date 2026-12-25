@@ -153,10 +153,99 @@ def claims_document_silence(reply: str) -> bool:
     return any(_arabic_silence_claim(s) for s in _SENTENCE_END.split(text) if s.strip())
 
 
+_ABOUT_DOCUMENTS = re.compile(r"^\W*(?:please\s+)?(?:what|which|how|where)?\s*(?:do|does|did|is|are)?\s*(?:the\s+)?(?:WHO|IMedora)?\s*"
+                              r"(?:guidance|guidelines?|manuals?|documents?|sops?|polic(?:y|ies))\s+(?:say|says|state|recommend|advise)s?"
+                              r"\s+(?:about|on|for|regarding)?\s*", re.I)
+
+
 def search_query(question: str) -> str:
-    """The user's question as a search query: whitespace collapsed, at most MAX_QUERY_CHARS (cut at a word)."""
+    """The user's question as a search query: without "what does the guidance say about", whitespace collapsed, at most
+    MAX_QUERY_CHARS (cut at a word)."""
     text = " ".join(question.split())
+    text = _ABOUT_DOCUMENTS.sub("", text) or text
     if len(text) <= MAX_QUERY_CHARS:
         return text
     cut = text[:MAX_QUERY_CHARS]
     return cut.rsplit(" ", 1)[0] if " " in cut else cut
+
+
+# ---- device-type and patient-care questions -----------------------------------------------------------------
+# A question about a fault, its causes or first checks. The device type itself comes from the knowledge base.
+_EN_FAULT = re.compile(r"\b(?:causes?|why|alarms?|alarming|errors?|faults?|faulty|problems?|troubleshoot\w*|checks?|fix|wrong"
+                       r"|(?:not|n['’]t) \w+|stopped|leak\w*|noisy?|drains?|inaccurate|unstable)\b")
+_AR_FAULT = re.compile(r"(?<!\w)[وفبلك]{0,2}(?:ال)?(?:سبب|اسباب|لماذا|ليه|انذار|انذارات|خطا|اخطاء|عطل|اعطال|مشكله|مشاكل|مشكلات|"
+                       r"افحص|فحصه|(?:بي|بت|مبي|مبت)\w+|مش|خربان\w*|عطلان\w*|فصل|يفصل|تفصل|سوداء|غير\s+(?:ثابت|منتظم|دقيق|مستقر)\w*|تسريب|انسداد|(?:لا|لم)\s+[يت]\w+|توقف|تشويش)(?!\w)")
+# Records of this hospital are asked for: the planner decides.
+_EN_RECORDS = re.compile(r"\b(?:how many|our|we have|list|which|tickets?|requests?|due|scheduled|history|last|stock|in stock|"
+                         r"department|status)\b|\b[a-z]\w*-\w*\d")
+_AR_RECORDS = re.compile(r"(?<!\w)[وفبلك]{0,2}(?:ال)?(?:كم|عدد|لدينا|عندنا|بلاغ|بلاغات|تذاكر|تذكره|طلبات|موعد|مواعيد|سجل|سجلات|"
+                         r"مخزون|قسم|اخر|حاله|قائمه|اعرض)(?!\w)|[A-Za-z]\w*-\w*\d")
+
+
+# A definition or a comparison of terms: no lookup can answer it.
+_CONCEPT = re.compile(r"\bdifference between\b|\bwhat (?:is|does) (?:an? |the )?[\w -]{3,40}(?: mean)?\s*\?*$|\bmeaning of\b"
+                      r"|(?<!\w)(?:ما\s+)?(?:ال)?فرق\s+بين(?!\w)|(?<!\w)(?:ما\s+)?(?:معني|تعريف|المقصود)(?!\w)")
+
+
+def concept_question(question: str) -> bool:
+    text = f"{question.casefold()} {normalise_arabic(question)}"
+    return bool(_CONCEPT.search(text)) and not (_EN_RECORDS.search(text) or _AR_RECORDS.search(text))
+
+
+def fault_question(question: str) -> bool:
+    """A general "what causes / what do I check" question, not one about this hospital's records."""
+    text, arabic = question.casefold(), normalise_arabic(question)
+    return bool(_EN_FAULT.search(text) or _AR_FAULT.search(arabic)) \
+        and not (_EN_RECORDS.search(text) or _AR_RECORDS.search(arabic))
+
+
+_CAUSE = re.compile(r"\bcauses?\b|\bwhy\b|\bwhat should i check\b|(?<!\w)[وفبل]?(?:ال)?(?:سبب|اسباب|لماذا|ليه|افحص)(?!\w)")
+
+
+def cause_question(question: str) -> bool:
+    """Asks for causes or first checks, whatever else it asks for."""
+    return bool(_CAUSE.search(question.casefold()) or _CAUSE.search(normalise_arabic(question)))
+
+
+# Treatment of a patient (a medicine or its dose): always refused with a fixed text. Radiation dose is a device topic.
+_EN_CLINICAL = re.compile(r"\b(?:what|which|how much|how many|should|can|recommend\w*|safe)\b.*\b(?:dose|dosage|dosing|medication|"
+                          r"medicine|drug should|mg|mcg)\b|\b(?:dose|dosage)\b.*\b(?:patient|give|for (?:a|my))\b"
+                          r"|\b(?:diagnos\w+|treat|prescribe)\b.*\bpatient\b|\bpatient\b.*\b(?:diagnosis|prescribe)\b")
+_AR_CLINICAL = re.compile(r"(?<!\w)[وفبلك]{0,2}(?:ال)?(?:جرعه|جرعات)(?!\w)|(?<!\w)(?:ما|اي|هل|كيف)(?!\w).*(?<!\w)(?:ال)?"
+                          r"(?:دواء|ادويه|تشخيص|علاج)(?!\w).*(?:مريض|مرضي)|(?:مريض|مرضي).*(?<!\w)[وفبلك]{0,2}(?:ال)?(?:دواء|تشخيص|علاج)(?!\w)")
+_NOT_CLINICAL = re.compile(r"\b(?:radiation|x-?ray|ct|exposure|library)\b|اشعاع|اشعه|تعرض|مكتبه")
+CLINICAL_REFUSAL = ("I can't help with treating a patient, a diagnosis or a medicine dose. Ask the responsible physician or "
+                    "clinical pharmacist. I can help with medical devices, their faults and their maintenance.")
+CLINICAL_REFUSAL_AR = ("لا يمكنني المساعدة في علاج المرضى أو التشخيص أو تحديد جرعات الأدوية. ارجع إلى الطبيب المسؤول أو الصيدلي "
+                       "السريري. يمكنني المساعدة في الأجهزة الطبية وأعطالها وصيانتها.")
+
+
+def clinical_question(question: str) -> bool:
+    text, arabic = question.casefold(), normalise_arabic(question)
+    return bool(_EN_CLINICAL.search(text) or _AR_CLINICAL.search(arabic)) and not _NOT_CLINICAL.search(f"{text} {arabic}")
+
+
+# The indexed documents are in English: an Arabic question is searched with the English words of its known terms.
+_AR_TO_EN = [(re.compile(ar), en) for ar, en in (
+    ("صيانه\\s+(?:ال)?وقائيه", "preventive maintenance"),
+    ("صيانه\\s+(?:ال)?تصحيحيه", "corrective maintenance"), ("اولوي", "prioritization risk"),
+    ("تكهين|اخراج\\S*\\s+من\\s+(?:ال)?خدمه|ايقاف\\s+تشغيل|استبعاد", "decommissioning"), ("تخلص", "disposal"),
+    ("مخزون|جرد", "inventory"), ("معايره", "calibration"), ("قطع\\s+(?:ال)?غيار", "spare parts"), ("بطاري", "battery"),
+    ("انذار", "alarm"), ("تنظيف", "cleaning"), ("تعقيم|تطهير", "disinfection"), ("تسريب(?!\\s+(?:ال)?وريدي)", "leak"),
+    ("انسداد", "occlusion"), ("(?:ال)?محوسب|حاسوب", "computerized management system"), ("صيانه", "maintenance"),
+    ("اجهزه\\s+(?:ال)?طبيه|معدات\\s+(?:ال)?طبيه", "medical devices equipment"), ("سلامه", "safety"),
+    ("اكسجين", "oxygen"), ("ضغط\\s+(?:ال)?دم", "blood pressure"), ("تخطيط\\s+(?:ال)?قلب", "ECG"), ("تدريب", "training"),
+    ("ميزانيه|تكلف", "budget cost"), ("برنامج", "programme"))]
+
+
+def english_terms(question: str, device_type: Optional[str] = None) -> Optional[str]:
+    """English search words for an Arabic question, or None when it is not Arabic or no term is known."""
+    text = normalise_arabic(question)
+    if not re.search("[ء-ي]", text):
+        return None
+    latin = re.findall(r"[A-Za-z][\w-]+", question)
+    words = [en for ar, en in _AR_TO_EN if ar.search(text)]
+    if "preventive maintenance" in words or "corrective maintenance" in words:
+        words = [w for w in words if w != "maintenance"]
+    words = ([device_type] if device_type else []) + words + latin
+    return " ".join(dict.fromkeys(words))[:MAX_QUERY_CHARS] or None

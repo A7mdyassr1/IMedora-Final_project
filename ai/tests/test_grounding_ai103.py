@@ -151,7 +151,8 @@ def test_2_consecutive_chatbot_requests_keep_the_device():
                   f"It is next due on {dev1['next_maintenance_due_date']}.", "When is it due?", history,
                   device_id="dev-001")
     check = status(third.grounding, dev1["next_maintenance_due_date"])
-    assert refused(check, ClaimStatus.UNVERIFIABLE) and FACT_CHECK in third.response.message
+    assert refused(check, ClaimStatus.UNVERIFIABLE) and FACT_CHECK in " ".join(third.response.details)
+    assert third.response.verification.outcome.value == "REVIEW_REQUIRED"
 
 
 def test_2_a_device_hidden_by_ai9_is_never_bound_and_nothing_crosses_tenants():

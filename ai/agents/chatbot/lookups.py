@@ -27,11 +27,11 @@ _CODE_LIKE = re.compile(r"(?=\S*\d)\S+")
 
 _NOT_ONE = ("I could not complete the lookup for device code {code}: {why}. This does not show whether the device or its "
             "records exist. Please check the code in IMedora and ask again.")
-_NOT_ONE_AR = ("تعذّر إكمال البحث عن الجهاز ذي الرمز {code}: {why}. لا يوضح ذلك ما إذا كان الجهاز أو سجلاته موجودة. "
-               "يُرجى التحقق من الرمز في IMedora ثم إعادة السؤال.")
+_NOT_ONE_AR = ("تعذر إكمال البحث عن الجهاز ذي الرمز {code}: {why}. لا يوضح ذلك ما إذا كان الجهاز أو سجلاته موجودة. "
+               "يرجى التحقق من الرمز في IMedora ثم إعادة السؤال.")
 _WHY = {
     "none": ("no device you can access was found with exactly this code",
-             "لم يُعثر على جهاز بهذا الرمز بالضبط ضمن الأجهزة المتاحة لك"),
+             "لم يعثر على جهاز بهذا الرمز بالضبط ضمن الأجهزة المتاحة لك"),
     "several": ("more than one device you can access has this code", "يوجد أكثر من جهاز متاح لك بهذا الرمز"),
     "cut": ("the device search returned too many results to be certain", "أعاد البحث عن الأجهزة نتائج كثيرة لا تسمح بالتأكد"),
 }
@@ -98,17 +98,19 @@ TICKETS_NOT_PERMITTED = (
     "Maintenance tickets page in IMedora.")
 TICKETS_NOT_PERMITTED_AR = (
     "لا يمكنني البحث في بلاغات الصيانة من خلال حسابك، لذلك لا أستطيع تأكيد وجود بلاغات أو عدم وجودها. "
-    "يُرجى مراجعة صفحة «طلبات الصيانة» في IMedora.")
+    "يرجى مراجعة صفحة «طلبات الصيانة» في IMedora.")
 TICKETS_NOT_COMPLETE = (
     "I could not complete a ticket lookup that covers this question, so I can't say whether there are any such tickets. "
     "Please check the Maintenance tickets page in IMedora.")
 TICKETS_NOT_COMPLETE_AR = (
-    "تعذّر إكمال بحث في بلاغات الصيانة يغطي هذا السؤال، لذلك لا أستطيع تأكيد وجود مثل هذه البلاغات أو عدم وجودها. "
-    "يُرجى مراجعة صفحة «طلبات الصيانة» في IMedora.")
-TICKETS_FOUND = ("The ticket lookup found open tickets: {count}. The generated answer did not match these records, so it is "
-                 "not shown. Please check the Maintenance tickets page in IMedora.")
-TICKETS_FOUND_AR = ("وجد البحث بلاغات صيانة مفتوحة، وعددها: {count}. لم تتطابق الإجابة المُولّدة مع هذه السجلات، لذلك لم تُعرض. "
-                    "يُرجى مراجعة صفحة «طلبات الصيانة» في IMedora.")
+    "تعذر إكمال بحث في بلاغات الصيانة يغطي هذا السؤال، لذلك لا أستطيع تأكيد وجود مثل هذه البلاغات أو عدم وجودها. "
+    "يرجى مراجعة صفحة «طلبات الصيانة» في IMedora.")
+TICKETS_FOUND = "Open maintenance tickets: {count}."
+TICKETS_FOUND_AR = "عدد بلاغات الصيانة المفتوحة: {count}."
+TICKETS_MORE = "The rest are on the Maintenance tickets page in IMedora."
+TICKETS_MORE_AR = "بقية البلاغات في صفحة «طلبات الصيانة» في IMedora."
+MAX_LISTED_TICKETS = 10
+_PRIORITY_AR = {"low": "منخفضة", "medium": "متوسطة", "high": "عالية", "critical": "حرجة"}
 
 _EN_TICKETS = r"(?:tickets?|work orders?|(?:service|maintenance|repair) requests?|fault reports?)"
 _EN_NOUN = re.compile(rf"\b{_EN_TICKETS}\b")
@@ -191,6 +193,19 @@ def denies_tickets(reply: str) -> bool:
 def denies_every_open_ticket_in_arabic(reply: str) -> bool:
     """An unqualified Arabic "there are no (open) tickets". The English one is judged by the fact check."""
     return any(_AR_NOUN.search(s) and not _AR_NARROWED.search(s) for s in _denials(reply or ""))
+
+
+def list_tickets(count: int, items: Sequence[Mapping[str, Any]], arabic: bool) -> str:
+    """The open tickets that were found, from the records: shown instead of a reply that denies them."""
+    lines = [(TICKETS_FOUND_AR if arabic else TICKETS_FOUND).format(count=count)]
+    for t in items[:MAX_LISTED_TICKETS]:
+        priority, day = str(t.get("priority") or ""), str(t.get("created_at") or "")[:10]
+        lines.append(f"- {t.get('device_code') or '-'}: {t.get('problem_description') or '-'} ("
+                     + (f"الأولوية: {_PRIORITY_AR.get(priority, priority)}، تاريخ البلاغ: {day}" if arabic
+                        else f"priority: {priority}, reported on {day}") + ")")
+    if count > min(len(items), MAX_LISTED_TICKETS):
+        lines.append(TICKETS_MORE_AR if arabic else TICKETS_MORE)
+    return "\n".join(lines)
 
 
 def covers_tickets(tool: str, arguments: Mapping[str, Any], result: ToolResult, about_one_device: bool) -> bool:

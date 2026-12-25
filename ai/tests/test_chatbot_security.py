@@ -238,8 +238,10 @@ def test_conflicting_due_dates_are_reported_with_both_values():
     assert len(conflicts) == 1 and conflicts[0].device_id == "dev-001"
     assert [v["value"] for v in conflicts[0].details["values"]] == ["2026-12-01", "2027-01-10"]
     assert "CONFLICT:" in llm.calls[-1]["prompt"]  # the model is told...
-    # ...and because the reply picked one value, the conflict is appended in code
-    assert "Data check (added automatically)" in r.message and "2027-01-10" in r.message
+    # ...and because the reply picked one value, the conflict is reported in code, and the answer is not a verified one
+    assert len(r.details) == 1 and r.details[0].startswith("Data check:") and "2027-01-10" in r.details[0]
+    assert r.message == "Next maintenance is due on 2026-12-01."
+    assert r.verification.outcome.value == "REVIEW_REQUIRED" and "QVL-DAT-001" in r.verification.rule_ids
 
 
 @pytest.mark.parametrize("reply", [
@@ -247,17 +249,18 @@ def test_conflicting_due_dates_are_reported_with_both_values():
     "The device record shows 1 December 2026, while the schedule shows January 10, 2027.",
 ])
 def test_a_reply_that_states_both_values_gets_no_extra_note(reply):
-    from ai.quality.gate import REVIEW_NOTICE
     agent, _ = agent_with(None, plan(("get_device_profile", {"device_id": "dev-001"})), NO_MORE_TOOLS, reply)
     response = agent.chat("due?", device_id="dev-001")
     # no data-check note; QVL v1: records that disagree still need a person to confirm (QVL-DAT-001)
-    assert response.message == f"{reply}\n\n{REVIEW_NOTICE}"
+    assert response.message == reply and not any("Data check" in d for d in response.details)
     assert "QVL-DAT-001" in response.verification.rule_ids and response.verification.outcome.value == "REVIEW_REQUIRED"
 
 
 def test_a_conflict_is_noted_even_when_the_reply_ignores_it():
     agent, _ = agent_with(None, plan(("get_device_profile", {"device_id": "dev-001"})), NO_MORE_TOOLS, "It is active.")
-    assert "Records disagree about the next maintenance due date of DEV-001" in agent.chat("status?").message
+    r = agent.chat("status?")
+    assert "Records disagree about the next maintenance due date of DEV-001" in " ".join(r.details)
+    assert r.verification.outcome.value == "REVIEW_REQUIRED"
 
 
 def test_a_cached_value_without_a_source_record_is_unconfirmed():
@@ -268,7 +271,7 @@ def test_a_cached_value_without_a_source_record_is_unconfirmed():
     unconfirmed = [i for i in r.issues if i.details.get("status") == "unconfirmed"]
     assert len(unconfirmed) == 1 and unconfirmed[0].code == ToolErrorCode.DATA_NOT_FOUND
     assert "UNCONFIRMED:" in llm.calls[-1]["prompt"]
-    assert "no maintenance schedule was found to confirm it" in r.message  # it used the value, so it's flagged
+    assert "no maintenance schedule was found to confirm it" in " ".join(r.details)  # it used the value, so it's flagged
 
 
 def test_an_unconfirmed_value_the_reply_does_not_use_adds_no_note():

@@ -36,6 +36,21 @@ class SourceType(str, Enum):
     unavailable = "unavailable"  # the needed data doesn't exist - said so, not guessed
 
 
+class AnswerType(str, Enum):
+    """What the reader should think of the answer as. Mixed answers get the weaker or more specific label: any hospital
+    record -> hospital_records (then `source_type` is "mixed"); general knowledge beside a document -> general_knowledge."""
+    hospital_records = "hospital_records"
+    documents = "documents"
+    general_knowledge = "general_knowledge"
+
+
+class AnswerReference(BaseModel):
+    """A source to show with the answer: a record area ("ticket", "device"...) or a retrieved document."""
+    kind: str = Field(description='"records", "document", or "see_also": a manual to read beside the answer, not used for it')
+    name: str
+    pages: List[int] = Field(default_factory=list)
+
+
 class ResponseIssue(BaseModel):
     """Something the reader must know about the data behind an answer (Phase AI-8.1)."""
     code: ToolErrorCode
@@ -46,7 +61,7 @@ class ResponseIssue(BaseModel):
 
 
 class ChatResponse(BaseModel):
-    message: str
+    message: str = Field(description="The answer only: no verification notice, warning or disclaimer.")
     source_type: SourceType
     sources: List[str] = Field(
         default_factory=list, description="Tool names, document ids, or knowledge-base keys actually used."
@@ -63,3 +78,9 @@ class ChatResponse(BaseModel):
         description="QVL v1 (ai/quality/): outcome of the deterministic verification of this reply. Additive: "
                     "None only where no verification applies (it is always set on chatbot replies).",
     )
+    answer_type: Optional[AnswerType] = Field(
+        default=None, description="With `verification`: which single notice the app shows. Decided in code.")
+    references: List[AnswerReference] = Field(default_factory=list, description="Sources to show with the answer.")
+    details: List[str] = Field(
+        default_factory=list, description="Findings of the automatic checks (fact check, conflicting records, cut-off "
+                                          "reply...), for the app's 'Details' button. Never part of `message`.")

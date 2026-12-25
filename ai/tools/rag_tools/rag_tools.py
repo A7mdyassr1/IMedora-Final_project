@@ -75,6 +75,9 @@ def indexed_document_names() -> List[str]:
         return []
 
 
+MIN_PASSAGE_CHARS, TITLE_PAGES = 120, 4
+
+
 @tool("rag")
 def search_documents(
     provider: DataProvider, query: str, top_k: int = 5, device_category: Optional[str] = None,
@@ -111,8 +114,10 @@ def search_documents(
 
 
 def _retrieve(runtime: Any, query: str, top_k: int, filters: Dict[str, str]) -> List[Any]:
-    return runtime.retriever.retrieve(query, top_k, filters.get("device_category"), filters.get("manufacturer"),
-                                      filters.get("model"), APPLICATION_MIN_SCORE)
+    """Title pages and headings match a query best and say nothing: they only count when there is nothing else."""
+    hits = runtime.retriever.retrieve(query, top_k + TITLE_PAGES, filters.get("device_category"),
+                                      filters.get("manufacturer"), filters.get("model"), APPLICATION_MIN_SCORE)
+    return ([h for h in hits if len(h.text) >= MIN_PASSAGE_CHARS] or hits)[:top_k]
 
 
 @tool("rag")

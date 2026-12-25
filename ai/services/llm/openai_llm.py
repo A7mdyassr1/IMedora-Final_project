@@ -57,6 +57,7 @@ class OpenAILLMService(BaseLLMService):
     def __init__(
         self, model: str, api_key: Optional[str] = None, timeout: float = 60.0, client: Any = None,
         base_url: Optional[str] = None, max_tokens: Optional[int] = None, token_limit_field: str = "max_tokens",
+        temperature: Optional[float] = None,
     ):
         if not model or model == "mock-model":
             raise LLMNotConfiguredError("Set LLM_MODEL in .env to the OpenAI model name you want to use.")
@@ -64,7 +65,7 @@ class OpenAILLMService(BaseLLMService):
         self.base_url = base_url  # None = the OpenAI API; used to tell local servers from remote ones (no secret)
         if max_tokens is not None and max_tokens < 1:
             raise LLMNotConfiguredError("LLM_MAX_TOKENS must be at least 1.")
-        self.max_tokens = max_tokens
+        self.max_tokens, self.temperature = max_tokens, temperature
         if token_limit_field not in TOKEN_LIMIT_FIELDS:
             raise LLMNotConfiguredError("token_limit_field must be max_tokens or max_completion_tokens.")
         self.token_limit_field = token_limit_field  # max_tokens (local servers) / max_completion_tokens (hosted API)
@@ -84,6 +85,8 @@ class OpenAILLMService(BaseLLMService):
         params = {"model": self.model, "messages": messages}
         if self.max_tokens is not None and not any(f in kwargs for f in TOKEN_LIMIT_FIELDS):
             params[self.token_limit_field] = self.max_tokens
+        if self.temperature is not None:
+            params["temperature"] = self.temperature
         return {**params, **kwargs}  # a caller's own limit wins (and then ours is not sent at all)
 
     def _call_client(self, time_left: Optional[float]) -> Tuple[Any, dict]:

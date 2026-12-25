@@ -27,7 +27,7 @@ from ai.services.data.mock_provider import MockDataProvider
 from ai.services.llm.mock_llm import MockLLMService
 from ai.tests.test_grounding import DEVICE, ISSUER, OTHER_DEVICE, REGISTRY, ground, ok, profile, status, ticket
 from ai.tools.registry import build_registry
-from ai.quality.gate import BLOCKED_MESSAGE, REVIEW_NOTICE
+from ai.quality.gate import BLOCKED_MESSAGE
 
 FACT_CHECK = "Fact check (added automatically):"
 H1_ONLY = ISSUER.trusted(hospitals=[grant("h1")])
@@ -225,9 +225,9 @@ def test_t3_every_flagged_claim_is_marked_in_the_final_answer_with_its_real_stat
                                                    ("get_device_profile", {"device_id": "dev-004"}),
                                                    ("get_device_profile", {"device_id": "dev-007"})]))
     else:
-        assert out["response"]["verification"]["outcome"] == "REVIEW_REQUIRED" and message.endswith(REVIEW_NOTICE)
-        assert message.startswith(reply)            # the model's text is kept as written (no rewriting)
-        lines = _note_lines(message)
+        assert out["response"]["verification"]["outcome"] == "REVIEW_REQUIRED"
+        assert message == reply                     # the model's text is kept as written (no rewriting, no notice)
+        lines = _note_lines("\n".join(out["response"]["details"]))
     assert lines and any(wording in line for line in lines), lines
     assert not any("verified:" in line and "could not" not in line for line in lines)
 
@@ -249,5 +249,6 @@ def test_t3_the_public_contract_is_unchanged_and_tenants_stay_isolated():
                   [("get_open_tickets", {}), ("get_device_profile", {"device_id": "dev-004"}),
                    ("get_device_profile", {"device_id": "dev-005"})], context="h1")
     assert set(out) == {"correlation_id", "status", "agent_name", "message", "response", "error_code", "error_message"}
-    assert set(out["response"]) == {"message", "source_type", "sources", "data_available", "issues", "verification"}
-    assert any("could not be verified" in line for line in _note_lines(out["message"]))
+    assert set(out["response"]) == {"message", "source_type", "sources", "data_available", "issues", "verification",
+                                    "answer_type", "references", "details"}
+    assert any("could not be verified" in line for line in _note_lines("\n".join(out["response"]["details"])))

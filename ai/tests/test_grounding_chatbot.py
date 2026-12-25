@@ -89,15 +89,16 @@ def test_a_wrong_due_date_is_flagged_with_the_recorded_value(registry):
 
 
 def test_the_public_response_contract_is_unchanged(registry):
-    # QVL v1 adds one optional field (`verification`, codes and counts only); the others are unchanged
-    fields = {"message", "source_type", "sources", "data_available", "issues", "verification"}
+    # Additive fields only: `verification` (QVL v1), then `answer_type`, `references` and `details` (the notice as data)
+    fields = {"message", "source_type", "sources", "data_available", "issues", "verification",
+                                    "answer_type", "references", "details"}
     assert set(ChatResponse.model_fields) == fields
     agent, _ = agent_with(registry, plan(("get_device_profile", {"device_id": "dev-004"})), NO_MORE_TOOLS,
                           "It is active.")
     dumped = agent.chat("Is DEV-004 active?").model_dump(mode="json")
     assert set(dumped) == fields
     assert set(dumped["verification"]) == {"outcome", "checked", "rule_ids", "checks_evaluated", "policy_version",
-                                           "verified_at"}
+                                           "verified_at", "reason_code"}
     assert "grounding" not in json.dumps(dumped)
 
 
@@ -106,8 +107,8 @@ def test_conflicts_already_reported_by_the_data_checks_are_not_reported_twice(re
     agent, _ = agent_with(registry, plan(("get_device_profile", {"device_id": "dev-001"})), NO_MORE_TOOLS,
                           "DEV-001 is next due on 2026-12-01.")
     turn = agent.respond("When is DEV-001 due?")
-    assert "Data check (added automatically)" in turn.response.message
-    assert FACT_CHECK not in turn.response.message
+    assert len(turn.response.details) == 1 and turn.response.details[0].startswith("Data check:")
+    assert FACT_CHECK not in turn.response.message + turn.response.details[0]
     check = checks(turn, "2026-12-01")[0]
     assert check.status == ClaimStatus.CONFLICTING and not check.flagged
 
@@ -139,7 +140,7 @@ def test_general_answers_without_tools_are_not_made_cautious(registry):
     agent, _ = agent_with(registry, NO_MORE_TOOLS,
                           "Infusion pumps typically run an occlusion test at each preventive check, often every 12 months.")
     turn = agent.respond("How are infusion pumps usually tested?")
-    assert FACT_CHECK not in turn.response.message
+    assert FACT_CHECK not in " ".join([turn.response.message, *turn.response.details])
 
 
 # ---------------------------------------------------------------------------- AI-9 boundary is preserved
@@ -192,7 +193,8 @@ def test_through_the_backend_boundary_the_note_reaches_the_client_and_nothing_el
     # QVL v1: the contradicted reply is withheld; the outcome reaches the client in the additive field
     assert public["message"] == BLOCKED_MESSAGE == public["response"]["message"]
     assert "DEV-004 is active" not in json.dumps(public)
-    assert set(public["response"]) == {"message", "source_type", "sources", "data_available", "issues", "verification"}
+    assert set(public["response"]) == {"message", "source_type", "sources", "data_available", "issues", "verification",
+                                    "answer_type", "references", "details"}
     assert public["response"]["verification"]["outcome"] == "BLOCK"
 
 
@@ -224,7 +226,7 @@ def test_document_answers_keep_document_and_page_provenance(registry, documents)
                           "The documents disagree: the V60 Service Manual (page 12) says to replace the air inlet filter "
                           "every 250 hours, the Ventilator Care SOP (page 3) says every 500 hours.")
     turn = agent.respond("How often is the inlet filter replaced?")
-    assert FACT_CHECK not in turn.response.message
+    assert FACT_CHECK not in " ".join([turn.response.message, *turn.response.details])
     assert {"doc-v60", "doc-sop"} <= set(turn.response.sources)
     refs = {(r.document_id, r.document_title, r.page, r.chunk_id) for c in turn.grounding.checks() for r in c.refs
             if r.kind == EvidenceKind.DOCUMENT}
@@ -234,8 +236,10 @@ def test_document_answers_keep_document_and_page_provenance(registry, documents)
 def test_picking_one_of_two_conflicting_documents_is_flagged(registry, documents):
     agent, _ = agent_with(registry, plan(SEARCH), NO_MORE_TOOLS,
                           "According to the V60 Service Manual, replace the air inlet filter every 250 hours.")
-    message = agent.chat("How often is the inlet filter replaced?").message
-    assert FACT_CHECK in message and "Ventilator Care SOP" in message and "500 hours" in message
+    r = agent.chat("How often is the inlet filter replaced?")
+    found = " ".join(r.details)
+    assert FACT_CHECK in found and "Ventilator Care SOP" in found and "500 hours" in found
+    assert FACT_CHECK not in r.message and r.verification.outcome == VerificationOutcome.REVIEW_REQUIRED
 
 
 def test_invented_pages_and_documents_are_flagged(registry, documents):

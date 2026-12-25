@@ -14,7 +14,7 @@ import pytest
 
 from ai.agents.chatbot import ChatbotAgent
 from ai.models.verification import VerificationOutcome as O
-from ai.quality.gate import BLOCKED_MESSAGE, REVIEW_NOTICE
+from ai.quality.gate import BLOCKED_MESSAGE
 from ai.security.testing import LocalContextIssuer
 from ai.services.data.mock_provider import MockDataProvider
 from ai.services.llm.mock_llm import MockLLMService
@@ -66,6 +66,7 @@ def test_a_contradicted_record_answer_is_withheld_with_nothing_of_it_returned():
     r = turn.response
     assert r.verification.outcome == O.BLOCK and "QVL-GRD-001" in r.verification.rule_ids
     assert r.message == BLOCKED_MESSAGE and r.sources == [] and r.issues == [] and r.data_available is False
+    assert r.details == [] and r.references == []  # nothing describes the withheld reply
     assert r.source_type.value == "unavailable"
     assert turn.grounding is not None and turn.tool_results  # the internal record is kept for diagnosis
 
@@ -76,12 +77,12 @@ def test_run_returns_the_withheld_message_as_output():
     assert result.output == BLOCKED_MESSAGE and result.response.verification.outcome == O.BLOCK
 
 
-def test_a_misattributed_or_unverifiable_answer_is_shown_with_the_notice():
+def test_a_misattributed_or_unverifiable_answer_is_shown_and_marked_for_review():
     agent = agent_with(plan(("get_device_profile", {"device_id": "dev-004"})), NO_MORE_TOOLS,
                        "DEV-004 is operational.")
     r = agent.respond("Status of DEV-004?").response
-    assert r.verification.outcome == O.REVIEW_REQUIRED and r.message.startswith("DEV-004 is operational.")
-    assert r.message.endswith(REVIEW_NOTICE) and r.sources  # sources kept: the reply is displayed
+    assert r.verification.outcome == O.REVIEW_REQUIRED and r.message == "DEV-004 is operational."
+    assert r.verification.reason_code and r.details and r.sources  # sources kept: the reply is displayed
 
 
 def test_the_fixed_retrieval_failed_message_passes_unchecked():
@@ -94,7 +95,7 @@ def test_the_fixed_retrieval_failed_message_passes_unchecked():
     v = turn.response.verification
     assert turn.retrieval_failed and turn.grounding is None
     assert v.outcome == O.PASS and v.checked is False and v.rule_ids == ["QVL-SYS-001"]
-    assert REVIEW_NOTICE not in turn.response.message
+    assert v.reason_code == "FIXED_SYSTEM_MESSAGE" and turn.response.details == []
 
 
 def test_an_arabic_reply_is_review_required_and_unchecked():

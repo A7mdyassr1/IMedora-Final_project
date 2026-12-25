@@ -41,14 +41,15 @@ def test_the_field_is_optional_and_the_old_shape_still_validates():
 def test_the_verification_object_is_small_and_value_free():
     schema = VerificationSummary.model_json_schema()
     assert set(schema["properties"]) == {"outcome", "checked", "rule_ids", "checks_evaluated", "policy_version",
-                                         "verified_at"}
+                                         "verified_at", "reason_code"}
     assert set(schema["$defs"]["VerificationOutcome"]["enum"]) == {"PASS", "REVIEW_REQUIRED", "BLOCK"}
 
 
 def test_through_the_boundary_the_outcome_travels_with_the_correlation_id_and_nothing_else_changes():
     out = answer("DEV-004 is under maintenance.", [("get_device_profile", {"device_id": "dev-004"})])
     assert set(out) == TOP_LEVEL and out["correlation_id"] == "req-qvl-contract" and out["status"] == "SUCCESS"
-    assert set(out["response"]) == {"message", "source_type", "sources", "data_available", "issues", "verification"}
+    assert set(out["response"]) == {"message", "source_type", "sources", "data_available", "issues", "verification",
+                                    "answer_type", "references", "details"}
     assert out["message"] == out["response"]["message"] == "DEV-004 is under maintenance."
     v = out["response"]["verification"]
     assert v["outcome"] == "PASS" and v["checked"] is True and v["policy_version"] == "qvl-1.1"
@@ -56,10 +57,13 @@ def test_through_the_boundary_the_outcome_travels_with_the_correlation_id_and_no
     assert "tool_results" not in out and "grounding" not in json.dumps(out)
 
 
-def test_review_and_block_are_visible_to_a_client_that_reads_only_message():
+def test_review_travels_as_fields_and_block_replaces_the_message():
+    # The notice of a client that reads only the message is added by the backend: test_ai_notice_unit.py there
     review = answer("DEV-004 is operational.", [("get_device_profile", {"device_id": "dev-004"})])
     assert review["response"]["verification"]["outcome"] == "REVIEW_REQUIRED"
-    assert "has not been verified" in review["message"]
+    assert review["message"] == "DEV-004 is operational." and review["response"]["verification"]["reason_code"]
+    assert review["response"]["answer_type"] == "hospital_records" and review["response"]["details"]
     block = answer("DEV-004 is active.", [("get_device_profile", {"device_id": "dev-004"})])
     assert block["response"]["verification"]["outcome"] == "BLOCK"
     assert "withheld" in block["message"] and "DEV-004 is active" not in json.dumps(block)
+    assert block["response"]["details"] == [] and block["response"]["references"] == []

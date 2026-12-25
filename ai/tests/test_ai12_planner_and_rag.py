@@ -429,7 +429,7 @@ def test_an_english_document_question_searches_before_planning(registry, mini_ra
     assert "document search made by IMedora for this question" in answer_prompt
     assert "IPM identifies a problem" in answer_prompt                      # the passage reaches the answer step
     assert turn.grounding is not None and turn.grounding.retrieved_documents  # and the grounding check
-    assert NO_DOCUMENT_EVIDENCE_NOTE not in turn.response.message
+    assert NO_DOCUMENT_EVIDENCE_NOTE not in " ".join([turn.response.message, *turn.response.details])
 
 
 def test_an_arabic_document_question_searches_before_planning(registry, mini_rag):
@@ -470,7 +470,8 @@ def test_a_document_question_without_evidence_says_so_in_code(registry, recordin
     recording([])
     agent, _ = agent_with(registry, NO_MORE_TOOLS, "The WHO document is not indexed.")
     turn = agent.respond("What does the SOP say about decommissioning?")
-    assert turn.response.message.endswith(NO_DOCUMENT_EVIDENCE_NOTE)
+    assert turn.response.details == [NO_DOCUMENT_EVIDENCE_NOTE] and "Document check" not in turn.response.message
+    assert turn.response.answer_type != "documents"               # never presented as taken from a document
     assert _searches(turn)[0].data["message"] == NO_MATCH
 
 
@@ -478,7 +479,7 @@ def test_an_arabic_document_question_without_evidence_gets_the_arabic_note(regis
     recording([])
     agent, _ = agent_with(registry, NO_MORE_TOOLS, "لا توجد نتائج.")
     turn = agent.respond("ماذا تقول الوثائق عن المعايرة؟")
-    assert NO_DOCUMENT_EVIDENCE_NOTE_AR in turn.response.message and NO_DOCUMENT_EVIDENCE_NOTE in turn.response.message
+    assert turn.response.details == [NO_DOCUMENT_EVIDENCE_NOTE_AR] and turn.response.message == "لا توجد نتائج."
 
 
 def test_a_failed_document_search_is_reported_not_guessed(registry, monkeypatch):
@@ -498,7 +499,8 @@ def test_routing_skips_users_without_document_access_and_still_says_no_evidence(
     agent, _ = agent_with(registry, NO_MORE_TOOLS, "I can only give general guidance.", context=no_documents)
     turn = agent.respond("What does the SOP say about decommissioning?")
     assert _searches(turn) == [] and retriever.seen == []           # no refused call, no retrieval
-    assert turn.response.message.endswith(NO_DOCUMENT_EVIDENCE_NOTE)
+    assert turn.response.details == [NO_DOCUMENT_EVIDENCE_NOTE] and "Document check" not in turn.response.message
+    assert turn.response.answer_type != "documents"               # never presented as taken from a document
 
 
 def test_routing_can_be_switched_off(registry, mini_rag):
@@ -511,7 +513,8 @@ def test_a_model_chosen_search_without_hits_also_gets_the_note(registry, recordi
     agent, _ = agent_with(registry, plan(("search_documents", {"query": "x", "device_category": "all"})),
                           NO_MORE_TOOLS, "Nothing found.")
     turn = agent.respond("Explain how alarms work.")  # not a document question: the model chose the search
-    assert turn.response.message.endswith(NO_DOCUMENT_EVIDENCE_NOTE)
+    assert turn.response.details == [NO_DOCUMENT_EVIDENCE_NOTE] and "Document check" not in turn.response.message
+    assert turn.response.answer_type != "documents"               # never presented as taken from a document
 
 
 @pytest.mark.parametrize("reply", [
@@ -542,26 +545,25 @@ def test_a_reply_claiming_the_document_is_silent_gets_the_excerpt_note(registry,
     agent, _ = agent_with(registry, NO_MORE_TOOLS, "The SOP does not specify what to do when IPM finds a problem.")
     turn = agent.respond("What does the SOP say when IPM identifies a problem?")
     passages = _searches(turn)[0].data["count"]
-    assert turn.response.message.endswith(EXCERPT_SCOPE_NOTE.format(passages=passages))
-    assert NO_DOCUMENT_EVIDENCE_NOTE not in turn.response.message
+    assert turn.response.details == [EXCERPT_SCOPE_NOTE.format(passages=passages)]
+    assert "Document check" not in turn.response.message
 
 
-def test_an_arabic_reply_claiming_silence_gets_the_bilingual_excerpt_note(registry, mini_rag):
+def test_an_arabic_reply_claiming_silence_gets_the_arabic_excerpt_note(registry, mini_rag):
     agent, _ = agent_with(registry, NO_MORE_TOOLS, "الوثيقة لا تذكر ما يجب فعله.")
     turn = agent.respond("ماذا تقول الوثائق عن IPM problem؟")
     passages = _searches(turn)[0].data["count"]
-    assert EXCERPT_SCOPE_NOTE_AR.format(passages=passages) in turn.response.message
-    # QVL v1: an Arabic reply cannot be checked -> REVIEW_REQUIRED; its bilingual notice follows the excerpt note
-    from ai.quality.gate import REVIEW_NOTICE, REVIEW_NOTICE_AR
-    assert turn.response.message.endswith(
-        f"{EXCERPT_SCOPE_NOTE.format(passages=passages)}\n\n{REVIEW_NOTICE_AR}\n{REVIEW_NOTICE}")
+    assert turn.response.details == [EXCERPT_SCOPE_NOTE_AR.format(passages=passages)]
+    assert turn.response.message == "الوثيقة لا تذكر ما يجب فعله."
+    # QVL v1: an Arabic reply cannot be checked -> REVIEW_REQUIRED
+    assert turn.response.verification.outcome.value == "REVIEW_REQUIRED"
     assert turn.response.verification.rule_ids == ["QVL-GRD-010"] and turn.response.verification.checked is False
 
 
 def test_a_grounded_reply_gets_no_document_note(registry, mini_rag):
     agent, _ = agent_with(registry, NO_MORE_TOOLS, "The SOP says to inspect higher priority devices first.")
-    message = agent.respond("What does the SOP say when IPM identifies a problem?").response.message
-    assert "Document check (added automatically)" not in message
+    response = agent.respond("What does the SOP say when IPM identifies a problem?").response
+    assert response.details == [] and "Document check" not in response.message
 
 
 # ----------------------------------------------------------------------- final fix 1: Arabic absence claims
@@ -630,12 +632,12 @@ def test_mixed_arabic_english_replies(reply, expected):
     assert claims_document_silence(reply) is expected
 
 
-def test_normalisation_is_for_matching_only_the_displayed_reply_is_unchanged(registry, mini_rag):
-    reply = "لم تُشِر الوثيقةُ إلى ذلك."                                # diacritics must survive in the reply
+def test_only_the_diacritics_of_the_displayed_reply_change(registry, mini_rag):
+    reply = "لم تُشِر الوثيقةُ إلى ذلك."                                # shown without diacritics, otherwise word for word
     agent, _ = agent_with(registry, NO_MORE_TOOLS, reply)
     turn = agent.respond("ماذا تقول الوثائق عن IPM problem؟")
-    assert turn.response.message.startswith(reply)
-    assert EXCERPT_SCOPE_NOTE_AR.format(passages=_searches(turn)[0].data["count"]) in turn.response.message
+    assert turn.response.message == "لم تشر الوثيقة إلى ذلك."
+    assert turn.response.details == [EXCERPT_SCOPE_NOTE_AR.format(passages=_searches(turn)[0].data["count"])]
 
 
 # ----------------------------------------------------------------------- final fix 2: case A vs case B notes
@@ -645,18 +647,20 @@ CASE_A_EN, CASE_A_AR = "No supporting passage was retrieved.", "لم يتم اس
 def test_case_a_english_no_passage_note(registry, recording):
     recording([])
     agent, _ = agent_with(registry, NO_MORE_TOOLS, "I could not find it.")
-    message = agent.respond("What does the SOP say about decommissioning?").response.message
-    assert CASE_A_EN in message and message.endswith(NO_DOCUMENT_EVIDENCE_NOTE)
-    assert CASE_A_AR not in message and "excerpt" not in message                    # English only; not case B
+    response = agent.respond("What does the SOP say about decommissioning?").response
+    assert response.message == "I could not find it." and response.details == [NO_DOCUMENT_EVIDENCE_NOTE]
+    note = response.details[0]
+    assert CASE_A_EN in note and CASE_A_AR not in note and "excerpt" not in note    # English only; not case B
 
 
 def test_case_a_arabic_no_passage_note(registry, recording):
     recording([])
     agent, _ = agent_with(registry, NO_MORE_TOOLS, "لم أجد شيئاً.")
-    message = agent.respond("ماذا تقول الوثائق عن المعايرة؟").response.message
-    assert f"{NO_DOCUMENT_EVIDENCE_NOTE_AR}\n{NO_DOCUMENT_EVIDENCE_NOTE}" in message
-    assert CASE_A_AR in message and CASE_A_EN in message
-    assert "المقتطفات المسترجعة فقط" not in message                                 # not case B
+    response = agent.respond("ماذا تقول الوثائق عن المعايرة؟").response
+    assert response.details == [NO_DOCUMENT_EVIDENCE_NOTE_AR]
+    note = response.details[0]
+    assert CASE_A_AR in note and CASE_A_EN not in note                              # Arabic only
+    assert "المقتطفات المسترجعة فقط" not in note                                 # not case B
 
 
 def test_case_b_english_excerpt_note(registry, mini_rag):
@@ -664,7 +668,7 @@ def test_case_b_english_excerpt_note(registry, mini_rag):
     turn = agent.respond("What does the SOP say when IPM identifies a problem?")
     passages = _searches(turn)[0].data["count"]
     note = EXCERPT_SCOPE_NOTE.format(passages=passages)
-    assert turn.response.message.endswith(note) and CASE_A_EN not in turn.response.message
+    assert turn.response.details == [note] and note not in turn.response.message and CASE_A_EN not in note
     assert f"only the {passages} retrieved excerpt(s) were reviewed" in note and "not the full document" in note
     assert "The full document may contain additional information" in note
     assert "sops-maintenance_programme" in turn.response.sources                    # citations/provenance intact
@@ -675,19 +679,20 @@ def test_case_b_arabic_excerpt_note_for_the_observed_claim(registry, mini_rag):
     turn = agent.respond("ماذا تقول إجراءات التشغيل القياسية عن IPM problem؟")
     passages = _searches(turn)[0].data["count"]
     assert passages >= 1
-    expected = f"{EXCERPT_SCOPE_NOTE_AR.format(passages=passages)}\n{EXCERPT_SCOPE_NOTE.format(passages=passages)}"
-    from ai.quality.gate import REVIEW_NOTICE, REVIEW_NOTICE_AR  # QVL v1: Arabic -> REVIEW_REQUIRED, notice last
-    assert turn.response.message.endswith(f"{expected}\n\n{REVIEW_NOTICE_AR}\n{REVIEW_NOTICE}")
+    expected = EXCERPT_SCOPE_NOTE_AR.format(passages=passages)
+    assert turn.response.details == [expected] and expected not in turn.response.message
+    assert turn.response.verification.outcome.value == "REVIEW_REQUIRED"            # QVL v1: Arabic is never verified
     assert "وليس الوثيقة كاملة" in expected and "قد تحتوي الوثيقة الكاملة على معلومات إضافية" in expected
-    assert CASE_A_AR not in turn.response.message
+    assert CASE_A_AR not in expected
 
 
 def test_no_excerpt_note_when_no_passage_was_retrieved_even_if_the_reply_claims_silence(registry, recording):
     recording([])
     agent, _ = agent_with(registry, NO_MORE_TOOLS, "The SOP does not specify the decommissioning steps.")
-    message = agent.respond("What does the SOP say about decommissioning?").response.message
-    assert "retrieved excerpt" not in message and "not the full document" not in message   # no case B
-    assert message.endswith(NO_DOCUMENT_EVIDENCE_NOTE)                                       # case A instead
+    response = agent.respond("What does the SOP say about decommissioning?").response
+    shown = " ".join([response.message, *response.details])
+    assert "retrieved excerpt" not in shown and "not the full document" not in shown       # no case B
+    assert response.details == [NO_DOCUMENT_EVIDENCE_NOTE]                                       # case A instead
 
 
 @pytest.mark.parametrize("note", [NO_DOCUMENT_EVIDENCE_NOTE, NO_DOCUMENT_EVIDENCE_NOTE_AR,
@@ -703,8 +708,8 @@ def test_no_note_claims_the_full_document_was_searched_or_reviewed(note):
 
 def test_an_english_exchange_gets_english_notes_only(registry, mini_rag):
     agent, _ = agent_with(registry, NO_MORE_TOOLS, "The manual does not mention it.")
-    message = agent.respond("What does the SOP say when IPM identifies a problem?").response.message
-    assert "تنبيه" not in message
+    response = agent.respond("What does the SOP say when IPM identifies a problem?").response
+    assert response.details and not any("\u0600" <= c <= "\u06ff" for c in " ".join([response.message, *response.details]))
 
 
 def test_the_prompts_forbid_inferring_absence_from_a_search():

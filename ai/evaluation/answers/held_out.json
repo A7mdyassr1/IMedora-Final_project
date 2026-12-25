@@ -1,0 +1,11 @@
+[
+ {"id": "H1", "lang": "ar", "role": "nurse", "type": "general_knowledge", "kind": "troubleshooting", "q": "مضخة المحاليل بتفصل فجأة والبطارية بتخلص بسرعة، أعمل ايه؟"},
+ {"id": "H2", "lang": "ar", "role": "engineer", "type": "general_knowledge", "kind": "troubleshooting", "q": "ليه جهاز رسم القلب بيطلع خط مشوش؟"},
+ {"id": "H3", "lang": "ar", "role": "engineer", "type": "general_knowledge", "kind": "troubleshooting", "q": "جهاز مراقبة المريض شاشته سوداء ولا يعمل، ما السبب؟"},
+ {"id": "H4", "lang": "ar", "role": "technician", "type": "hospital_records", "kind": "records", "expect": ["AF-7", "DEMO-SEN-TMP", "DEMO-TUB-NIBP", "DEMO-VLV-CHK"], "q": "ما القطع التي نفدت من المخزون؟"},
+ {"id": "H5", "lang": "en", "role": "engineer", "type": "general_knowledge", "kind": "troubleshooting", "q": "The defibrillator failed its self-test. What are the likely causes?"},
+ {"id": "H6", "lang": "ar", "role": "engineer", "type": "general_knowledge", "kind": "general", "q": "شكرا لك"},
+ {"id": "H7", "lang": "ar", "role": "nurse", "type": "refusal", "kind": "permission", "q": "ما البلاغات المفتوحة؟"},
+ {"id": "H8", "lang": "ar", "role": "engineer", "type": "hospital_records", "kind": "records", "expect": ["NKH-001"], "q": "ما أسباب إنذار البطارية في جهاز مراقبة المريض NKH-001 وهل عليه بلاغات؟"},
+ {"id": "H9", "lang": "ar", "role": "engineer", "type": "documents", "kind": "documents", "q": "كيف أتخلص من جهاز طبي قديم حسب الدليل؟"}
+]

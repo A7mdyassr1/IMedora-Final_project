@@ -17,7 +17,8 @@ Rules:
 1. `current_wording` must be copied EXACTLY, character for character, from the Arabic section. Never retype it.
 2. Technical tokens (text in backticks such as `final_query_text`, `REV-07`, `CSV UTF-8`) stay in Latin script,
    unchanged, in your suggestion. The responsibility statement stays in English, verbatim.
-3. Never add a number, a requirement, a permission or an exception that the English section does not state.
+3. Correct language only. Never change a number, code, name, date or the meaning, and never add a notice or warning.
+   Never add a number, a requirement, a permission or an exception that the English section does not state.
 4. Never make or add medical, clinical or device-safety statements. These are reviewer instructions, not
    medical content.
 5. You propose; you never approve, accept or sign off anything, and nothing you write is evidence.

@@ -10,7 +10,7 @@ from pathlib import Path
 import pytest
 
 from ai.models.verification import VerificationOutcome as O
-from ai.quality.rules import POLICY_VERSION, RULES, outcome_of, worst
+from ai.quality.rules import POLICY_VERSION, RULES, outcome_of, reason_of, worst
 
 QUALITY = Path(__file__).resolve().parents[1] / "quality"
 
@@ -104,12 +104,15 @@ def test_the_complete_catalogue_is_pinned_to_its_policy_version():
     assert len(RULES) == 26
 
 
-def test_the_review_notice_wording_is_the_contract_the_backend_repeats():
-    # backend/app/services/ai_client.py UNVERIFIED_NOTICE pins the same text (backend/tests/test_ai_verification_unit.py)
-    from ai.quality.gate import REVIEW_NOTICE
-    assert REVIEW_NOTICE == (
-        "Verification (added automatically): REVIEW REQUIRED - this answer has not been verified: it could not be "
-        "fully checked against IMedora's records and sources. Confirm the details in IMedora before acting on them.")
+def test_every_rule_that_is_not_a_clean_pass_has_a_reason_code():
+    # The apps show their notice from the outcome, and the reason code behind "Details"
+    for rule_id in RULES:
+        code = reason_of([rule_id])
+        assert code is None or code == code.upper(), rule_id
+        if outcome_of([rule_id]) != O.PASS:
+            assert code, rule_id
+    assert reason_of(["QVL-XXX-999"])                                   # an unknown rule is never a silent pass
+    assert reason_of(["QVL-GRD-000"]) == "NO_CHECKABLE_CLAIMS"           # the apps do not call this one verified
 
 
 def test_an_unknown_rule_id_fails_closed():
