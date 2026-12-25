@@ -1,4 +1,4 @@
-"""Read-only safety check of the disposable integration-test database `imedora_integration_test`.
+"""Read-only safety check of the disposable integration-test database `imedora_disposable_test`.
 
 Run before anything touches that database: by setup_test_database.ps1 before and after the migrations,
 and by run_integration_tests.ps1 before pytest (and as all of `-PreflightOnly`).
@@ -13,13 +13,13 @@ unparseable or ambiguous is a refusal.
 
 Checks, in order (the first failure stops it):
   configuration  the URL is PostgreSQL on a loopback host with an explicit port, no query parameters,
-                 database AND user exactly `imedora_integration_test` (`imedora` and `imedora_test` are
+                 database AND user exactly `imedora_disposable_test` (`imedora` and `imedora_test` are
                  refused by name); no libpq variable that could redirect the connection (PGSERVICE,
                  PGSERVICEFILE, PGHOSTADDR, PGOPTIONS); the development DATABASE_URL (root .env, and
                  the process when --env is TEST_DATABASE_URL) is valid and names another database;
                  the root .env does not define TEST_DATABASE_URL (two sources would be ambiguous)
   connection     inside a READ ONLY transaction (rolled back): current_database(), current_user and
-                 session_user are `imedora_integration_test`; the server address is loopback; the
+                 session_user are `imedora_disposable_test`; the server address is loopback; the
                  database's owner is that role; the role can log in, is not superuser and has no
                  CREATEDB, CREATEROLE, REPLICATION or BYPASSRLS, and is a member of no other role
   state          --expect fresh: no table, view or sequence outside the system schemas, no schema but
@@ -38,8 +38,8 @@ from pathlib import Path
 from typing import Mapping
 from urllib.parse import quote
 
-APPROVED_DATABASE = "imedora_integration_test"
-APPROVED_ROLE = "imedora_integration_test"
+APPROVED_DATABASE = "imedora_disposable_test"
+APPROVED_ROLE = "imedora_disposable_test"
 FORBIDDEN_DATABASES = frozenset({"imedora", "imedora_test"})
 LOOPBACK_HOSTS = frozenset({"localhost", "127.0.0.1", "::1"})
 REDIRECTING_LIBPQ_VARIABLES = ("PGSERVICE", "PGSERVICEFILE", "PGHOSTADDR", "PGOPTIONS")
@@ -242,7 +242,7 @@ def run(target: str, expect: str, environ: Mapping[str, str]) -> None:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Read-only safety check of imedora_integration_test.")
+    parser = argparse.ArgumentParser(description="Read-only safety check of imedora_disposable_test.")
     parser.add_argument("--env", required=True, choices=TARGETS)
     parser.add_argument("--expect", required=True, choices=("fresh", "migrated"))
     args = parser.parse_args(argv)

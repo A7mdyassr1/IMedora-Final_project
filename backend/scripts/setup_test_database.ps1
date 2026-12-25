@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-    Create the DISPOSABLE PostgreSQL database `imedora_integration_test`, owned by its own least-privilege role of
+    Create the DISPOSABLE PostgreSQL database `imedora_disposable_test`, owned by its own least-privilege role of
     the same name, migrate it, and keep its connection URL DPAPI-encrypted for run_integration_tests.ps1.
 
 .DESCRIPTION
@@ -12,7 +12,7 @@
       2. Generates a random password (32 bytes from the OS CSPRNG, hex) and turns it into a SCRAM-SHA-256
          verifier (scram_verifier.py reads it from stdin). Only the verifier ever reaches PostgreSQL.
       3. Stores the connection URL (user and password URL-encoded) DPAPI-encrypted for the CURRENT WINDOWS USER
-         at %LOCALAPPDATA%\imedora\secrets\integration-test-db.clixml, and checks that it decrypts back exactly.
+         at %LOCALAPPDATA%\imedora\secrets\disposable-test-db.clixml, and checks that it decrypts back exactly.
       4. One psql session as the administrator. Its password is asked for once, by this script (hidden input,
          Read-Host -AsSecureString), before anything is generated or stored; it reaches that one psql process
          through PGPASSWORD, which is removed again in `finally`, and psql runs with -w (never prompts). The SQL
@@ -68,12 +68,12 @@ function Invoke-PsqlAsAdmin([string]$Sql, [System.Security.SecureString]$AdminPa
     }
 }
 
-$Name = "imedora_integration_test"   # the database AND its role; fixed on purpose (the tests accept only this)
+$Name = "imedora_disposable_test"   # the database AND its role; fixed on purpose (the tests accept only this)
 $RepoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
 $Backend = Join-Path $RepoRoot "backend"
 if (-not $env:LOCALAPPDATA) { throw "LOCALAPPDATA is not set; cannot place the encrypted store." }
 $SecretDir = Join-Path $env:LOCALAPPDATA "imedora\secrets"
-$SecretFile = Join-Path $SecretDir "integration-test-db.clixml"
+$SecretFile = Join-Path $SecretDir "disposable-test-db.clixml"
 
 # 1. Preconditions - nothing has been changed yet.
 if (Test-Path -LiteralPath $SecretFile) {

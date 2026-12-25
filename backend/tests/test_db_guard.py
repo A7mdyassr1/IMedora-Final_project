@@ -1,4 +1,4 @@
-"""The test-database guard (tests/db_guard.py): exactly `imedora_integration_test`, PostgreSQL, never the dev
+"""The test-database guard (tests/db_guard.py): exactly `imedora_disposable_test`, PostgreSQL, never the dev
 database, no query parameters; messages never quote the URL. No database needed."""
 import pytest
 
@@ -18,15 +18,15 @@ def url(database: str, scheme: str = "postgresql+psycopg2", query: str = "") -> 
 
 
 def test_the_approved_name_is_the_new_disposable_database():
-    assert APPROVED_TEST_DATABASE == "imedora_integration_test"
+    assert APPROVED_TEST_DATABASE == "imedora_disposable_test"
     assert {"imedora", "imedora_test"} <= FORBIDDEN_TEST_DATABASES
     assert APPROVED_TEST_DATABASE not in FORBIDDEN_TEST_DATABASES
 
 
 @pytest.mark.parametrize("scheme", ["postgresql", "postgresql+psycopg2"])
 def test_accepts_the_approved_database(scheme):
-    check_test_database_url(url("imedora_integration_test", scheme), DEV)
-    check_test_database_url(url("imedora_integration_test", scheme), None)
+    check_test_database_url(url("imedora_disposable_test", scheme), DEV)
+    check_test_database_url(url("imedora_disposable_test", scheme), None)
 
 
 @pytest.mark.parametrize("database", ["imedora", "imedora_test"])
@@ -36,36 +36,36 @@ def test_refuses_the_development_and_the_preserved_database_by_name(database):
 
 
 @pytest.mark.parametrize("database", [
-    "imedora_seedtest", "postgres", "template1", "IMEDORA_INTEGRATION_TEST", "imedora_integration_test_x",
+    "imedora_seedtest", "postgres", "template1", "IMEDORA_DISPOSABLE_TEST", "imedora_disposable_test_x",
     "imedora_integration", "",
 ])
 def test_refuses_every_other_database(database):
-    with pytest.raises(UnsafeTestDatabase, match="expected PostgreSQL database 'imedora_integration_test'"):
+    with pytest.raises(UnsafeTestDatabase, match="expected PostgreSQL database 'imedora_disposable_test'"):
         check_test_database_url(url(database), DEV)
 
 
 def test_refuses_other_backends_even_with_the_approved_name():
     with pytest.raises(UnsafeTestDatabase):
-        check_test_database_url("sqlite:///imedora_integration_test", None)
+        check_test_database_url("sqlite:///imedora_disposable_test", None)
     with pytest.raises(UnsafeTestDatabase):
-        check_test_database_url(url("imedora_integration_test", "mysql+pymysql"), None)
+        check_test_database_url(url("imedora_disposable_test", "mysql+pymysql"), None)
 
 
 @pytest.mark.parametrize("query", ["?dbname=imedora", "?host=db.example", "?options=-csearch_path%3Dx"])
 def test_refuses_query_parameters_that_could_redirect_psycopg2(query):
     with pytest.raises(UnsafeTestDatabase, match="query parameters"):
-        check_test_database_url(url("imedora_integration_test", query=query), DEV)
+        check_test_database_url(url("imedora_disposable_test", query=query), DEV)
 
 
 def test_refuses_a_development_database_with_the_same_name():
-    same = f"postgresql+psycopg2://dev:{SECRET}@localhost:5432/imedora_integration_test"
+    same = f"postgresql+psycopg2://dev:{SECRET}@localhost:5432/imedora_disposable_test"
     with pytest.raises(UnsafeTestDatabase, match="different from the development database"):
-        check_test_database_url(url("imedora_integration_test"), same)
+        check_test_database_url(url("imedora_disposable_test"), same)
 
 
 @pytest.mark.parametrize("bad_test, bad_dev", [
     (f"not a url {SECRET}", None),
-    (url("imedora_integration_test"), f"::{SECRET}::"),
+    (url("imedora_disposable_test"), f"::{SECRET}::"),
     (url("imedora_test"), DEV),
     (url("other"), DEV),
 ])

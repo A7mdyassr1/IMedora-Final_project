@@ -1,13 +1,13 @@
 <#
 .SYNOPSIS
-    Remove ONLY the disposable `imedora_integration_test` database and its role, after an explicit typed
+    Remove ONLY the disposable `imedora_disposable_test` database and its role, after an explicit typed
     confirmation. Never run automatically; never touches `imedora`, `imedora_test` or anything else.
 
 .DESCRIPTION
     Run it yourself, in your own PowerShell window, from the repository root:
         powershell -ExecutionPolicy Bypass -File backend\scripts\cleanup_test_database.ps1
 
-    1. Validates the fixed target name (exactly `imedora_integration_test`; `imedora`, `imedora_test`, `postgres`,
+    1. Validates the fixed target name (exactly `imedora_disposable_test`; `imedora`, `imedora_test`, `postgres`,
        `template0` and `template1` are refused) and asks you to type it exactly.
     2. One psql session as the administrator. Its password is asked for by this script (hidden input,
        Read-Host -AsSecureString) and reaches that one psql process through PGPASSWORD, removed again in
@@ -15,10 +15,10 @@
        stops, changing nothing, if: neither the database nor the role exists; the database is owned by any other
        role; the role has a privilege setup never grants (SUPERUSER, CREATEDB, CREATEROLE, REPLICATION,
        BYPASSRLS); or the role owns or holds privileges on objects in any OTHER database.
-    3. DROP DATABASE imedora_integration_test (fails, changing nothing, while anyone is connected), then
-       DROP ROLE imedora_integration_test. Each only if it exists (a half-finished setup can be removed too).
+    3. DROP DATABASE imedora_disposable_test (fails, changing nothing, while anyone is connected), then
+       DROP ROLE imedora_disposable_test. Each only if it exists (a half-finished setup can be removed too).
     4. Asks separately whether to delete the encrypted connection store
-       (%LOCALAPPDATA%\imedora\secrets\integration-test-db.clixml).
+       (%LOCALAPPDATA%\imedora\secrets\disposable-test-db.clixml).
 #>
 [CmdletBinding()]
 param(
@@ -59,12 +59,12 @@ function Invoke-PsqlAsAdmin([string]$Sql, [System.Security.SecureString]$AdminPa
     }
 }
 
-$Name = "imedora_integration_test"
+$Name = "imedora_disposable_test"
 $Forbidden = @("imedora", "imedora_test", "postgres", "template0", "template1")
-if ($Name -cne "imedora_integration_test" -or ($Forbidden -contains $Name) -or $Name -cnotmatch '^[a-z_][a-z0-9_]*$') {
+if ($Name -cne "imedora_disposable_test" -or ($Forbidden -contains $Name) -or $Name -cnotmatch '^[a-z_][a-z0-9_]*$') {
     throw "Refusing: unexpected target name."
 }
-$SecretFile = if ($env:LOCALAPPDATA) { Join-Path $env:LOCALAPPDATA "imedora\secrets\integration-test-db.clixml" } else { $null }
+$SecretFile = if ($env:LOCALAPPDATA) { Join-Path $env:LOCALAPPDATA "imedora\secrets\disposable-test-db.clixml" } else { $null }
 if (-not $PsqlPath) {
     $found = Get-ChildItem "C:\Program Files\PostgreSQL\*\bin\psql.exe" -ErrorAction SilentlyContinue |
         Sort-Object FullName -Descending | Select-Object -First 1

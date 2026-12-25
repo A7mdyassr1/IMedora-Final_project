@@ -11,7 +11,7 @@ forced BEFORE the app is imported:
 
 B1 tests only run SELECTs, but later phases will write data, so
 TEST_DATABASE_URL must point at the disposable database
-imedora_integration_test - the only one accepted (tests/db_guard.py), never
+imedora_disposable_test - the only one accepted (tests/db_guard.py), never
 your dev data. Create it with backend/scripts/setup_test_database.ps1 and
 run the tests with backend/scripts/run_integration_tests.ps1.
 
@@ -36,7 +36,7 @@ TEST_DATABASE_URL = os.environ.get("TEST_DATABASE_URL")
 DEV_DATABASE_URL = os.environ.get("DATABASE_URL")
 
 if TEST_DATABASE_URL:
-    check_test_database_url(TEST_DATABASE_URL, DEV_DATABASE_URL)  # raises unless imedora_integration_test
+    check_test_database_url(TEST_DATABASE_URL, DEV_DATABASE_URL)  # raises unless imedora_disposable_test
 os.environ["DATABASE_URL"] = TEST_DATABASE_URL or f"postgresql+psycopg2://test:test@127.0.0.1:1/{APPROVED_TEST_DATABASE}"
 os.environ["APP_ENV"] = "test"
 os.environ["JWT_SECRET_KEY"] = "test-only-secret-key-not-used-anywhere-else-0123456789"

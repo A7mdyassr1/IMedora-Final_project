@@ -1,7 +1,7 @@
-# Disposable PostgreSQL test database (`imedora_integration_test`)
+# Disposable PostgreSQL test database (`imedora_disposable_test`)
 
 The backend's PostgreSQL integration tests run only when `TEST_DATABASE_URL` points at the database named exactly
-`imedora_integration_test`. `backend/tests/conftest.py` (through `backend/tests/db_guard.py`) refuses any other
+`imedora_disposable_test`. `backend/tests/conftest.py` (through `backend/tests/db_guard.py`) refuses any other
 name, refuses `imedora` (development) and `imedora_test` by name, refuses URL query parameters, and refuses the
 development database. The tests create and delete their own rows.
 
@@ -37,7 +37,7 @@ The script:
    (`scram_verifier.py` reads the password from stdin). Only the verifier ever reaches PostgreSQL, so even a failed
    statement written to the server log shows no password;
 3. builds the connection URL (user and password URL-encoded) and stores it **DPAPI-encrypted for the current Windows
-   user** at `%LOCALAPPDATA%\imedora\secrets\integration-test-db.clixml`, then checks that it decrypts back exactly;
+   user** at `%LOCALAPPDATA%\imedora\secrets\disposable-test-db.clixml`, then checks that it decrypts back exactly;
 4. opens one `psql` session as `postgres`. The script asks for the `postgres` password **once, at the start**, with
    PowerShell's hidden prompt (`Read-Host -AsSecureString`): psql's own console prompt reads an empty line on a
    machine whose code page is UTF-8 system-wide and fails with `fe_sendauth: no password supplied`. The password
@@ -45,9 +45,9 @@ The script:
    `finally` on every exit path; psql runs with `-w`, so it never prompts. A `PGPASSWORD` already set in the window
    is refused. The password is never printed, stored or put on a command line. The SQL goes through stdin. The
    session turns statement logging off for itself, stops if the role or the database
-   `imedora_integration_test` already exists, then creates
-   - the role `imedora_integration_test`: `LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOREPLICATION NOBYPASSRLS`,
-   - the database `imedora_integration_test`, owned by that role, from `template0`, `UTF8`,
+   `imedora_disposable_test` already exists, then creates
+   - the role `imedora_disposable_test`: `LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOREPLICATION NOBYPASSRLS`,
+   - the database `imedora_disposable_test`, owned by that role, from `template0`, `UTF8`,
    - and revokes the `PUBLIC` privileges on the database, so no other role (`imedora_test` included) can connect;
 5. runs `integration_db_check.py --expect fresh` (read-only), then `alembic upgrade head` with `DATABASE_URL` set for
    the script's own process only, then `integration_db_check.py --expect migrated`.
@@ -76,13 +76,13 @@ The runner
 ### What the safety check verifies (`integration_db_check.py`)
 
 Configuration, before connecting: PostgreSQL URL on a loopback host with an explicit port and no query parameters;
-database **and** user exactly `imedora_integration_test` (`imedora`, `imedora_test` refused by name); no `PGSERVICE`,
+database **and** user exactly `imedora_disposable_test` (`imedora`, `imedora_test` refused by name); no `PGSERVICE`,
 `PGSERVICEFILE`, `PGHOSTADDR` or `PGOPTIONS` (they could redirect the connection); the development `DATABASE_URL`
 (root `.env`, and the process for the runner) parses and names another database; the root `.env` does not define
 `TEST_DATABASE_URL`.
 
 After connecting (read-only): `current_database()`, `current_user`, `session_user` and the database owner are all
-`imedora_integration_test`; the server address is loopback; the role can log in, has no `SUPERUSER`, `CREATEDB`,
+`imedora_disposable_test`; the server address is loopback; the role can log in, has no `SUPERUSER`, `CREATEDB`,
 `CREATEROLE`, `REPLICATION` or `BYPASSRLS` and belongs to no other role; no schema besides `public`; and the state is
 as expected: empty (`fresh`) or `alembic_version` exactly equal to the single head of `database/migrations`
 (`migrated`). Anything missing, unparseable or unexpected is a refusal (exit 1). Output is names, booleans and counts
@@ -107,7 +107,7 @@ not part of this: they have no database-name guard and use `DATABASE_URL`.
 powershell -ExecutionPolicy Bypass -File backend\scripts\cleanup_test_database.ps1
 ```
 
-It asks you to type `imedora_integration_test` exactly, then in one `psql` session as `postgres` stops, changing
+It asks you to type `imedora_disposable_test` exactly, then in one `psql` session as `postgres` stops, changing
 nothing, if neither object exists, if the database is owned by another role, if the role has a privilege the setup
 never grants, or if the role owns or holds privileges on objects in any other database. Then it drops the database
 (this fails while anyone is connected) and the role, each only if it exists, and finally asks whether to delete the

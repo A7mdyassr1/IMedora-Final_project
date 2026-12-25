@@ -17,7 +17,7 @@ from scripts import scram_verifier
 from tests import db_guard
 
 SECRET = "pw-SENTINEL-7d1e"
-GOOD = f"postgresql+psycopg2://imedora_integration_test:{SECRET}@localhost:5432/imedora_integration_test"
+GOOD = f"postgresql+psycopg2://imedora_disposable_test:{SECRET}@localhost:5432/imedora_disposable_test"
 DEV = "postgresql+psycopg2://imedora:devpw@localhost:5432/imedora"
 HEAD = "0012_stock_ledger"  # the newest migration: update it with every new one
 
@@ -33,8 +33,8 @@ def configure(target="TEST_DATABASE_URL", value=GOOD, root=None, **extra):
 
 def facts(**overrides):
     base = dict(
-        database="imedora_integration_test", current_role="imedora_integration_test",
-        session_role="imedora_integration_test", database_owner="imedora_integration_test",
+        database="imedora_disposable_test", current_role="imedora_disposable_test",
+        session_role="imedora_disposable_test", database_owner="imedora_disposable_test",
         server_addr="127.0.0.1", rolcanlogin=True, rolsuper=False, rolcreatedb=False, rolcreaterole=False,
         rolreplication=False, rolbypassrls=False, memberships=0, extra_schemas=0, relations=20,
         has_alembic_version=True, versions=[HEAD],
@@ -46,7 +46,7 @@ def facts(**overrides):
 # ---- constants agree with the pytest guard ----------------------------------------------------------------
 
 def test_the_check_and_the_pytest_guard_approve_and_forbid_the_same_names():
-    assert chk.APPROVED_DATABASE == chk.APPROVED_ROLE == db_guard.APPROVED_TEST_DATABASE == "imedora_integration_test"
+    assert chk.APPROVED_DATABASE == chk.APPROVED_ROLE == db_guard.APPROVED_TEST_DATABASE == "imedora_disposable_test"
     assert chk.FORBIDDEN_DATABASES == db_guard.FORBIDDEN_TEST_DATABASES == {"imedora", "imedora_test"}
 
 
@@ -59,7 +59,7 @@ def test_the_repository_has_exactly_one_migration_head():
 @pytest.mark.parametrize("target", ["TEST_DATABASE_URL", "DATABASE_URL"])
 def test_accepts_the_approved_configuration(target):
     url = configure(target)
-    assert (url.database, url.username, url.host, url.port) == ("imedora_integration_test",) * 2 + ("localhost", 5432)
+    assert (url.database, url.username, url.host, url.port) == ("imedora_disposable_test",) * 2 + ("localhost", 5432)
 
 
 @pytest.mark.parametrize("host", ["127.0.0.1", "[::1]"])
@@ -74,9 +74,9 @@ def test_accepts_loopback_addresses(host):
     (with_db("imedora"), "never used for tests"),
     (with_db("imedora_test"), "never used for tests"),
     (with_db("imedora_seedtest"), "must name the database"),
-    (with_db("IMEDORA_INTEGRATION_TEST"), "must name the database"),
+    (with_db("IMEDORA_DISPOSABLE_TEST"), "must name the database"),
     (GOOD.replace("postgresql+psycopg2", "sqlite", 1), "not a PostgreSQL URL"),
-    (GOOD.replace("//imedora_integration_test:", "//postgres:"), "must connect as the role"),
+    (GOOD.replace("//imedora_disposable_test:", "//postgres:"), "must connect as the role"),
     (GOOD.replace(f":{SECRET}@", "@"), "has no password"),
     (GOOD.replace("@localhost:", "@db.example:"), "loopback host"),
     (GOOD.replace(":5432/", "/"), "port explicitly"),
@@ -237,10 +237,10 @@ def test_the_catalog_query_runs_in_a_read_only_transaction():
 @pytest.mark.parametrize("password", ["0123abcdef" * 6, "p@ss:w/rd?#[]%&=+ ;'\"\\~-._!$*()", "äöü€"])
 def test_percent_encoded_passwords_round_trip_through_the_url(password):
     # EscapeDataString leaves exactly RFC 3986 unreserved characters as they are, like quote(safe="")
-    url = make_url(f"postgresql+psycopg2://imedora_integration_test:{quote(password, safe='')}"
-                   f"@localhost:5432/imedora_integration_test")
+    url = make_url(f"postgresql+psycopg2://imedora_disposable_test:{quote(password, safe='')}"
+                   f"@localhost:5432/imedora_disposable_test")
     assert url.password == password
-    assert (url.database, url.host, url.port) == ("imedora_integration_test", "localhost", 5432)
+    assert (url.database, url.host, url.port) == ("imedora_disposable_test", "localhost", 5432)
 
 
 # ---- SCRAM verifier --------------------------------------------------------------------------------------------

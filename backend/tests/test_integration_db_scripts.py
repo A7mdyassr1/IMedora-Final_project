@@ -1,5 +1,5 @@
 """Static checks of the PowerShell scripts for the disposable integration-test database (no PowerShell, no
-database): they only ever create, drop or alter `imedora_integration_test`, keep secrets off command lines,
+database): they only ever create, drop or alter `imedora_disposable_test`, keep secrets off command lines,
 out of files and out of the output, and the runner always cleans up and keeps pytest's exit code."""
 import re
 from pathlib import Path
@@ -16,14 +16,14 @@ DDL = re.compile(r"\b(CREATE|DROP|ALTER)\s+(ROLE|DATABASE|USER)\s+(?:WITH\s+)?(\
 
 @pytest.mark.parametrize("name", ["setup", "cleanup"])
 def test_the_target_is_fixed_to_the_disposable_database(name):
-    assert '$Name = "imedora_integration_test"' in ALL[name]
+    assert '$Name = "imedora_disposable_test"' in ALL[name]
 
 
 @pytest.mark.parametrize("name", ["setup", "cleanup"])
 def test_every_create_drop_or_alter_names_only_the_fixed_target(name):
     targets = [m.group(3).rstrip(";.,") for m in DDL.finditer(ALL[name])]
     assert "$Name" in targets, "expected DDL on $Name"
-    assert set(targets) <= {"$Name", "imedora_integration_test"}, targets  # the literal only in the help text
+    assert set(targets) <= {"$Name", "imedora_disposable_test"}, targets  # the literal only in the help text
 
 
 def test_no_script_runs_sql_against_imedora_or_imedora_test():

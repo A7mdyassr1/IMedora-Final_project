@@ -54,7 +54,7 @@ Requires **Python 3.11+** (tested on 3.11, 3.12 and 3.13) and a PostgreSQL datab
    ```
 
    Full suite (Windows, PowerShell, from the repo root): the PostgreSQL tests run only against the disposable
-   database `imedora_integration_test` (`tests/db_guard.py` refuses every other name, including `imedora` and
+   database `imedora_disposable_test` (`tests/db_guard.py` refuses every other name, including `imedora` and
    `imedora_test`). Create and migrate it once, then run the tests through the runner, which checks the
    database read-only first. Details: [`../docs/database/test-database-setup.md`](../docs/database/test-database-setup.md).
 

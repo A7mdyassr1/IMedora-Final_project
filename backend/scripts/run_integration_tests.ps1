@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-    Run the backend's PostgreSQL integration tests against `imedora_integration_test`, after a read-only safety check.
+    Run the backend's PostgreSQL integration tests against `imedora_disposable_test`, after a read-only safety check.
 
 .DESCRIPTION
         powershell -ExecutionPolicy Bypass -File backend\scripts\run_integration_tests.ps1 -PreflightOnly
@@ -33,7 +33,7 @@ $ErrorActionPreference = "Stop"
 $RepoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
 $Backend = Join-Path $RepoRoot "backend"
 if (-not $env:LOCALAPPDATA) { throw "LOCALAPPDATA is not set; cannot find the encrypted store." }
-$SecretFile = Join-Path $env:LOCALAPPDATA "imedora\secrets\integration-test-db.clixml"
+$SecretFile = Join-Path $env:LOCALAPPDATA "imedora\secrets\disposable-test-db.clixml"
 
 foreach ($scope in "Process", "User", "Machine") {
     if ([Environment]::GetEnvironmentVariable("TEST_DATABASE_URL", $scope)) {

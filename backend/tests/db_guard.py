@@ -1,6 +1,6 @@
 """The one database the PostgreSQL integration tests may use.
 
-Strict on purpose: PostgreSQL only, exactly the database `imedora_integration_test`, never the
+Strict on purpose: PostgreSQL only, exactly the database `imedora_disposable_test`, never the
 development database, and no URL query parameters (with psycopg2 a `?dbname=...` or `?host=...` would
 override the database or host named in the URL). `imedora` (development) and `imedora_test` (an older
 database that is kept, untouched, for its owner) are refused by name as well.
@@ -11,7 +11,7 @@ the ones that need a connection (connected database, role, privileges, migration
 from sqlalchemy.engine import make_url
 from sqlalchemy.exc import ArgumentError
 
-APPROVED_TEST_DATABASE = "imedora_integration_test"
+APPROVED_TEST_DATABASE = "imedora_disposable_test"
 FORBIDDEN_TEST_DATABASES = frozenset({"imedora", "imedora_test"})
 
 
