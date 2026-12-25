@@ -6,12 +6,14 @@ import { useLanguage } from '../../../locales/languageStore'
 interface SuggestedQuestionsPanelProps {
   questions: SuggestedQuestion[]
   disabled?: boolean
+  compact?: boolean
   onSelect: (questionText: string) => void
 }
 
 export default function SuggestedQuestionsPanel({
   questions,
   disabled = false,
+  compact = false,
   onSelect,
 }: SuggestedQuestionsPanelProps) {
   const { text } = useLanguage()
@@ -35,7 +37,7 @@ export default function SuggestedQuestionsPanel({
         )}
       </p>
 
-      <div className="mt-7 grid w-full grid-cols-1 gap-2 text-start sm:grid-cols-2">
+      <div className={`grid w-full grid-cols-1 gap-2 text-start ${compact ? 'mt-4' : 'mt-7 sm:grid-cols-2'}`}>
         {questions.map((item) => (
           <button
             key={item.id}

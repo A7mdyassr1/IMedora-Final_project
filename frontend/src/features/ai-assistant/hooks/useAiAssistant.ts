@@ -12,7 +12,8 @@ import {
 
 const EMPTY_CONVERSATIONS: AssistantConversation[] = []
 
-export function useAiAssistant() {
+/** The chat state. Used once, by AssistantProvider; everything else reads it with useAssistant(). */
+export function useAiAssistant(deviceId?: string) {
   const { user } = useAuth()
   const { language, text } = useLanguage()
 
@@ -48,7 +49,7 @@ export function useAiAssistant() {
   const [reloadTick, setReloadTick] = useState(0)
   const [sending, setSending] = useState(false)
   const [sendError, setSendError] = useState<string | null>(null)
-  const [lastFailedPrompt, setLastFailedPrompt] = useState<string | null>(null)
+  const [lastFailedPrompt, setLastFailedPrompt] = useState<{ question: string; deviceId?: string } | null>(null)
 
   const requestKey = `${caller?.user_id ?? ''}:${caller?.organization_id ?? ''}:${caller?.hospital_id ?? ''}:${caller?.role ?? ''}:${reloadTick}`
   const loading = Boolean(caller && canAccess) && state?.key !== requestKey
@@ -134,7 +135,7 @@ export function useAiAssistant() {
   }, [caller, canAccess, language, sending, requestKey])
 
   const sendMessage = useCallback(
-    async (question: string) => {
+    async (question: string, about: string | undefined = deviceId) => {
       if (!caller || !canAccess || sending) return
       const trimmed = question.trim()
       if (!trimmed) return
@@ -150,7 +151,7 @@ export function useAiAssistant() {
           targetId = created.id
         }
 
-        const { conversation } = await aiAssistantService.sendMessage(targetId, trimmed, caller, language)
+        const { conversation } = await aiAssistantService.sendMessage(targetId, trimmed, caller, language, about)
         setState((prev) => {
           const existing = prev?.key === requestKey ? prev.conversations : []
           const withoutTarget = existing.filter((item) => item.id !== conversation.id)
@@ -167,17 +168,17 @@ export function useAiAssistant() {
             ? reason.message
             : text('تعذر معالجة سؤالك حاليًا. يرجى المحاولة مرة أخرى.', 'Could not process your question right now. Please try again.')
         setSendError(message)
-        setLastFailedPrompt(isDataAccessDisabled(reason) ? null : trimmed) // no Retry button: it cannot help
+        setLastFailedPrompt(isDataAccessDisabled(reason) ? null : { question: trimmed, deviceId: about }) // no Retry button: it cannot help
       } finally {
         setSending(false)
       }
     },
-    [caller, canAccess, sending, activeConversation, language, requestKey, text],
+    [caller, canAccess, sending, activeConversation, deviceId, language, requestKey, text],
   )
 
   const retryLastPrompt = useCallback(async () => {
     if (!lastFailedPrompt) return
-    await sendMessage(lastFailedPrompt)
+    await sendMessage(lastFailedPrompt.question, lastFailedPrompt.deviceId)
   }, [lastFailedPrompt, sendMessage])
 
   const clearActiveConversation = useCallback(async () => {
@@ -226,7 +227,7 @@ export function useAiAssistant() {
     [caller, canAccess, sending, conversations, language, requestKey],
   )
 
-  return {
+  return useMemo(() => ({
     caller,
     canAccess,
     suggestedQuestions,
@@ -244,5 +245,9 @@ export function useAiAssistant() {
     retryLastPrompt,
     clearActiveConversation,
     deleteConversation,
-  }
+  }), [
+    caller, canAccess, suggestedQuestions, conversations, activeConversation, loading, loadError, sending, sendError,
+    lastFailedPrompt, retryLoad, selectConversation, startNewConversation, sendMessage, retryLastPrompt,
+    clearActiveConversation, deleteConversation,
+  ])
 }

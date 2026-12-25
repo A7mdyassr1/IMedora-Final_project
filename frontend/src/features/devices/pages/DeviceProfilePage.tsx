@@ -30,6 +30,7 @@ import { ticketService } from '../../../services/ticket.service'
 import { subscribeDomainEvents } from '../../../services/domainEvents'
 import DeviceImage from '../components/DeviceImage'
 import { useAuth } from '../../auth/context/AuthContext'
+import { useAssistantDevice } from '../../ai-assistant/context/assistantStore'
 import { hasPermission } from '../../../utils/permissions'
 import type { DeviceResponse } from '../../../types/device.types'
 import type { MaintenanceCallerContext, MaintenanceRecordResponse } from '../../../types/maintenance.types'
@@ -124,6 +125,7 @@ function DeviceProfilePage() {
 
   const [deviceResult, setDeviceResult] = useState<{ deviceId: string; device: DeviceResponse | null; error: string | null } | null>(null)
   const device = deviceResult && deviceResult.deviceId === deviceId ? deviceResult.device : null
+  useAssistantDevice(device?.id, device?.name)
   const isLoading = Boolean(deviceId) && (!deviceResult || deviceResult.deviceId !== deviceId)
   const error = deviceResult && deviceResult.deviceId === deviceId ? deviceResult.error : null
   const [archiveError, setArchiveError] = useState('')

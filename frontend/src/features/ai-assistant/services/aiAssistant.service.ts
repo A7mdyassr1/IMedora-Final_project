@@ -1,6 +1,7 @@
 import type { UserRole } from '../../../types/auth.types'
 import type { Language } from '../../../locales/translations'
 import { ApiError, apiSend } from '../../../services/apiClient'
+import { getAccessToken } from '../../../services/session'
 import { canReadMaintenance } from '../../../utils/maintenancePermissions'
 import type {
   AiAssistantService, AssistantConversation, AssistantMessage, AssistantSource, AssistantVerificationOutcome,
@@ -77,19 +78,22 @@ export const aiAssistantService: AiAssistantService = {
     return created
   },
 
-  async sendMessage(conversationId, question, caller, language = 'ar') {
+  async sendMessage(conversationId, question, caller, language = 'ar', deviceId) {
     const conversation = loadConversations(caller.user_id).find((item) => item.id === conversationId) ?? newConversation(language)
     const askedAt = now()
+    const token = getAccessToken()
     let response: ChatResponse
     try {
       response = await apiSend<ChatResponse>('POST', '/ai/chat', {
         question,
+        ...(deviceId ? { device_id: deviceId } : {}),
         history: conversation.messages.slice(-MAX_HISTORY_MESSAGES)
           .map((message) => ({ role: message.role, text: message.content.slice(0, MAX_HISTORY_CHARS) })),
       })
     } catch (reason) {
       throw new Error(describeFailure(reason, language), { cause: reason })
     }
+    if (getAccessToken() !== token) throw new Error('signed out') // nothing of an ended session is stored again
     const reply: AssistantMessage = {
       id: crypto.randomUUID(),
       role: 'assistant',

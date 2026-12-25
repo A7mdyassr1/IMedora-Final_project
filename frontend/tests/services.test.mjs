@@ -150,6 +150,24 @@ test('the assistant sends only question and history, and keeps the check result 
   assert.deepEqual(await assistant.listConversations({ ...caller, user_id: 'someone-else' }), [])
 })
 
+test('a question asked on a device page names that device, and only then', async () => {
+  respond = () => json({ text: 'x', follow_ups: [], source_type: 'general_knowledge', data_available: true, verification: { outcome: 'PASS', checked: true } })
+  await services.aiAssistantService.sendMessage('new', 'one', caller, 'en', 'device-1')
+  await services.aiAssistantService.sendMessage('new', 'two', caller, 'en')
+  assert.equal(JSON.parse(calls[0].body).device_id, 'device-1')
+  assert.equal('device_id' in JSON.parse(calls[1].body), false)
+})
+
+test('an answer that arrives after signing out is not stored', async () => {
+  sessionStorage.setItem('imedora.session.token', 'token-1')
+  respond = () => {
+    sessionStorage.removeItem('imedora.session.token') // the user signs out while the assistant is working
+    return json({ text: 'late', follow_ups: [], source_type: 'general_knowledge', data_available: true, verification: { outcome: 'PASS', checked: true } })
+  }
+  await assert.rejects(services.aiAssistantService.sendMessage('new', 'one', caller, 'en'))
+  assert.equal(sessionStorage.length, 0)
+})
+
 test('an unavailable assistant is an error, never an invented answer', async () => {
   respond = () => json({ error: { code: 'ai_unavailable', message: 'x' } }, 503)
   await assert.rejects(services.aiAssistantService.sendMessage('new', 'one', caller, 'en'), (error) => {

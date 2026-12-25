@@ -56,6 +56,7 @@ export interface AiAssistantService {
     question: string,
     caller: AssistantCallerContext,
     language?: Language,
+    deviceId?: string,
   ): Promise<{ conversation: AssistantConversation; reply: AssistantMessage }>
   clearConversation(
     conversationId: string,
