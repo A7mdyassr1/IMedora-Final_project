@@ -15,6 +15,7 @@ enum NotificationType {
   qaDue('qa_due'),
   contractExpiring('contract_expiring'),
   contractExpired('contract_expired'),
+  partLowStock('part_low_stock'),
   passwordResetRequested('password_reset_requested'),
   other('other');
 

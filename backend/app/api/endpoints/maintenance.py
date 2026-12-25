@@ -17,6 +17,7 @@ from app.core.database import get_db
 from app.models.user import User
 from app.repositories.maintenance_repository import RecordFilters, ScheduleFilters
 from app.schemas.common import Page
+from app.schemas.contract import sees_prices
 from app.schemas.maintenance import (
     MaintenanceRecordCreate, MaintenanceRecordResponse, MaintenanceRecordUpdate, MaintenanceScheduleCreate,
     MaintenanceScheduleResponse, MaintenanceScheduleUpdate, MaintenanceTypeCreate, MaintenanceTypeResponse,
@@ -27,8 +28,12 @@ from app.services.maintenance_service import MaintenanceService
 router = APIRouter(tags=["maintenance"])
 
 
-def _records(items, total, p: Pagination) -> Page[MaintenanceRecordResponse]:
-    return Page[MaintenanceRecordResponse](items=[MaintenanceRecordResponse.build(r) for r in items], total=total,
+def _record(user: User, r) -> MaintenanceRecordResponse:
+    return MaintenanceRecordResponse.build(r, sees_prices(scope_for(user)))
+
+
+def _records(user: User, items, total, p: Pagination) -> Page[MaintenanceRecordResponse]:
+    return Page[MaintenanceRecordResponse](items=[_record(user, r) for r in items], total=total,
                                            page=p.page, page_size=p.page_size)
 
 
@@ -66,7 +71,7 @@ def create_type(body: MaintenanceTypeCreate, user: User = AdminOnly, db: Session
     ),
 )
 def create_record(body: MaintenanceRecordCreate, user: User = CurrentUser, db: Session = Depends(get_db)):
-    return MaintenanceRecordResponse.build(MaintenanceService(db).create_record(scope_for(user), body))
+    return _record(user, MaintenanceService(db).create_record(scope_for(user), body))
 
 
 @router.get("/maintenance-records", response_model=Page[MaintenanceRecordResponse], summary="List maintenance records")
@@ -93,12 +98,12 @@ def list_records(
                       schedule_id=schedule_id, contract_id=contract_id, company_id=company_id,
                       performed_from=performed_from, performed_to=performed_to)
     items, total = MaintenanceService(db).list_records(scope_for(user), f, sort, order == "desc", p.page, p.page_size)
-    return _records(items, total, p)
+    return _records(user, items, total, p)
 
 
 @router.get("/maintenance-records/{record_id}", response_model=MaintenanceRecordResponse, summary="Get a maintenance record")
 def get_record(record_id: uuid.UUID, user: User = CurrentUser, db: Session = Depends(get_db)):
-    return MaintenanceRecordResponse.build(MaintenanceService(db).get_record(scope_for(user), record_id))
+    return _record(user, MaintenanceService(db).get_record(scope_for(user), record_id))
 
 
 @router.patch(
@@ -106,7 +111,7 @@ def get_record(record_id: uuid.UUID, user: User = CurrentUser, db: Session = Dep
     description="Engineers (own hospital) and administrators. Description, and the work date unless the record belongs to a schedule. Records are never deleted.",
 )
 def update_record(record_id: uuid.UUID, body: MaintenanceRecordUpdate, user: User = CurrentUser, db: Session = Depends(get_db)):
-    return MaintenanceRecordResponse.build(MaintenanceService(db).update_record(scope_for(user), record_id, body))
+    return _record(user, MaintenanceService(db).update_record(scope_for(user), record_id, body))
 
 
 # ---- parts used on a record (B5 CP2) -----------------------------------------------------------------
@@ -118,7 +123,7 @@ def update_record(record_id: uuid.UUID, body: MaintenanceRecordUpdate, user: Use
                 "part, 409 `insufficient_stock` if not enough is on hand.",
 )
 def add_record_part(record_id: uuid.UUID, body: PartUse, user: User = CurrentUser, db: Session = Depends(get_db)):
-    return MaintenanceRecordResponse.build(MaintenanceService(db).add_part(scope_for(user), record_id, body))
+    return _record(user, MaintenanceService(db).add_part(scope_for(user), record_id, body))
 
 
 @router.patch(
@@ -128,7 +133,7 @@ def add_record_part(record_id: uuid.UUID, body: PartUse, user: User = CurrentUse
 )
 def change_record_part(record_id: uuid.UUID, part_id: uuid.UUID, body: PartUseUpdate, user: User = CurrentUser,
                        db: Session = Depends(get_db)):
-    return MaintenanceRecordResponse.build(
+    return _record(user, 
         MaintenanceService(db).change_part(scope_for(user), record_id, part_id, body.quantity))
 
 
@@ -138,7 +143,7 @@ def change_record_part(record_id: uuid.UUID, part_id: uuid.UUID, body: PartUseUp
     description="Its quantity goes back to the hospital's stock. The change is kept in the stock history and audit log.",
 )
 def remove_record_part(record_id: uuid.UUID, part_id: uuid.UUID, user: User = CurrentUser, db: Session = Depends(get_db)):
-    return MaintenanceRecordResponse.build(MaintenanceService(db).remove_part(scope_for(user), record_id, part_id))
+    return _record(user, MaintenanceService(db).remove_part(scope_for(user), record_id, part_id))
 
 
 @router.get("/devices/{device_id}/maintenance-records", response_model=Page[MaintenanceRecordResponse],
@@ -148,7 +153,7 @@ def device_records(device_id: uuid.UUID, p: Pagination = Depends(pagination_para
     items, total = MaintenanceService(db).device_records(scope_for(user), device_id,
                                                          RecordFilters(maintenance_type_id=maintenance_type_id),
                                                          "performed_at", True, p.page, p.page_size)
-    return _records(items, total, p)
+    return _records(user, items, total, p)
 
 
 # ---- schedules ------------------------------------------------------------------------------------

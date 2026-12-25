@@ -69,6 +69,9 @@ def tickets(scene, client):
         # B5: attachments first (they RESTRICT tickets, records, devices and users); their files live in
         # the session's temporary STORAGE_DIR (tests/conftest.py)
         db.execute(text("DELETE FROM attachments WHERE organization_id = ANY(:o)"), {"o": orgs})
+        # the stock ledger points at records and stock rows (RESTRICT): it goes first
+        for table in ("stock_movements", "stock_counts"):
+            db.execute(text(f"DELETE FROM {table} WHERE organization_id = ANY(:o)"), {"o": orgs})
         # B5: parts usage goes with its records (ON DELETE CASCADE; the trigger gives the stock back)
         for table in ("maintenance_records", "maintenance_schedules", "maintenance_tickets"):
             db.execute(text(f"DELETE FROM {table} WHERE organization_id = ANY(:o)"), {"o": orgs})

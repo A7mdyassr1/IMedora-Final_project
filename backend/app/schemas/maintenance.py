@@ -5,12 +5,14 @@ the server cannot be sent. Responses show staff by name (only staff can read mai
 """
 import uuid
 from datetime import date, datetime
+from decimal import Decimal
 from typing import Annotated, List, Optional
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator, model_validator
 
 from app.schemas.contract import CompanyRef
 from app.schemas.part import PartUse, UsedPart
+from app.services.stock_costs import total
 from app.utils.ticket_number import ticket_number
 
 RECORD_DESCRIPTION_MAX = 4000
@@ -120,11 +122,15 @@ class MaintenanceRecordResponse(BaseModel):
     description: str
     performed_at: datetime
     parts: List[UsedPart] = Field(default_factory=list, description="Spare parts used (B5).")
+    parts_cost: Optional[Decimal] = Field(default=None, description="Total of the priced parts; null when hidden or no parts.")
+    parts_without_price: Optional[int] = None
+    prices_hidden: bool = True
     created_at: datetime
     updated_at: datetime
 
     @classmethod
-    def build(cls, r) -> "MaintenanceRecordResponse":
+    def build(cls, r, prices: bool = False) -> "MaintenanceRecordResponse":
+        cost, unpriced = total((mp.quantity, mp.unit_cost) for mp in r.parts_used)
         return cls(
             id=r.id, device=_device(r.device), hospital_id=r.hospital_id,
             maintenance_type=MaintenanceTypeResponse.model_validate(r.maintenance_type),
@@ -134,7 +140,8 @@ class MaintenanceRecordResponse(BaseModel):
             contract=VisitContract.model_validate(r.contract) if r.contract else None,
             company=CompanyRef.model_validate(r.company) if r.company else None, external_technician=r.external_technician,
             description=r.description, performed_at=r.performed_at,
-            parts=[UsedPart.build(mp) for mp in r.parts_used], created_at=r.created_at, updated_at=r.updated_at,
+            parts=[UsedPart.build(mp, prices) for mp in r.parts_used], prices_hidden=not prices,
+            parts_cost=cost if prices and r.parts_used else None, parts_without_price=unpriced if prices else None, created_at=r.created_at, updated_at=r.updated_at,
         )
 
 

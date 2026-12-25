@@ -29,7 +29,7 @@ MAX_SIDE = 1000  # pixels
 _MIME = {".png": "image/png", ".jpg": "image/jpeg"}
 
 
-def _scaled(image: CleanImage) -> bytes:
+def scaled(image: CleanImage) -> bytes:
     if max(image.width, image.height) <= MAX_SIDE:
         return image.content
     img = Image.open(io.BytesIO(image.content))
@@ -77,7 +77,7 @@ class LogoService:
             image = sanitize(data)
         except InvalidImage as exc:
             raise UnsupportedFileError(str(exc)) from None
-        key = self.storage.save(_scaled(image), image.extension)
+        key = self.storage.save(scaled(image), image.extension)
         try:
             return self._change(actor, owner, f"{self.storage.scheme}:{key}")
         except BaseException:

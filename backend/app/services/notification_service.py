@@ -81,6 +81,7 @@ MAINTENANCE_DUE = "maintenance_due"        # B13
 QA_DUE = "qa_due"                          # B13
 CONTRACT_EXPIRING = "contract_expiring"
 CONTRACT_EXPIRED = "contract_expired"
+PART_LOW_STOCK = "part_low_stock"
 TYPES = (TICKET_CREATED, TICKET_ASSIGNED, TICKET_STATUS_CHANGED, TICKET_RESOLVED, DEVICE_ALERT)
 
 BIOMEDICAL_TEAM = (Role.BIOMEDICAL_ENGINEER.value, Role.TECHNICIAN.value)
@@ -168,6 +169,14 @@ class Notifier:
                   *self.repo.hospital_staff(contract.organization_id, contract.hospital_id, (Role.BIOMEDICAL_ENGINEER.value,))}
         sent = self.repo.received(kind, body, people)
         return len(self._send(None, contract.organization_id, people - sent, kind, title, body))
+
+    def part_low(self, inv) -> None:
+        """A spare part became low or ran out: the hospital's engineers, once (StockLedger.watch decides when)."""
+        team = self.repo.hospital_staff(inv.organization_id, inv.hospital_id, (Role.BIOMEDICAL_ENGINEER.value,))
+        empty, minimum = inv.quantity_on_hand == 0, inv.reorder_threshold
+        self._send(None, inv.organization_id, team, PART_LOW_STOCK, "Out of stock" if empty else "Low stock",
+                   f"{inv.part.name} ({inv.part.part_number}) at {inv.hospital.name}: {inv.quantity_on_hand} on hand"
+                   + (f", minimum {minimum}." if minimum is not None else "."))
 
     # ---- tickets ----------------------------------------------------------------------------------------
     def ticket_created(self, actor_id: uuid.UUID, ticket: MaintenanceTicket) -> None:

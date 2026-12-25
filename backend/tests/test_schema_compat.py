@@ -29,13 +29,16 @@ EXPECTED_MAPPED = sorted([
     # maintenance companies
     "maintenance_companies", "maintenance_contracts", "contract_devices", "contract_amendments", "contract_protocol_templates",
     "issued_reports",
+    # inventory
+    "part_device_models", "part_photos", "stock_counts", "stock_count_lines", "stock_movements",
 ])
 B4_TABLES = ["maintenance_records", "maintenance_schedules", "maintenance_tickets", "maintenance_types", "ticket_assignments",
              # B5: the same exact-name checks for the new mirrors
              "maintenance_parts", "part_inventory", "parts", "notifications", "attachments",
              # B6
              "qa_records", "risk_assessments",
-             "maintenance_companies", "maintenance_contracts", "contract_devices", "contract_amendments", "contract_protocol_templates", "issued_reports"]
+             "maintenance_companies", "maintenance_contracts", "contract_devices", "contract_amendments", "contract_protocol_templates", "issued_reports",
+             "part_device_models", "part_photos", "stock_counts", "stock_count_lines", "stock_movements"]
 
 
 @pytest.fixture

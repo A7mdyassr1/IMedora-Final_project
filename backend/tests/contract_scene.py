@@ -10,7 +10,7 @@ from app.core.database import get_session_factory
 from tests.world import API
 
 # children first; tables of later migrations are skipped until they exist
-TABLES = ("issued_reports", "attachments", "maintenance_records", "contract_amendments", "contract_devices",
+TABLES = ("issued_reports", "attachments", "stock_movements", "maintenance_records", "contract_amendments", "contract_devices",
           "maintenance_contracts", "contract_protocol_templates", "maintenance_companies")
 
 

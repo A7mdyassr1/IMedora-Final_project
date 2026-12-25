@@ -9,7 +9,7 @@ exactly that:
 
 - CONNECT on the database, USAGE on schema public; no CREATE anywhere, owns nothing;
 - SELECT, INSERT, UPDATE, DELETE on every table of schema public, except:
-  - `audit_logs`: SELECT and INSERT only (no UPDATE, DELETE or TRUNCATE: append-only);
+  - `audit_logs` and `stock_movements`: SELECT and INSERT only (no UPDATE, DELETE or TRUNCATE: append-only);
   - `alembic_version`: SELECT only (the schema version can be read, only the migrations change it);
 - USAGE and SELECT on the sequences of schema public;
 - no superuser, CREATEDB, CREATEROLE, REPLICATION or BYPASSRLS attribute.
@@ -55,7 +55,7 @@ MIN_PASSWORD_LENGTH = 12
 # like would break the URL: only characters that need no escaping in a URL.
 URL_SAFE = re.compile(r"^[A-Za-z0-9._~-]+$")
 SCHEMA = "public"
-APPEND_ONLY = ("audit_logs",)          # SELECT, INSERT
+APPEND_ONLY = ("audit_logs", "stock_movements")  # SELECT, INSERT
 READ_ONLY = ("alembic_version",)        # SELECT
 DML = ("SELECT", "INSERT", "UPDATE", "DELETE")
 

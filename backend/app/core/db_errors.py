@@ -31,7 +31,10 @@ CONSTRAINT_MESSAGES = {
     "uq_contract_hospital_number": "This hospital already has a contract with this number.",
     "uq_contract_device": "This device is already listed in this contract.",
     "uq_attachment_final_protocol": "This contract already has its final protocol.",
+    "uq_part_main_photo": "This part already has a main photo.",
+    "uq_count_line_inventory": "This part is already in the stock count.",
     # check
+    "ck_inventory_target_not_below_minimum": "The target quantity cannot be below the minimum.",
     "ck_contract_end_after_start": "The contract cannot end before it starts.",
     "ck_contract_value_non_negative": "The contract value cannot be negative.",
     "ck_contract_signed_completely": "A signed contract needs the signing date and both signatories.",
@@ -57,6 +60,8 @@ CONSTRAINT_MESSAGES = {
     "device_models_manufacturer_id_fkey": "This manufacturer still has device models.",
     "device_models_device_category_id_fkey": "This category still has device models.",
     "part_inventory_part_id_fkey": "This part is still stocked by a hospital.",
+    "stock_movements_part_id_fkey": "This part has stock movements.",
+    "parts_manufacturer_id_fkey": "This manufacturer still has spare parts.",
     "maintenance_parts_part_id_fkey": "This part has been used in maintenance records.",
     "attachments_ticket_id_fkey": "This ticket still has attachments.",
 }

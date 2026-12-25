@@ -19,7 +19,7 @@ from tests import db_guard
 SECRET = "pw-SENTINEL-7d1e"
 GOOD = f"postgresql+psycopg2://imedora_integration_test:{SECRET}@localhost:5432/imedora_integration_test"
 DEV = "postgresql+psycopg2://imedora:devpw@localhost:5432/imedora"
-HEAD = "0010_issued_reports"  # the newest migration: update it with every new one
+HEAD = "0012_stock_ledger"  # the newest migration: update it with every new one
 
 
 def with_db(name: str) -> str:

@@ -43,7 +43,9 @@ NOTIFICATION_TYPES = {"ticket_created", "ticket_assigned", "ticket_status_change
                       # the reminders of app/services/notification_service.py for technicians and engineers
                       "password_reset_requested", "risk_level_changed", "maintenance_due", "qa_due",
                       # maintenance contracts: reminders for engineers and administrators
-                      "contract_expiring", "contract_expired"}
+                      "contract_expiring", "contract_expired",
+                      # spare parts: for engineers
+                      "part_low_stock"}
 
 # Dart field -> (OpenAPI schema, JSON path, nullable in the API). "a.b" = nested object.
 MOBILE_MODELS = {
