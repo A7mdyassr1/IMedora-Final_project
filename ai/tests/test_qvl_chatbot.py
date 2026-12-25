@@ -56,7 +56,7 @@ def test_a_correct_record_answer_passes_unchanged():
                        "DEV-004 is under maintenance.")
     turn = agent.respond("Status of DEV-004?")
     v = turn.response.verification
-    assert v.outcome == O.PASS and v.checked is True and v.checks_evaluated >= 1 and v.policy_version == "qvl-1.0"
+    assert v.outcome == O.PASS and v.checked is True and v.checks_evaluated >= 1 and v.policy_version == "qvl-1.1"
     assert turn.response.message == "DEV-004 is under maintenance."
 
 

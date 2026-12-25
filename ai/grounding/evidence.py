@@ -26,7 +26,7 @@ from typing import Any, Callable, Dict, FrozenSet, Iterable, List, Mapping, Opti
 from ai.grounding.models import EvidenceConflict, EvidenceItem, EvidenceKind, EvidenceReference
 from ai.grounding.units import canonical, unit_from_field
 from ai.models.agent import ToolErrorCode, ToolResult
-from ai.tools.base import has_data
+from ai.tools.base import has_data, is_placeholder
 
 # (tool name, arguments, result, made by IMedora as a cross-check)
 ExecutedCall = Tuple[str, Mapping[str, Any], ToolResult, bool]
@@ -41,7 +41,8 @@ ENTITY_FIELDS = {"device_id", "device_code", "serial_number", "qr_identifier", "
                  "schedule_id", "assessment_id", "qa_id", "part_id", "part_number"}
 NOT_COMPARED = {"data_as_of", "computed_at", "score", "message", "label", "source_type"}
 SKIP_TOP_LEVEL = {"message", "source_type", "label", "items", "item", "result", "statistics", "filters_applied",
-                  "available_categories"}
+                  "available_categories", "result_scope", "note", "departments_with_devices", "parts_recorded",
+                  "stock_of_recorded_parts"}
 MAX_EXCERPT = 300
 MAX_FLATTEN_DEPTH = 6
 
@@ -143,7 +144,7 @@ def _list_complete(data: Mapping[str, Any], args: Mapping[str, Any], tool: str) 
     items = data.get("items")
     if not isinstance(items, list):
         return None
-    if "query" in tool_parameters().get(tool, frozenset()) or "query" in args:
+    if data.get("result_scope") == "incomplete" or "query" in args or tool == "search_documents":
         return False  # a search answers "what matches these words", never "everything there is"
     limit = args.get("limit")
     if isinstance(limit, int) and not isinstance(limit, bool) and len(items) >= limit:
@@ -188,6 +189,11 @@ class EvidenceCollector:
         status = status_of(result)
         category = self.category_of(tool)
         args = {k: v for k, v in dict(arguments or {}).items() if _scalar(v)} if isinstance(arguments, Mapping) else {}
+        if category not in ("rag", "knowledge"):  # what the lookup really covered, not what the model typed
+            args = {k: v for k, v in args.items() if not is_placeholder(v)}
+            applied = result.data.get("filters_applied") if isinstance(result.data, Mapping) else None
+            if isinstance(applied, Mapping):
+                args.update({k: v for k, v in applied.items() if k in args and _scalar(v)})
         complete = (_list_complete(result.data, args, tool)
                     if result.success and isinstance(result.data, Mapping) else None)
         out.items.append(EvidenceItem(
@@ -247,6 +253,9 @@ class EvidenceCollector:
                             _label_terms(r.get("metric_name"))))
         if isinstance(data.get("statistics"), Mapping):
             records.append((flatten(data["statistics"], "statistics"), {}, _label_terms(tool)))
+        for row in data.get("stock_of_recorded_parts") or []:  # beside an empty low-stock list: records, never counted
+            if isinstance(row, Mapping):
+                records.append((dict(row), {}, []))
         # F1: top-level values that only repeat an argument (within_days, query...) are not evidence
         summary = {k: v for k, v in data.items() if k not in SKIP_TOP_LEVEL and k not in params and _scalar(v)}
         if summary:

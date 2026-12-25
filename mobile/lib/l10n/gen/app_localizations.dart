@@ -2588,6 +2588,18 @@ abstract class AppLocalizations {
   /// **'The assistant is unavailable right now'**
   String get aiUnavailable;
 
+  /// No description provided for @aiDataAccessOffTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'No access to hospital records'**
+  String get aiDataAccessOffTitle;
+
+  /// No description provided for @aiDataAccessOff.
+  ///
+  /// In en, this message translates to:
+  /// **'The assistant has no access to live hospital records, so it cannot answer this. It can still help with general questions and manuals.'**
+  String get aiDataAccessOff;
+
   /// No description provided for @aboutDevice.
   ///
   /// In en, this message translates to:

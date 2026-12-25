@@ -152,6 +152,18 @@ test('the assistant sends only question and history, and keeps the check result 
 
 test('an unavailable assistant is an error, never an invented answer', async () => {
   respond = () => json({ error: { code: 'ai_unavailable', message: 'x' } }, 503)
-  await assert.rejects(services.aiAssistantService.sendMessage('new', 'one', caller, 'en'), /not available right now/)
+  await assert.rejects(services.aiAssistantService.sendMessage('new', 'one', caller, 'en'), (error) => {
+    assert.match(error.message, /not available right now/)
+    assert.equal(services.isDataAccessDisabled(error), false)
+    return true
+  })
+  respond = () => json({ error: { code: 'ai_data_access_disabled', message: 'x' } }, 503)
+  for (const [language, wording] of [['en', /no access to live hospital records/], ['ar', /سجلات المستشفى المباشرة/]]) {
+    await assert.rejects(services.aiAssistantService.sendMessage('new', 'one', caller, language), (error) => {
+      assert.match(error.message, wording)
+      assert.equal(services.isDataAccessDisabled(error), true)
+      return true
+    })
+  }
   assert.deepEqual(await services.aiAssistantService.listConversations(caller), [])
 })

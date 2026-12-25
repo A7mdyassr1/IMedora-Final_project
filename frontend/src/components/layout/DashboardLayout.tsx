@@ -1,10 +1,12 @@
 
 import { useCallback, useEffect, useRef, useState, type SetStateAction } from 'react'
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom'
-import { Sparkles, X, Send } from 'lucide-react'
+import { X, Send } from 'lucide-react'
 
 import { useAuth } from '../../features/auth/context/AuthContext'
+import AssistantRobotIcon from '../../features/ai-assistant/components/AssistantRobotIcon'
 import { canUseAiAssistant } from '../../features/ai-assistant/services/aiAssistant.service'
+import { useAssistantThinking } from '../../features/ai-assistant/services/assistantThinking'
 import Sidebar from '../Sidebar'
 import Header from './Header'
 import { useLanguage } from '../../locales/languageStore'
@@ -14,6 +16,7 @@ function DashboardLayout() {
   const { language, text } = useLanguage()
   const navigate = useNavigate()
   const canUseAssistant = canUseAiAssistant(user?.role)
+  const thinking = useAssistantThinking()
   const [collapsed, setCollapsed] = useState(false)
   const [panelState, setPanelState] = useState({ pathname: '', mobileOpen: false, aiOpen: false })
   const [message, setMessage] = useState('')
@@ -102,10 +105,10 @@ function DashboardLayout() {
           type="button"
           className={`ai-assistant-trigger ${aiOpen ? 'is-open' : ''}`}
           onClick={() => setAiOpen((previous) => !previous)}
-          aria-label={aiOpen ? text('إغلاق مساعد IMedora', 'Close IMedora assistant') : text('فتح مساعد IMedora', 'Open IMedora assistant')}
+          aria-label={aiOpen ? text('إغلاق مساعد IMedora', 'Close IMedora assistant') : text('افتح المساعد الذكي', 'Open the smart assistant')}
           aria-expanded={aiOpen}
         >
-          {aiOpen ? <X size={24} /> : <Sparkles size={24} />}
+          {aiOpen ? <X size={24} /> : <AssistantRobotIcon thinking={thinking} />}
         </button>
       )}
 
@@ -122,7 +125,7 @@ function DashboardLayout() {
           <header className="ai-assistant-header">
             <div className="ai-assistant-identity">
               <span className="ai-assistant-avatar">
-                <Sparkles size={18} />
+                <AssistantRobotIcon className="h-7 w-7" thinking={thinking} />
               </span>
 
               <div>
@@ -144,7 +147,7 @@ function DashboardLayout() {
           <div className="ai-assistant-body">
             <div className="ai-welcome">
               <span className="ai-welcome-icon">
-                <Sparkles size={24} />
+                <AssistantRobotIcon className="h-9 w-9" thinking={thinking} />
               </span>
 
               <h3>{text('أهلاً بك في مساعد IMedora', 'Welcome to the IMedora assistant')}</h3>

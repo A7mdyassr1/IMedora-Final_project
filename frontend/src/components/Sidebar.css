@@ -1411,8 +1411,7 @@ html[data-language="en"] .sidebar-sub-link.active {
   display: grid;
   place-items: center;
   border-radius: 16px;
-  color: light-dark(#0e7560, #5bd6c4);
-  background: light-dark(#e8f8f6, #1f4c50);
+  background: #117d64;
 }
 
 .ai-welcome h3 {

@@ -40,7 +40,7 @@ class AgentRegistry:
     def validate_tools(self, tools: ToolRegistry) -> None:
         """Every tool an agent may use must exist - a typo must not silently become 'no tools'."""
         for spec in self._specs.values():
-            missing = sorted(t for t in spec.permitted_tools if not tools.has(t))
+            missing = sorted(t for t in spec.permitted_tools if not tools.has(t) and t not in tools.unsupported)
             if missing:
                 raise ValueError(f"Agent {spec.name} lists unknown tools: {missing}")
 

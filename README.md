@@ -55,7 +55,7 @@ Full contract: [docs/api/ai-service-contract.md](docs/api/ai-service-contract.md
 
 ### AI answer verification (QVL v1.0)
 
-The Quality & Verification Layer (`ai/quality/`, policy `qvl-1.0`) gives every chatbot reply one deterministic
+The Quality & Verification Layer (`ai/quality/`, policy `qvl-1.1`) gives every chatbot reply one deterministic
 outcome, decided in code without any extra model call. The approved catalogue has **24 stable rules**: 7 force
 `BLOCK`, 15 force `REVIEW_REQUIRED` and 2 force `PASS`. The worst rule that applies decides the outcome.
 

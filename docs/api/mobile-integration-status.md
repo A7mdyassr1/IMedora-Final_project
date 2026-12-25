@@ -81,6 +81,7 @@ Document titles are not returned. `source_type: rag_document` is the only sign t
 | 403 `department_required` | "Ask your administrator to assign you a department" (only for chats opened from a device). |
 | 404 | The device is not visible to this user: "Device not found". |
 | 422 | A bug in the app (limits above). Show `error.message`. Do not retry. |
+| 503 `ai_data_access_disabled` | The assistant works but has no access to live hospital records. Say so, without **Try again**; general and manual questions still work. |
 | 502 `ai_bad_response` / 503 `ai_unavailable` / no response / client timeout | Show `error.message` (or "The assistant is not available right now") with **Try again**. Retry only when the user taps; never auto-retry in a loop. |
 
 When you report a failure, include the `X-Request-ID` header.

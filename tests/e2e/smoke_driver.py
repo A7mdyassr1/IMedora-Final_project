@@ -151,7 +151,7 @@ def run(w: dict, backend: str, ai: str, log: Path) -> None:
         verification = body.get("verification") if isinstance(body.get("verification"), dict) else {}
         check("QVL v1: the answer carries the AI service's verification (not the backend's missing-fallback)",
               verification.get("outcome") in ("PASS", "REVIEW_REQUIRED", "BLOCK")
-              and verification.get("policy_version") == "qvl-1.0" and "QVL-SYS-003" not in verification.get("rule_ids", []),
+              and verification.get("policy_version") == "qvl-1.1" and "QVL-SYS-003" not in verification.get("rule_ids", []),
               f"outcome={verification.get('outcome')} checked={verification.get('checked')} "
               f"rules={','.join(verification.get('rule_ids', [])) or '-'}")
         time.sleep(0.5)

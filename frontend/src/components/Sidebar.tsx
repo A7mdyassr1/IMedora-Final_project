@@ -1,6 +1,6 @@
 
 import { NavLink } from 'react-router-dom'
-import { Fragment } from 'react'
+import { Fragment, type ComponentType } from 'react'
 import {
   BadgeCheck,
   Bell,
@@ -16,13 +16,13 @@ import {
   Paperclip,
   Settings,
   ShieldAlert,
-  Sparkles,
   UserCog,
   UsersRound,
   Wrench,
-  type LucideIcon,
+  type LucideProps,
 } from 'lucide-react'
 
+import AssistantRobotLineIcon from '../features/ai-assistant/components/AssistantRobotLineIcon'
 import { useAuth } from '../features/auth/context/AuthContext'
 import { useLanguage } from '../locales/languageStore'
 import type { TranslationKey } from '../locales/translations'
@@ -45,7 +45,7 @@ interface SidebarSubItem {
 interface SidebarMenuItem {
   title: string
   path: string
-  icon: LucideIcon
+  icon: ComponentType<LucideProps>
   children?: SidebarSubItem[]
 }
 
@@ -92,7 +92,7 @@ const menuGroups: SidebarMenuGroup[] = [
     title: 'إدارة النظام',
     items: [
       { title: 'الإشعارات', path: '/notifications', icon: Bell },
-      { title: 'المساعد الذكي', path: '/ai-assistant', icon: Sparkles },
+      { title: 'المساعد الذكي', path: '/ai-assistant', icon: AssistantRobotLineIcon },
       { title: 'المستخدمون والصلاحيات', path: '/users', icon: UsersRound },
       { title: 'الإعدادات', path: '/settings', icon: Settings },
       { title: 'إدارة المؤسسة', path: '/admin/organization', icon: Building2 },

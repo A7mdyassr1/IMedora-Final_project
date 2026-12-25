@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 
 from app.core.database import get_session_factory
 from app.core.db_errors import log_stack, log_summary
+from app.core.demo_login import login_email
 from app.core.exceptions import BadRequestError, UnauthorizedError
 from app.core.security import (
     TokenClaims, create_access_token, decode_token, dummy_hash, hash_password, stamp_matches, verify_password,
@@ -41,7 +42,7 @@ class AuthService:
         return None
 
     def login(self, identifier: str, password: str) -> Tuple[User, str, int]:
-        user = self.users.get_by_email(identifier)
+        user = self.users.get_by_email(login_email(identifier))
         password_ok = verify_password(password, user.password_hash if user else dummy_hash())
 
         if user is None or not password_ok:

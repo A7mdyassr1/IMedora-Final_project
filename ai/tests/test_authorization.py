@@ -352,7 +352,7 @@ def test_the_scoped_provider_exposes_only_the_data_interface():
     scoped = ScopedDataProvider(MockDataProvider(), ["h1"], "org-1")
     with pytest.raises(AttributeError):
         scoped._hospital_name  # private helper of the wrapped provider
-    assert len(INTERFACE) == 34
+    assert len(INTERFACE) == 35
     with pytest.raises(ScopeViolation):
         scoped.get_ticket_statistics()
     with pytest.raises(ScopeViolation):

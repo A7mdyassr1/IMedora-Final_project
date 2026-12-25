@@ -143,6 +143,9 @@ class MockDataProvider(DataProvider):
         ]
         return [self._to_device_context(d) for d in matches[:limit]]
 
+    def list_devices(self) -> List[DeviceContext]:
+        return [self._to_device_context(d) for d in data.DEVICES.values()]
+
     def get_device(self, device_id: str) -> Optional[DeviceProfile]:
         raw = data.DEVICES.get(device_id)
         return self._to_device_profile(raw) if raw else None

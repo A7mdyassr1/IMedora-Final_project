@@ -32,10 +32,17 @@ function newConversation(language?: Language, title?: string): AssistantConversa
   return { id: crypto.randomUUID(), title: title ?? newTitle(language), created_at: at, updated_at: at, messages: [] }
 }
 
+/** The assistant works but was given no access to hospital records: asking again gives the same answer. */
+export function isDataAccessDisabled(reason: unknown): boolean {
+  const cause = reason instanceof Error && !(reason instanceof ApiError) ? reason.cause : reason
+  return cause instanceof ApiError && cause.code === 'ai_data_access_disabled'
+}
+
 function describeFailure(reason: unknown, language: Language): string {
   const en = language === 'en'
   if (reason instanceof ApiError) {
     if (reason.status === 0) return en ? 'The server could not be reached. Check your connection and try again.' : 'تعذر الوصول إلى الخادم. تحقق من الاتصال ثم أعد المحاولة.'
+    if (isDataAccessDisabled(reason)) return en ? 'The assistant has no access to live hospital records, so it cannot answer this. It can still help with general questions and manuals.' : 'لا يملك المساعد صلاحية الوصول إلى سجلات المستشفى المباشرة، لذلك لا يمكنه الإجابة عن هذا السؤال. ما زال بإمكانه المساعدة في الأسئلة العامة وأدلة الاستخدام.'
     if (reason.status === 503) return en ? 'The AI assistant is not available right now. Please try again later.' : 'المساعد الذكي غير متاح الآن. يرجى المحاولة لاحقًا.'
     if (reason.status === 502) return en ? 'The AI assistant could not answer this time. Please try again.' : 'لم يتمكن المساعد الذكي من الإجابة هذه المرة. يرجى إعادة المحاولة.'
   }

@@ -1415,6 +1415,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get aiUnavailable => 'The assistant is unavailable right now';
 
   @override
+  String get aiDataAccessOffTitle => 'No access to hospital records';
+
+  @override
+  String get aiDataAccessOff =>
+      'The assistant has no access to live hospital records, so it cannot answer this. It can still help with general questions and manuals.';
+
+  @override
   String aboutDevice(String name, String code) {
     return 'About: $name ($code)';
   }

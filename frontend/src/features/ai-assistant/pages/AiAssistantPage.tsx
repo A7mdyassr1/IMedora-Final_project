@@ -16,6 +16,7 @@ import ConfirmClearModal from '../components/ConfirmClearModal'
 import ConversationSidebar from '../components/ConversationSidebar'
 import SuggestedQuestionsPanel from '../components/SuggestedQuestionsPanel'
 import { useAiAssistant } from '../hooks/useAiAssistant'
+import { useReportThinking } from '../services/assistantThinking'
 
 export default function AiAssistantPage() {
   const { language, text } = useLanguage()
@@ -46,6 +47,7 @@ export default function AiAssistantPage() {
     clearActiveConversation,
     deleteConversation,
   } = useAiAssistant()
+  useReportThinking(sending)
 
   const initialPrompt = (location.state as { initialPrompt?: string } | null)?.initialPrompt ?? ''
 

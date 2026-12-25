@@ -17,6 +17,7 @@ class AuthErrorCode(str, Enum):
     CROSS_HOSPITAL_ACCESS_DENIED = "CROSS_HOSPITAL_ACCESS_DENIED"
     TOOL_NOT_AUTHORIZED = "TOOL_NOT_AUTHORIZED"
     INVALID_TOOL_ARGUMENTS = "INVALID_TOOL_ARGUMENTS"
+    DATA_ACCESS_DISABLED = "DATA_ACCESS_DISABLED"  # the request carries no access to live hospital records
     AGENT_EXECUTION_FAILED = "AGENT_EXECUTION_FAILED"
     ORCHESTRATION_FAILED = "ORCHESTRATION_FAILED"
 
@@ -32,6 +33,7 @@ PUBLIC_MESSAGES = {
                                                 "or ask an administrator for cross-hospital access.",
     AuthErrorCode.TOOL_NOT_AUTHORIZED: "This lookup is not available to the assistant.",
     AuthErrorCode.INVALID_TOOL_ARGUMENTS: "The lookup request was not valid.",
+    AuthErrorCode.DATA_ACCESS_DISABLED: "The assistant has no access to live hospital records.",
     AuthErrorCode.AGENT_EXECUTION_FAILED: "The assistant could not complete the request.",
     AuthErrorCode.ORCHESTRATION_FAILED: "The request could not be processed.",
 }

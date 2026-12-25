@@ -118,8 +118,11 @@ def grounding_rules(grounding: Optional[GroundingResult],
             rule = _check_rule(check, claim.claim_class)
             if rule:
                 rules.add(rule)
+    if grounding.record_lookups and grounding.empty_record_lookups == grounding.record_lookups \
+            and not grounding.absence_established:
+        rules.add("QVL-GRD-014")
     if evaluated == 0:
-        rules.add("QVL-GRD-000")
+        rules.add("QVL-GRD-015" if grounding.record_lookups else "QVL-GRD-000")
     return rules, True, evaluated
 
 

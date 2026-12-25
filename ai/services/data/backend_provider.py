@@ -72,6 +72,11 @@ class BackendDataUnavailable(ConnectionError):
     The message is fixed text: no URL, token, status body or record data."""
 
 
+class DataAccessNotGranted(BackendDataUnavailable):
+    """The request came without a data token: nothing is broken, and trying again gives the same result."""
+    reason_code = "DATA_ACCESS_DISABLED"  # ai/security/errors.py AuthErrorCode
+
+
 class BackendProviderConfigError(ValueError):
     """BACKEND_API_BASE_URL or a limit is unusable. Names the setting, never its value."""
 
@@ -164,6 +169,9 @@ def _same(a: Optional[str], b: Optional[str]) -> bool:
 class BackendDataProvider(DataProvider):
     """Build one per process (ai/services/data/factory.py); bind it to a request with for_request()."""
 
+    # The backend has no route for these: build_registry leaves their tools out, so the model is never offered them.
+    unsupported_tools = frozenset({"get_devices_by_location"})
+
     def __init__(self, base_url: str, *, timeout_seconds: float = 5.0, max_response_bytes: int = 1_048_576,
                  max_pages: int = 10, max_calls: int = 60, retries: int = 1,
                  transport: Optional[httpx.BaseTransport] = None, _shared: Optional[dict] = None,
@@ -206,7 +214,7 @@ class BackendDataProvider(DataProvider):
         if route not in ROUTES:
             raise BackendDataUnavailable("This data is not available.")  # programming error: never a free path
         if self._credential is None:
-            raise BackendDataUnavailable("No data access was granted for this request.")
+            raise DataAccessNotGranted("No data access was granted for this request.")
         path = API_PREFIX + (route.replace("{id}", path_id) if path_id is not None else route)
         query = [(k, str(v).lower() if isinstance(v, bool) else str(v)) for k, v in params if v is not None]
         attempts = 1 + self._shared["retries"]
@@ -432,6 +440,9 @@ class BackendDataProvider(DataProvider):
         except (KeyError, TypeError, ValueError, AttributeError):
             raise BackendDataUnavailable("The data service answer could not be read.") from None
 
+    def is_internal_id(self, value: str) -> bool:
+        return _uuid(value) is not None
+
     # ---- devices ----------------------------------------------------------------------------------------
     def search_devices(self, query: str, limit: int = 20) -> List[DeviceContext]:
         q = _text(query, "query")
@@ -439,6 +450,9 @@ class BackendDataProvider(DataProvider):
             return []
         rows = self._items("/devices", params=[("q", q)], limit=max(1, min(int(limit), PAGE_SIZE)), complete=False)
         return self._map(self._device_context, rows)
+
+    def list_devices(self) -> List[DeviceContext]:
+        return self._map(self._device_context, self._items("/devices"))  # the backend leaves archived devices out
 
     def get_device(self, device_id: str) -> Optional[DeviceProfile]:
         did = _uuid(device_id)

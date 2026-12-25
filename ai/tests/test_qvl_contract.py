@@ -51,7 +51,7 @@ def test_through_the_boundary_the_outcome_travels_with_the_correlation_id_and_no
     assert set(out["response"]) == {"message", "source_type", "sources", "data_available", "issues", "verification"}
     assert out["message"] == out["response"]["message"] == "DEV-004 is under maintenance."
     v = out["response"]["verification"]
-    assert v["outcome"] == "PASS" and v["checked"] is True and v["policy_version"] == "qvl-1.0"
+    assert v["outcome"] == "PASS" and v["checked"] is True and v["policy_version"] == "qvl-1.1"
     assert isinstance(v["rule_ids"], list) and isinstance(v["verified_at"], str)
     assert "tool_results" not in out and "grounding" not in json.dumps(out)
 

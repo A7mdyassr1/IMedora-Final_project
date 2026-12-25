@@ -44,7 +44,7 @@ test('icons come from one family, in the standard sizes', () => {
   const sizes = new Set()
   for (const file of readdirSync(src, { recursive: true }).filter((name) => name.endsWith('.tsx'))) {
     const code = read(file)
-    assert.doesNotMatch(code, /from '(?!lucide-react')[^']*(?:icon|heroicons|fontawesome)[^']*'/i, file)
+    assert.doesNotMatch(code, /from '(?!lucide-react'|\.)[^']*(?:icon|heroicons|fontawesome)[^']*'/i, file)
     for (const [, size] of code.matchAll(/\bsize=\{(\d+)\}/g)) sizes.add(Number(size))
   }
   assert.deepEqual([...sizes].filter((size) => ![14, 16, 18, 20, 24, 32, 48, 64].includes(size)), [])

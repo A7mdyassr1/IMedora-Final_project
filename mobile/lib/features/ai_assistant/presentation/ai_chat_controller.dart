@@ -42,6 +42,11 @@ class AiChatController extends ChangeNotifier {
   bool get unavailable => _unavailable;
   bool _unavailable = false;
 
+  /// The assistant works but was given no access to live hospital records
+  /// (503 `ai_data_access_disabled`): asking again gives the same answer.
+  bool get dataAccessOff => _dataAccessOff;
+  bool _dataAccessOff = false;
+
   /// 429: sending is paused until then (`Retry-After`).
   DateTime? get waitUntil => _waitUntil;
   DateTime? _waitUntil;
@@ -134,6 +139,7 @@ class AiChatController extends ChangeNotifier {
       );
       if (_disposed || session != _session) return;
       _unavailable = false;
+      _dataAccessOff = false;
       _messages.add(
         ChatMessage(
           id: 'm${++_counter}',
@@ -161,8 +167,9 @@ class AiChatController extends ChangeNotifier {
     } on Failure catch (f) {
       if (_disposed || session != _session) return;
       _unavailable = f.code == 'ai_unavailable' || f.code == 'ai_bad_response';
-      _error = f.message;
-      _failedQuestion = q;
+      _dataAccessOff = f.code == 'ai_data_access_disabled';
+      _error = _dataAccessOff ? l10n?.aiDataAccessOff ?? f.message : f.message;
+      _failedQuestion = _dataAccessOff ? null : q;
     } catch (_) {
       if (_disposed || session != _session) return;
       _error = l10n?.msgGeneric ?? 'Something went wrong. Please try again.';

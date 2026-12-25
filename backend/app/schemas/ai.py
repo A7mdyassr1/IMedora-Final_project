@@ -18,7 +18,7 @@ from app.core.config import get_settings
 
 SourceType = Literal["structured_data", "general_knowledge", "rag_document", "mixed", "unavailable"]
 VerificationOutcome = Literal["PASS", "REVIEW_REQUIRED", "BLOCK"]
-QVL_POLICY_VERSION = "qvl-1.0"   # the AI's rule catalogue (ai/quality/rules.py) that the backend's own codes come from
+QVL_POLICY_VERSION = "qvl-1.1"   # the AI's rule catalogue (ai/quality/rules.py) that the backend's own codes come from
 
 
 class AiChatMessage(BaseModel):

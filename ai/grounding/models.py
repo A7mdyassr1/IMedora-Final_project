@@ -166,6 +166,9 @@ class GroundingResult(BaseModel):
     # AI-10.1
     checked: bool = True                     # False: no automatic verdicts were given (e.g. an Arabic reply)
     language: str = "en"                     # "en" | "ar" | "mixed" (Arabic and English in one reply)
+    # qvl-1.1: hospital-data lookups of this request (cross-checks excluded), and how many of them returned no record
+    record_lookups: int = 0
+    empty_record_lookups: int = 0
     retrieved_documents: List[EvidenceReference] = Field(
         default_factory=list, description="Every document passage retrieved for the request, cited or not.")
 
@@ -175,6 +178,14 @@ class GroundingResult(BaseModel):
     @property
     def flagged(self) -> List[ClaimCheck]:
         return [c for c in self.checks() if c.flagged]
+
+    @property
+    def absence_established(self) -> bool:
+        """A "there are none" statement was proved by a lookup that covers exactly what it says, or the reply says that
+        the one record looked up by its id was not found."""
+        return any(c.status == ClaimStatus.SUPPORTED and (
+            (c.atom == AtomKind.ABSENCE and c.match == "exact")
+            or (c.atom == AtomKind.IDENTIFIER and c.match == "not_found")) for c in self.checks())
 
     def summary(self) -> Dict[str, int]:
         """Counts only - safe to log (no reply text, no evidence values)."""

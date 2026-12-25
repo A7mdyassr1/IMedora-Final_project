@@ -354,9 +354,9 @@ def test_a_partial_failure_is_answered_with_the_failure_listed():
 
 
 def test_not_found_is_reported_differently_from_a_failure():
-    agent, _ = agent_with(None, plan(("get_device", {"device_id": "dev-999"})), NO_MORE_TOOLS, "Not found.")
+    agent, _ = agent_with(None, plan(("get_device", {"device_id": "dev-999"})), NO_MORE_TOOLS, "DEV-999 was not found.")
     turn = agent.respond("dev-999?")
-    assert not turn.retrieval_failed and turn.response.message == "Not found."
+    assert not turn.retrieval_failed and turn.response.message == "DEV-999 was not found."
     assert [i.code for i in turn.response.issues] == [ToolErrorCode.DATA_NOT_FOUND]
 
 

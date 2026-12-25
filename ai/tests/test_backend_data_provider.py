@@ -172,7 +172,7 @@ def provider(fake=None, credential=True, **kw):
 
 
 ALL_CALLS = [
-    ("search_devices", ("ventilator",)), ("get_device", (DEV1,)), ("get_device_profile", (DEV1,)),
+    ("search_devices", ("ventilator",)), ("list_devices", ()), ("get_device", (DEV1,)), ("get_device_profile", (DEV1,)),
     ("get_devices_by_status", ("active",)), ("get_devices_by_risk", ("high",)),
     ("get_devices_by_category", ("Ventilator",)), ("get_devices_by_department", ("ICU",)),
     ("get_maintenance_history", (DEV1, date(2026, 1, 1), date(2026, 12, 31))), ("get_last_maintenance", (DEV1,)),
@@ -464,3 +464,29 @@ def test_repeated_or_oversized_data_tokens_are_400(client, backend_key, headers,
 def test_a_data_token_never_authenticates_on_its_own(client):
     r = client.post(CHAT_PATH, json={"question": "q"}, headers={DATA_TOKEN_HEADER: TOKEN})
     assert r.status_code == 401
+
+
+def test_the_model_is_not_offered_tools_the_backend_cannot_answer():
+    p, _ = provider()
+    names = {s["name"] for s in build_registry(p).describe()}
+    assert "get_devices_by_location" not in names and "search_devices" in names
+    assert _session(FakeBackend()).execute("get_devices_by_location", {"location": "Bed 4"}).success is False
+    from ai.agents.catalog import build_agent_registry
+    build_agent_registry().validate_tools(build_registry(p))  # the chatbot's own list still names it: not a typo
+    from ai.services.data.mock_provider import MockDataProvider
+    assert "get_devices_by_location" in {s["name"] for s in build_registry(MockDataProvider()).describe()}
+
+
+@pytest.mark.parametrize("credential, code", [(False, "DATA_ACCESS_DISABLED"), (True, "AGENT_EXECUTION_FAILED")])
+def test_no_data_access_is_reported_differently_from_a_failing_backend(credential, code):
+    import json
+    from ai.agents.chatbot import ChatbotAgent
+    from ai.services.llm.mock_llm import MockLLMService
+
+    fake = FakeBackend()
+    fake.__class__ = type("Down", (FakeBackend,), {"__call__": lambda self, request: httpx.Response(503)})
+    session = _session(fake, credential=credential)
+    llm = MockLLMService(responses=[json.dumps({"tool_calls": [{"tool": "search_devices", "arguments": {}}]}),
+                                    json.dumps({"tool_calls": []})])
+    result = ChatbotAgent(llm, session.registry, context=session.trusted, session=session).run("What devices do we have?")
+    assert (result.success, result.status.value, result.error_code) == (False, "SERVICE_UNAVAILABLE", code)

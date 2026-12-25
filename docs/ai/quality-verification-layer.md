@@ -1,6 +1,6 @@
 # IMedora AI — Quality & Verification Layer (QVL v1)
 
-Status: implemented (2026-12-08), policy `qvl-1.0`. Code: `ai/quality/` (`rules.py`, `scope.py`, `gate.py`),
+Status: implemented (2026-12-08), policy `qvl-1.1` since 2026-12-25 (changes: section 2.1). Code: `ai/quality/` (`rules.py`, `scope.py`, `gate.py`),
 `ai/models/verification.py`; integration in `ai/agents/chatbot/agent.py` (`ChatbotAgent.respond`); backend
 forwarding in `backend/app/services/ai_client.py`, `backend/app/schemas/ai.py`, `backend/app/services/ai_chat_service.py`.
 Wire contract: `docs/api/ai-service-contract.md` §4.2.
@@ -74,7 +74,7 @@ grounder flagged them for its note (stricter only); every other status counts on
 (`ai/grounding/verification.py` `_flag`) - e.g. a general statement with no lookup, or a conflict the reply reports,
 is not a finding. `SUPPORTED`, `GENERAL_KNOWLEDGE` and subject identification never trigger a rule.
 
-**The approved `qvl-1.0` catalogue has exactly 24 rules** (owner approval, 2026-12-08), pinned by
+**The approved `qvl-1.1` catalogue has exactly 26 rules** (24 approved 2026-12-08 as `qvl-1.0`, two added 2026-12-25), pinned by
 `ai/tests/test_qvl_rules.py`. Two rules from the first draft are deliberately **not** part of it (never released,
 referenced nowhere; per the rule above, the ids are not reused):
 
@@ -90,6 +90,34 @@ referenced nowhere; per the rule above, the ids are not reused):
   never forwards such a body as an answer (5xx → `503 ai_unavailable`, 401 → `502 ai_bad_response`, 403 → its own
   fixed out-of-scope text, `QVL-SYS-001`): the client gets an error body with nothing to verify, exempt per §4. A rule
   for it could never apply to a `200` answer.
+
+### 2.1 Policy `qvl-1.1` (2026-12-25)
+
+Why: a lookup with a filter that matched nothing (`department = "all"`, a misspelled department, `part_name =
+"batteries"`) was answered "there are no devices" / "stock is 0", and `qvl-1.0` let it `PASS`.
+
+No rule id was renumbered, reused or relaxed. Two rules were added, both `REVIEW_REQUIRED`:
+
+| Rule | Name | Fires when |
+|---|---|---|
+| QVL-GRD-014 | EMPTY_LOOKUP_PROVES_NOTHING | Every hospital-data lookup returned no record and the reply makes no "there are none" statement that a lookup proves. |
+| QVL-GRD-015 | RECORD_ANSWER_NOT_CHECKED | Hospital data was looked up, but the reply states nothing the checks can evaluate. `QVL-GRD-000` (PASS) is now only for replies made without a hospital-data lookup. |
+
+What a tool result shows (`result_scope` in the result, `ai/tools/base.py`):
+
+| Result | Meaning | "There are none" is supported |
+|---|---|---|
+| `complete` | Every record of that kind the user may see | Yes |
+| `filtered` | Only what matched `filters_applied` | Only when the same clause states every filter, un-negated and without alternatives ("No devices are under maintenance"). Never for a filter by name (department, category, location, part) that matched nothing |
+| `incomplete` | A text search, a cut list, or archived devices (never listed by the backend) | Never |
+| failed call (`error_code`) | Data unavailable | Never |
+
+Checks corrected at the same time, because they flagged true answers: a digit inside a recorded name ("Demo Bedside
+Monitor 2") is not a quantity; the user's own hospital id is recognised; high/critical-risk device lists count as
+device lookups; a status that is part of a "there are none" statement is decided by that check.
+
+Residual limit: only wordings the extractor recognises are judged. An unrecognised one is `REVIEW_REQUIRED` when
+nothing else was checked, but can go unnoticed next to other, supported statements.
 
 ## 3. Evidence scope and provenance (`ai/quality/scope.py`)
 
@@ -171,7 +199,7 @@ model and must be measured on real traffic (the per-reply log line has what is n
 - The mobile and web clients do not read `verification` yet; they show `text`, which always contains the notice or
   the fixed message when the outcome is not `PASS` (the AI's notice, or the backend's on its `QVL-SYS-003` fallback).
 - The catalogue is pinned by `ai/tests/test_qvl_rules.py::test_the_complete_catalogue_is_pinned_to_its_policy_version`
-  (24 rules: id, name, outcome, and `qvl-1.0`); the backend's constants (`qvl-1.0`, `QVL-SYS-001`, `QVL-SYS-003`, the
+  (26 rules: id, name, outcome, and `qvl-1.1`); the backend's constants (`qvl-1.1`, `QVL-SYS-001`, `QVL-SYS-003`, the
   notice wording) are pinned independently in `backend/tests/test_ai_verification_unit.py`.
 
 ## 7. Future contract: verification of reports and exports (not implemented)

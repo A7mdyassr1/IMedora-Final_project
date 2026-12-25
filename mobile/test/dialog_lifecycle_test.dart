@@ -39,6 +39,26 @@ class _SlowStatusRepository extends MockDeviceRepository {
   }
 }
 
+/// Every device in the limited view (another department's device).
+class _LimitedDeviceRepository extends MockDeviceRepository {
+  @override
+  Future<Device> getById(String id) async {
+    final d = await super.getById(id);
+    return Device(
+      id: d.id,
+      deviceCode: d.deviceCode,
+      name: d.name,
+      qrIdentifier: d.qrIdentifier,
+      manufacturer: d.manufacturer,
+      model: d.model,
+      category: d.category,
+      department: d.department,
+      status: d.status,
+      isLimited: true,
+    );
+  }
+}
+
 void main() {
   late MockMaintenanceRepository maintenance;
 
@@ -90,6 +110,30 @@ void main() {
 
   void Function(BuildContext) page(Widget w) =>
       (c) => Navigator.of(c).push(MaterialPageRoute<void>(builder: (_) => w));
+
+  group('actions of a device', () {
+    testWidgets('full view: ticket history and Ask AI', (tester) async {
+      await pump(
+        tester,
+        open: page(const DeviceOverviewScreen(deviceId: _dev1)),
+      );
+      expect(find.byIcon(Icons.history), findsOneWidget);
+      expect(find.byIcon(Icons.smart_toy_outlined), findsOneWidget);
+    });
+
+    testWidgets('limited view: neither (the backend answers 404)', (
+      tester,
+    ) async {
+      await pump(
+        tester,
+        deviceRepository: _LimitedDeviceRepository(),
+        open: page(const DeviceOverviewScreen(deviceId: _dev1)),
+      );
+      expect(find.byType(DeviceOverviewScreen), findsOneWidget);
+      expect(find.byIcon(Icons.history), findsNothing);
+      expect(find.byIcon(Icons.smart_toy_outlined), findsNothing);
+    });
+  });
 
   group('device status', () {
     Future<void> pickOutOfService(WidgetTester tester) async {

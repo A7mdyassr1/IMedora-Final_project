@@ -33,7 +33,7 @@ Map<String, dynamic> _json(String outcome, {String source = 'rag_document'}) => 
     'checked': true,
     'rule_ids': ['QVL-GRD-002'],
     'checks_evaluated': 3,
-    'policy_version': 'qvl-1.0',
+    'policy_version': 'qvl-1.1',
   },
 };
 

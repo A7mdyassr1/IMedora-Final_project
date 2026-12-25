@@ -12,6 +12,8 @@ untrusted input:
   as text are converted, anything else is rejected);
 - ids must look like ids, text is length-limited, dates must be ISO dates;
 - numeric limits have a minimum and a maximum (no negative or huge limits);
+- "all" / "any" / "الكل" in an optional text filter means "no filter" and is dropped; the required filter of a device
+  list keeps it, and that tool then lists every device (search_documents has its own, older rule for this);
 - enum-like filters must be one of the values the database can hold, so a
   typo is reported as INVALID_INPUT instead of looking like "no results".
 
@@ -27,7 +29,7 @@ from typing import Any, Dict, Mapping, Optional, Union, get_args, get_origin
 from ai.models.device import DeviceStatus, RiskLevel
 from ai.models.maintenance import MaintenanceType
 from ai.models.ticket import TicketPriority, TicketStatus
-from ai.tools.base import ToolInputError
+from ai.tools.base import ToolInputError, is_placeholder
 
 ID_PATTERN = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:-]{0,127}")
 MAX_TEXT_LENGTH = 200
@@ -131,6 +133,13 @@ def validate_arguments(tool: str, signature: Mapping[str, inspect.Parameter], ar
     for name, value in arguments.items():
         if name in unknown or name in missing:
             continue
+        if is_placeholder(value) and tool != "search_documents" and not name.endswith("_id") \
+                and name not in DATE_PARAMETERS:
+            if signature[name].default is not inspect.Parameter.empty:
+                continue
+            if tool.startswith("get_devices_by_"):
+                clean[name] = "all"
+                continue
         if value is None:  # optional parameter left empty -> use the tool's own default
             continue
         try:

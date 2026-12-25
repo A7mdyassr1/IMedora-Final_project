@@ -24,7 +24,7 @@ from typing import Any, Dict, Iterable, List, Mapping, Optional, Sequence, Set, 
 
 from ai.grounding.evidence import ENTITY_FIELDS, EvidenceSet, leaf, ref_for
 from ai.grounding.extraction import (
-    COUNTED_NOUN as COUNT_PHRASE, DEVICE_TYPES, STOPWORDS, Atom, Sentence, content_words, extract, split_sentences,
+    COUNTED_NOUN as COUNT_PHRASE, ATTRIBUTES, DEVICE_TYPES, NOUN_SINGULAR, STOPWORDS, Atom, Sentence, content_words, extract, split_sentences,
 )
 from ai.grounding.models import (
     SEVERITY, AtomKind, ClaimCheck, ClaimClass, ClaimStatus, EvidenceConflict, EvidenceItem, EvidenceKind,
@@ -98,6 +98,49 @@ IMPLICIT_LIST_FILTERS = {
 }
 # AI-10.3: a place a count names ("in the ICU", "at Cairo Medical Center", "in Alexandria General")
 PLACE_PHRASE = re.compile(r"\b(?:at|in|within|across)\s+(?:the\s+)?((?:[A-Z][A-Za-z'&-]*)(?:\s+[A-Z][A-Za-z'&-]*){0,4})")
+# qvl-1.1 - when an empty (or non-matching) lookup may prove "there are none".
+# Filters whose value is free text: an empty result may only mean that nothing has exactly that name.
+NAME_FILTERS = frozenset({"department", "location", "category", "part_name", "query", "technician", "device_category"})
+# What each tool filters by itself: the sentence must say it too.
+TOOL_FILTER_WORDS: Mapping[str, re.Pattern] = {
+    "get_open_tickets": re.compile(r"\b(?:open|unresolved|outstanding|pending|active)\b", re.I),
+    "get_resolved_tickets": re.compile(r"\b(?:resolved|closed)\b", re.I),
+    "get_high_risk_devices": re.compile(r"\bhigh\b", re.I),
+    "get_critical_risk_devices": re.compile(r"\bcritical\b", re.I),
+    "get_low_stock_parts": re.compile(r"\blow\b|\breorder", re.I),
+    "get_corrective_maintenance_history": re.compile(r"\b(?:corrective|repairs?)\b", re.I),
+    "get_preventive_maintenance_status": re.compile(r"\b(?:preventive|scheduled?)\b", re.I),
+    "get_next_maintenance": re.compile(r"\b(?:next|upcoming|scheduled?|due|planned)\b", re.I),
+    "get_calibration_history": re.compile(r"\bcalibrat", re.I),
+    "get_failed_qa_records": re.compile(r"\bfail", re.I),
+    "get_upcoming_calibrations": re.compile(r"\b(?:upcoming|due)\b", re.I),
+}
+# "no devices that are NOT under maintenance", "active OR under maintenance": wider than the lookup's own filter
+WIDENING = re.compile(r"\b(?:not|or|nor|except|excluding|other than|besides|apart from|aside from|without|regardless|"
+                      r"including)\b|n['’]t\b|/", re.I)
+# the backend leaves archived devices out of every list, so no device list can show that there are none
+ARCHIVED = re.compile(r"\b(?:decommissioned|archived|retired|scrapped)\b", re.I)
+DISCLAIMED = re.compile(r"(?:\b(?:not|cannot)|n['’]t)\s+(?:\w+\s+)?(?:mean|confirm|indicate|show|prove|imply|establish|guarantee)"
+                        r"\b[^.;]*$", re.I)
+THIS_CRITERION = re.compile(r"^\s*(?:were\s+|was\s+)?(?:found\s+)?(?:that\s+)?match(?:ed|es|ing)?\s+(?:this|that|the)\s+"
+                            r"(?:criterion|criteria|filter|query|search)\b", re.I)
+NO_FILTER = re.compile(r"\b(?:without|before applying|regardless of)\s+(?:this|that|the|any)\b[^.;]{0,30}?\bfilter"
+                       r"|\bin other (?:categories|departments|statuses)\b", re.I)
+FILTER_TEXT = re.compile(r"[\"'“”‘’][^\"'“”‘’]*[\"'“”‘’]|\b(?:status|risk|level)\s*=\s*\w+", re.I)  # a filter being quoted
+STOCK_QUANTITY = re.compile(r"\b(?:stock|quantity|on hand|units?|inventory)\b", re.I)
+DEVICE_LIST_TOOLS = frozenset({"get_high_risk_devices", "get_critical_risk_devices"})  # risk tools listing devices
+NOT_NARROWING = frozenset({"limit", "hospital_id"})
+REGISTERED = re.compile(r"\b(?:registered|recorded|in the (?:system|database|hospital|records|inventory)|in imedora|"
+                        r"we have|in stock|on hand|found|listed)\b", re.I)
+QUERY_WORDS = re.compile(r"\b(?:query|quer(?:y|ied)|lookup|search(?:ed)?|filter|result|matching|match(?:es|ed)?|returned)\b", re.I)
+# words before the noun that narrow nothing
+PLAIN_QUALIFIERS = frozenset("""registered recorded current currently such matching specific individual medical hospital
+known existing available listed actual relevant other additional further more new maintenance single of the any with""".split())
+LEVELS = frozenset({"low", "medium", "high", "critical"})
+QUALIFIER_FIELDS = {"status", "priority", "risk_level", "current_risk_level", "maintenance_type", "record_type"}
+KNOWN_QUALIFIERS = LEVELS | frozenset("""open assigned resolved closed cancelled canceled active decommissioned
+preventive corrective calibration inspection pass passed fail failed unresolved outstanding pending""".split())
+
 NOT_PLACES = frozenset({"january", "february", "march", "april", "may", "june", "july", "august", "september",
                         "october", "november", "december", "monday", "tuesday", "wednesday", "thursday", "friday",
                         "saturday", "sunday", "imedora", "total", "all"})
@@ -351,8 +394,12 @@ class Verifier:
     # ------------------------------------------------------------------ sentence level
     def verify(self, s: Sentence) -> Optional[GroundedClaim]:
         self._add_digitless_ids(s)
+        # M-1: the user's own hospital id says where, not which record the sentence is about: nothing to check
+        own_hospitals = {h.lower() for h in self._authorized_hospitals or ()}
+        s.atoms = [self._as_risk_level(a, s) for a in s.atoms if not (a.kind == "identifier" and a.value in own_hospitals)]
         entities = {a.value for a in s.atoms if a.kind == "identifier" and a.value in self.known_entities}
         named = {a.value for a in s.atoms if a.kind == "identifier" and self._looks_like_record_id(a.value)}
+        in_names = self._name_number_spans(s)  # M-1: the 2 of "Demo Bedside Monitor 2" is a name, not a quantity
         cited = self._cited_documents(s)
         claim_class = self._classify(s, entities, cited)
         scope = self._scope(s, entities | named)  # a named id with no record behind it scopes to nothing
@@ -368,6 +415,10 @@ class Verifier:
                     verified_results.add((atom.start, atom.end))
         for atom in s.atoms:
             check: Optional[ClaimCheck] = None
+            if atom.kind == "number" and any(b <= atom.start and atom.end <= e for b, e in in_names):
+                continue
+            if atom.kind == "attribute" and self._part_of_absence(atom, s):
+                continue  # "No devices are under maintenance": the status is part of what the absence check decides
             if atom.kind == "identifier":
                 check = self._identifier(atom, s)
             elif atom.kind in BOUND_KINDS:
@@ -615,6 +666,18 @@ class Verifier:
         m = re.search(r"\b(critical|high|medium|low)\b", region, re.I)
         return m.group(1).lower() if m else None
 
+    @staticmethod
+    def _as_risk_level(atom: Atom, s: Sentence) -> Atom:
+        """M-1: "The current risk level for the device is medium" states a recorded risk level, not an unknown
+        quality of the device."""
+        if atom.kind != "qualifier" or atom.text.lower() not in LEVELS:
+            return atom
+        clause = s.clause_of(atom.start)
+        if not re.search(r"\brisk level\b", clause, re.I) or re.search(r"\b(?:priority|criticality)\b", clause, re.I):
+            return atom
+        return Atom("attribute", atom.text, atom.start, atom.end, value=atom.text.lower(),
+                    extra={"spec": next(a for a in ATTRIBUTES if a.name == "risk level"), "negated": False})
+
     def _qualifier(self, atom: Atom, subjects: Optional[Set[str]]) -> Optional[ClaimCheck]:
         """AI-10.4: a qualifier IMedora does not record about a known device ("operational", "broken", "new") is
         UNVERIFIABLE - never verified because the device itself was identified, and never inferred from another field
@@ -688,6 +751,11 @@ class Verifier:
             or (s.device_type_count and not s.hedged)  # AI-10.2: "12 ventilators in the ICU" is a hospital count
             or any(a.kind in ("date", "attribute", "time") for a in s.atoms)
             or any(a.kind == "absence" and a.value in ("ticket", "maintenance", "risk", "qa") for a in s.atoms)
+            # qvl-1.1: "there are no devices", "the stock is 0", "none are registered" after a record lookup, or
+            # worded as what is registered - a claim about the hospital even when no other fact is stated
+            or (any(a.kind == "absence" and a.value != "rag" for a in s.atoms)
+                and (bool(self.record_lookups) or (any(a.kind == "absence" and a.value for a in s.atoms)
+                                                   and bool(REGISTERED.search(s.text)))))
             or any(a.kind == "identifier" and self._looks_like_record_id(a.value) for a in s.atoms)
             or any(name in low for name in self.place_names)
             # D10b: "the ventilator" alone no longer makes a sentence a records claim - "The ventilator alarm sounds
@@ -918,7 +986,7 @@ class Verifier:
             # deliberately does not say which): only "it was not found" is supported
             refs = [ref_for(l, note="looked up, nothing found") for l in self.record_lookups if value in l.entity_keys][:2]
             if s.says_not_found:
-                return self._check(atom, AtomKind.IDENTIFIER, ClaimStatus.SUPPORTED, refs=refs, match="exact",
+                return self._check(atom, AtomKind.IDENTIFIER, ClaimStatus.SUPPORTED, refs=refs, match="not_found",
                                    explanation="looked up and not found, as the sentence says")
             return self._check(atom, AtomKind.IDENTIFIER, ClaimStatus.UNSUPPORTED, "NOT_FOUND", refs,
                                f"no IMedora record for {_safe(atom.text)} was returned")
@@ -1189,6 +1257,9 @@ class Verifier:
         count_check = self._hospital_count(atom, s)  # AI-10.2: "There are 12 ventilators in the ICU"
         if count_check is not None:
             return count_check
+        plain = self._stock_or_total(atom, s, scope, cls)
+        if plain is not None:
+            return plain
         cands = self._number_candidates(scope)
         if not RESULT_WORDS.search(s.text):  # AI-10.3: counts over a search/capped list only describe that search
             cands = [c for c in cands if not c.incomplete]
@@ -1565,6 +1636,12 @@ class Verifier:
             if unclear is not None:
                 return unclear
         if not values:
+            used = [l for l in self.record_lookups if l.execution_status in ("ok", NOT_FOUND)
+                    and (any(isinstance(v, str) and _norm(v) == _norm(atom.value) for v in l.arguments.values())
+                         or (l.tool_name in DEVICE_LIST_TOOLS and f"_{atom.value}_" in (l.tool_name or "")))]
+            if used and QUERY_WORDS.search(s.text):  # it says what was searched for, not what a device is
+                return self._check(atom, AtomKind.ATTRIBUTE, ClaimStatus.SUPPORTED, refs=[ref_for(l) for l in used[:2]],
+                                   match="derived", explanation="the filter this lookup used")
             conv = self._from_conversation(atom)
             if conv:
                 return self._check(atom, AtomKind.ATTRIBUTE, ClaimStatus.USER_PROVIDED, "FROM_CONVERSATION", [conv],
@@ -1797,22 +1874,71 @@ class Verifier:
                            explanation=f"the calculation “{_safe(atom.text, 60)}” is wrong: it comes to {shown}")
 
     # ------------------------------------------------------------------ absence
+    def _stock_or_total(self, atom: Atom, s: Sentence, scope: List[EvidenceItem], cls: ClaimClass) -> Optional[ClaimCheck]:
+        """M-1: two plain statements that were compared with the number of records of the lookup instead:
+        "the stock of batteries is 8" (the recorded quantity of that part) and "there are 2 devices without this
+        filter" (the total an empty filtered list gives)."""
+        if atom.unit not in (None, "count"):
+            return None
+        clause, noun, value = s.clause_of(atom.start), atom.extra.get("noun"), float(atom.value)
+        if noun == "device" and NO_FILTER.search(clause) \
+                and not self._count_statuses_in(FILTER_TEXT.sub(" ", clause).lower().replace("_", " "), "device"):
+            for item in scope:
+                total = item.fields.get("devices_without_this_filter")
+                if isinstance(total, (int, float)):
+                    ok = float(total) == value
+                    return self._check(atom, AtomKind.NUMBER, ClaimStatus.SUPPORTED if ok else ClaimStatus.CONTRADICTED,
+                                       None if ok else "NUMBER_MISMATCH", [ref_for(item, "devices_without_this_filter")],
+                                       None if ok else f"the records show {total} devices, not {atom.text}",
+                                       match="exact" if ok else None)
+        if cls == ClaimClass.DOCUMENT or noun in ("record", "part") or not STOCK_QUANTITY.search(clause) \
+                or re.search(r"\b(?:threshold|reorder|used|tracked|types?)\b", clause, re.I):
+            return None
+        rows = [r for r in scope if isinstance(r.fields.get("quantity_on_hand"), (int, float))
+                and _name_words(r.fields.get("part_name")) & _name_words(s.text)]
+        if len({r.fields["quantity_on_hand"] for r in rows}) != 1:
+            return None  # no such part, or several with different stock: the general rules decide
+        quantity = rows[0].fields["quantity_on_hand"]
+        ok = float(quantity) == value
+        return self._check(atom, AtomKind.NUMBER, ClaimStatus.SUPPORTED if ok else ClaimStatus.CONTRADICTED,
+                           None if ok else "NUMBER_MISMATCH", [ref_for(r, "quantity_on_hand") for r in rows[:3]],
+                           None if ok else f"the records show {quantity} in stock, not {atom.text}",
+                           match="exact" if ok else None)
+
+    # Rule (qvl-1.1): "there are none" is SUPPORTED only by a lookup that was not cut short and whose every filter the
+    # sentence itself states. A filter by NAME that matched nothing proves nothing: the name may be spelled
+    # differently. Anything else that found no record is UNSUPPORTED, whatever the wording.
     def _absence(self, atom: Atom, s: Sentence, entities: Set[str]) -> Optional[ClaimCheck]:
-        category = atom.value
-        relevant = [l for l in self.lookups if category is None or l.category == category]
-        noun = atom.extra.get("noun", "records")
+        category, noun, form = atom.value, atom.extra.get("noun", "records"), atom.extra.get("form")
+        if DISCLAIMED.search(s.text[:atom.start]):
+            return None  # "this does not mean that there are no devices": says it is NOT established
+        if category == "rag":
+            relevant = [l for l in self.lookups if l.category == "rag"]
+        elif category is None:
+            relevant = [l for l in self.lookups if l.category != "knowledge"]
+        else:
+            relevant = [l for l in self.lookups if l.category == category
+                        or (category == "device" and l.tool_name in DEVICE_LIST_TOOLS)]
+
+        def unsupported(reason: str, why: str, refs: Sequence[EvidenceItem] = ()) -> ClaimCheck:
+            return self._check(atom, AtomKind.ABSENCE, ClaimStatus.UNSUPPORTED, reason, [ref_for(l) for l in refs[:3]],
+                               f"{why}, so it cannot be said that there are none")
+
         if not relevant:
-            return self._check(atom, AtomKind.ABSENCE, ClaimStatus.UNSUPPORTED, "NOT_LOOKED_UP",
-                               explanation=f"no {noun} lookup was made, so it cannot be said that there are none")
+            return unsupported("NOT_LOOKED_UP", f"no {noun} lookup was made")
         ok = [l for l in relevant if l.execution_status == "ok"]
         empty = [l for l in relevant if l.execution_status == NOT_FOUND]
-        if category is None and ok:
+        if category is None and ok and form != "nothing":
             return None  # "no record of it": which kind of record cannot be told, so it is not checked
         if not ok and not empty:
-            return self._check(atom, AtomKind.ABSENCE, ClaimStatus.UNSUPPORTED, "LOOKUP_FAILED",
-                               [ref_for(l) for l in relevant[:3]],
-                               f"the {noun} lookup failed, so it cannot be said that there are none")
+            return unsupported("LOOKUP_FAILED", f"the {noun} lookup failed", relevant)
+        if empty and QUERY_WORDS.search(s.text) and self._describes_lookup(atom, s, empty):
+            # "the query for X returned no results": true of that lookup, and says nothing beyond it (match "lookup")
+            return self._check(atom, AtomKind.ABSENCE, ClaimStatus.SUPPORTED, refs=[ref_for(l) for l in empty[:3]],
+                               match="lookup", explanation="what the lookup returned; not that no record exists")
         pool = ok + empty
+        clause = self._absence_clause(atom, s)
+        subjects: Set[str] = set()
         if entities:  # D5 (strict): "there are none FOR this device"
             unconfirmed = sorted(e for e in entities if e not in self._record_entities)
             if unconfirmed:
@@ -1822,37 +1948,169 @@ class Verifier:
                                    [ref_for(l) for l in pool[:3]],
                                    f"no IMedora record returned for this question confirms {', '.join(unconfirmed)} "
                                    f"is in your hospitals, so it cannot be said that it has no {noun}")
-            pool = [l for l in pool if entities & set(l.entity_keys) or l.complete is True]
-            if not pool:
-                return self._check(atom, AtomKind.ABSENCE, ClaimStatus.UNSUPPORTED, "INCOMPLETE_LOOKUP",
-                                   [ref_for(l) for l in (ok + empty)[:3]],
-                                   f"the {noun} lookup was a search or an incomplete list, not one covering "
-                                   f"{', '.join(sorted(entities))}, so it cannot be said that there are none")
-        qualifier = atom.extra.get("qualifier", "")
-        found = [r for r in self.records if r.result_index in {l.result_index for l in pool if l.execution_status == "ok"}
-                 and (not entities or entities & set(r.entity_keys)) and r.record_type
-                 and self._matches_qualifier(r, qualifier)]
+            subjects = self._aliases(entities)
+        elif PRONOUN_SUBJECT.search(s.text) or THIS_DEVICE.search(s.text):
+            subjects = self._aliases(self._last_subject or self.focus)
+        elif self._names_in(s.text):
+            subjects = self._aliases(self._names_in(s.text))
+        proving = [l for l in pool if self._establishes(l, atom, clause, subjects)]
+        found: List[EvidenceItem] = []
+        undecided = False
+        for r in self.records:
+            if r.result_index in {l.result_index for l in ok if l in pool} and r.record_type \
+                    and (not subjects or subjects & set(r.entity_keys)):
+                matches = self._is_denied(r, atom, clause, s)
+                undecided |= matches is None
+                if matches:
+                    found.append(r)
+        if re.search(r"\b(?:other|additional|further|more|else)\b", atom.text, re.I):
+            found, undecided = [], False  # "no other open tickets": besides the ones it lists
         if found:
             return self._check(atom, AtomKind.ABSENCE, ClaimStatus.CONTRADICTED, "RECORDS_FOUND",
                                [ref_for(r) for r in found[:4]],
                                f"the records retrieved include {len(found)} matching {noun}")
-        return self._check(atom, AtomKind.ABSENCE, ClaimStatus.SUPPORTED, refs=[ref_for(l) for l in pool[:3]],
+        if undecided:
+            return unsupported("QUALIFIER_NOT_CHECKABLE", f"the {noun} retrieved do not show what this sentence rules out",
+                               pool)
+        if not proving:
+            if subjects:
+                return unsupported("INCOMPLETE_LOOKUP", f"the {noun} lookup was a search, an incomplete list or about "
+                                                        f"something else, not one covering {', '.join(sorted(entities or subjects))}", pool)
+            return unsupported("FILTERED_LOOKUP", f"the {noun} lookup was a search or used a filter that this sentence "
+                                                  "does not prove by itself", pool)
+        return self._check(atom, AtomKind.ABSENCE, ClaimStatus.SUPPORTED, refs=[ref_for(l) for l in proving[:3]],
                            match="exact")
 
+    def _aliases(self, keys: Iterable[str]) -> Set[str]:
+        """The other ids of the same devices (DEMO-MON-01 <-> its device_id), from their own device records."""
+        keys = {k.lower() for k in keys if isinstance(k, str)}
+        for r in self.records:
+            if r.record_type == "device" and keys & set(r.entity_keys):
+                keys |= set(r.entity_keys)
+        return keys
+
     @staticmethod
-    def _matches_qualifier(r: EvidenceItem, qualifier: str) -> bool:
-        """Whether a record is one of the things the sentence says there are none of ("no OPEN tickets")."""
-        words = {w for w in re.findall(r"[a-z]+", qualifier.lower()) if w not in STOPWORDS}
-        if not words:
-            return True
-        phrase = " ".join(re.findall(r"[a-z]+", qualifier.lower()))
-        for p, v in r.fields.items():
-            if "." in p or "[" in p or not isinstance(v, str):
-                continue
-            value = v.lower()
-            # D9d: "open" means not closed - the same statuses get_open_tickets returns
-            if "open" in words and r.record_type == "ticket" and leaf(p) == "status" and value in OPEN_TICKET_STATUSES:
-                return True
-            if value.replace("_", " ") and re.search(rf"\b{re.escape(value.replace('_', ' '))}\b", phrase):
-                return True
+    def _absence_clause(atom: Atom, s: Sentence) -> str:
+        """The clause that says there are none ("No devices are under maintenance, and both are active")."""
+        end = next((e for b, e in s.clauses if b <= atom.start < e), len(s.text))
+        begin = next((b for b, e in s.clauses if b <= atom.start < e), 0)
+        return s.text[begin:max(end, atom.end)]
+
+    def _part_of_absence(self, atom: Atom, s: Sentence) -> bool:
+        for a in s.atoms:
+            if a.kind == "absence" and a.start < atom.end and a.value in ("device", "ticket", None):
+                clause_end = next((e for b, e in s.clauses if b <= a.start < e), len(s.text))
+                if atom.start < max(clause_end, a.end) and not any(
+                        i.kind == "identifier" and a.end <= i.start < atom.start for i in s.atoms):
+                    return True
         return False
+
+    def _name_number_spans(self, s: Sentence) -> List[Tuple[int, int]]:
+        """Where the sentence repeats, letter for letter, a recorded name that contains a digit."""
+        names = {v.strip().lower() for r in self.records for p, v in r.fields.items()
+                 if isinstance(v, str) and (leaf(p) == "location" or leaf(p).endswith("name"))
+                 and re.search(r"[A-Za-z]", v) and re.search(r"\d", v)}
+        low = s.text.lower()
+        return [m.span() for n in names for m in re.finditer(rf"(?<![\w-]){re.escape(n)}(?![\w-])", low)]
+
+    def _describes_lookup(self, atom: Atom, s: Sentence, empty: Sequence[EvidenceItem]) -> bool:
+        """The sentence reports what a lookup returned: it says "no results", or names the text that was searched for."""
+        if atom.extra.get("noun", "").startswith("result") or THIS_CRITERION.search(s.text[atom.end:]):
+            return True
+        low = s.text.lower().replace("_", " ")
+        values = [str(v).lower().replace("_", " ") for l in empty for k, v in l.arguments.items() if k in NAME_FILTERS]
+        return bool(re.search(r"\bmatch(?:es|ed|ing)?\b", low)) and any(v in low for v in values)
+
+    def _establishes(self, lookup: EvidenceItem, atom: Atom, clause: str, subjects: Set[str]) -> bool:
+        """Whether this lookup covers everything the statement speaks about: nothing was cut, and each filter it used
+        is stated in the same clause - not negated, and not as one of several alternatives."""
+        if lookup.complete is False or lookup.category == "rag":
+            return False
+        low = clause.lower().replace("_", " ")
+        if atom.value in ("device", None) and ARCHIVED.search(low):
+            return False
+        narrowed = lookup.tool_name in TOOL_FILTER_WORDS or any(
+            k not in NOT_NARROWING and k != "device_id" for k in lookup.arguments)
+        if narrowed and WIDENING.search(low.replace(atom.text.lower().replace("_", " "), " ", 1)):
+            return False
+        words = TOOL_FILTER_WORDS.get(lookup.tool_name or "")
+        if words and not words.search(low):
+            return False
+        for name, value in lookup.arguments.items():
+            if name in NOT_NARROWING or value is None:
+                continue
+            text = str(value).lower().replace("_", " ")
+            if name in ("device_id", "ticket_id", "part_id"):
+                if text.replace(" ", "_") not in {k.replace(" ", "_") for k in subjects} and str(value).lower() not in subjects:
+                    return False
+            elif name in NAME_FILTERS and lookup.execution_status == NOT_FOUND:
+                return False
+            elif not re.search(rf"(?<![\w-]){re.escape(text)}(?![\w-])", low):
+                return False
+        return True
+
+    def _is_denied(self, r: EvidenceItem, atom: Atom, clause: str, s: Sentence) -> Optional[bool]:
+        """Whether a retrieved record is one of the things the sentence says there are none of. None: the sentence
+        rules out something the record does not show."""
+        fields = {leaf(p): v for p, v in r.fields.items() if "." not in p and "[" not in p}
+        noun = singular_noun(atom.extra.get("noun", ""))
+        if atom.extra.get("form") == "stock" or (atom.value == "inventory" and noun == "stock"):
+            quantity = fields.get("quantity_on_hand")
+            if not isinstance(quantity, (int, float)):
+                return None
+            if not _name_words(fields.get("part_name")) & _name_words(s.text):
+                return None  # another part
+            return quantity > 0
+        low = clause.lower().replace("_", " ")
+        kind = r.record_type
+        if noun in DEVICE_TYPES:
+            label = " ".join(str(fields.get(f) or "") for f in ("name", "category")).lower()
+            if noun not in label:
+                return None
+        if noun in ("calibration", "inspection") and str(fields.get("record_type", noun)).lower() != noun:
+            return False
+        statuses = self._count_statuses_in(low, "device" if kind == "device" else "ticket" if kind == "ticket" else "")
+        if statuses and str(fields.get("status") or "").lower() not in statuses:
+            return False
+        _, departments, unknown, _ = self._places(s)
+        if departments and kind == "device" and str(fields.get("department_name") or "").lower() not in departments:
+            return False
+        if unknown or (departments and kind != "device"):
+            return None
+        qualifiers = [w for w in re.findall(r"[a-z]+", atom.extra.get("qualifier", "").lower().replace("_", " "))
+                      if w not in STOPWORDS and w not in PLAIN_QUALIFIERS and w not in DEVICE_TYPES]
+        values = {str(v).lower().replace("_", " ") for f, v in fields.items() if f in QUALIFIER_FIELDS and v is not None}
+        status_words = {w for phrase, _ in (*DEVICE_STATUS_WORDS, *TICKET_STATUS_WORDS) for w in phrase.split()}
+        for word in qualifiers:
+            if statuses and word in status_words:
+                continue
+            word = {"risk": "", "priority": ""}.get(word, word)
+            if not word:
+                continue
+            if word not in KNOWN_QUALIFIERS:
+                return None
+            if not any(word == v or (len(word) > 3 and v.startswith(word[:4])) for v in values):
+                return False
+        level = re.search(r"\b(low|medium|high|critical)(?:[- ](?:risk|priority))", low)
+        if level and level.group(1) not in values:
+            return False
+        return True
+
+    @staticmethod
+    def _count_statuses_in(low: str, kind: str) -> Set[str]:
+        table = DEVICE_STATUS_WORDS if kind == "device" else TICKET_STATUS_WORDS if kind == "ticket" else ()
+        found: Set[str] = set()
+        for phrase, values in table:
+            if re.search(rf"(?<![\w-]){phrase}(?![\w-])", low):
+                found |= set(values)
+        return found
+
+
+def _name_words(text: Any) -> Set[str]:
+    """The longer words of a name, in the singular ("batteries" and "battery" are the same word)."""
+    return {w[:-3] + "y" if w.endswith("ies") else w.rstrip("s") for w in re.findall(r"[a-z]{4,}", str(text or "").lower())}
+
+
+def singular_noun(noun: str) -> str:
+    word = noun.strip().lower().split(" ")[-1]
+    return NOUN_SINGULAR.get(word, word[:-1] if word.endswith("s") and not word.endswith("ss") else word)

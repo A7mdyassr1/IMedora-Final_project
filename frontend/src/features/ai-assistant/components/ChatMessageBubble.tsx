@@ -1,9 +1,8 @@
-import { Bot } from 'lucide-react'
-
 import type { AssistantMessage } from '../types/aiAssistant.types'
 import { useLanguage } from '../../../locales/languageStore'
 import { getLanguageLocale } from '../../../locales/direction.utils'
 import AnswerInfo from './AnswerInfo'
+import AssistantRobotIcon from './AssistantRobotIcon'
 
 function formatTime(iso: string, locale: string): string {
   const date = new Date(iso)
@@ -31,7 +30,7 @@ export default function ChatMessageBubble({ message, disabled, onFollowUp }: Cha
     >
       {!isUser && (
         <span className="mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[#117d64] text-white">
-          <Bot size={18} aria-hidden="true" />
+          <AssistantRobotIcon className="h-6 w-6" />
         </span>
       )}
       <div className={`min-w-0 ${isUser ? 'max-w-[88%] sm:max-w-[78%]' : 'flex-1'}`}>

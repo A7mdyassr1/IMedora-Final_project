@@ -100,7 +100,7 @@ own hospital (never widened).
   "response": {"message": "…", "source_type": "structured_data", "sources": ["get_device"],
                "data_available": true, "issues": [],
                "verification": {"outcome": "PASS", "checked": true, "rule_ids": [], "checks_evaluated": 2,
-                                "policy_version": "qvl-1.0", "verified_at": "2026-12-08T10:00:00Z"}},
+                                "policy_version": "qvl-1.1", "verified_at": "2026-12-08T10:00:00Z"}},
   "error_code": null,
   "error_message": null
 }
@@ -116,7 +116,8 @@ ignored. The reply is read up to 256 KiB.
 | `200` with `response` | `200 {text: response.message, follow_ups: [], source_type, data_available, verification}` - `verification` as the AI sent it, `text` unchanged; none or unreadable → `REVIEW_REQUIRED` / `QVL-SYS-003` and the backend's "has not been verified" notice appended to `text` (§4.2) |
 | `200` with only `message` | `200 {text: message + notice, follow_ups: [], source_type: "unavailable", data_available: false, verification: REVIEW_REQUIRED / QVL-SYS-003}` |
 | `403` (`DENIED`: a data access outside the signed scope) | `200` with a fixed backend text ("outside the data your account may see"), `source_type: "unavailable"`, `data_available: false`, `verification: PASS, checked: false, QVL-SYS-001` |
-| unreachable, timeout, or any `5xx` (`502` tool error, `503` busy / timeout / not ready / replay storage full) | `503 ai_unavailable` |
+| `503` with `error_code: "DATA_ACCESS_DISABLED"`, for a request sent without a data token: the question needs live hospital records and the AI was given no access to them | `503 ai_data_access_disabled` (nothing is broken: asking again gives the same answer) |
+| unreachable, timeout, or any other `5xx` (`502` tool error, `503` busy / timeout / not ready / replay storage full) | `503 ai_unavailable` |
 | `401` (context refused: keys, issuer, audience, expiry or replay) | `502 ai_bad_response`, logged as a configuration error |
 | any other status (`400`, `404`, `413`, `415`, `3xx`; redirects are not followed) or an unusable reply | `502 ai_bad_response` |
 
@@ -137,7 +138,7 @@ counts only, never answer text or record values:
 | `checked` | `true` when the claim-by-claim check ran on the model's reply and completed. A fixed message is `PASS` with `checked: false` (`QVL-SYS-001`); an Arabic or mixed reply is `REVIEW_REQUIRED` with `checked: false` (`QVL-GRD-010`). |
 | `rule_ids` | The rules that applied (`QVL-SCP-*` scope, `QVL-GRD-*` grounding, `QVL-DAT-*` data, `QVL-OUT-*` output, `QVL-SYS-*` system). |
 | `checks_evaluated` | Number of claim checks evaluated. |
-| `policy_version` | `qvl-1.0`. |
+| `policy_version` | `qvl-1.1`. |
 | `verified_at` | UTC time of the decision (the backend's own fallbacks have none). |
 
 Compatibility: the field is optional in the AI's schema and additive in the app's (`AiChatResponse.verification`);
@@ -204,7 +205,8 @@ AI ──GET {BACKEND_API_BASE_URL}/api/v1/<allowed route>  Authorization: Beare
 
 **Off by default.** The backend sends a data token only with `AI_DATA_CALLBACKS_ENABLED=true`, and never for a
 department user (their context grants no hospital data). The AI uses it only with `DATA_PROVIDER=backend`;
-without a token its data tools report "could not retrieve" - never guessed data.
+without a token its data tools report "could not retrieve" - never guessed data - and the reply is `503` with
+`error_code: "DATA_ACCESS_DISABLED"`.
 
 **The data token** (`create_ai_token`, HS256 with the backend's JWT secret): the user's `sub` and password stamp
 (a password change or reset ends it; so does deactivation), `scp: "read"`, `aud: "imedora-ai-data"`, a unique
@@ -255,8 +257,8 @@ Everything else is refused, notably `/users*`, `/auth/*`, `/notifications*`, `/a
 `/tickets/{id}/attachments`, `/tickets/mine`, `/parts*`, `/inventory/{id}*`, `/devices/qr/*`, `/ai/chat`, the
 `include_archived` / `include_deleted` / `assigned_to` filters, and every non-GET method. Approved in the proposal
 but not enabled because no AI method uses them: `/devices/{id}/history`, `/devices/{id}/maintenance-records`,
-`/maintenance-types`, `/maintenance-schedules`. `get_devices_by_location` has no endpoint and reports "not
-available".
+`/maintenance-types`, `/maintenance-schedules`. `get_devices_by_location` has no endpoint, so the model is not
+offered it (`BackendDataProvider.unsupported_tools`).
 
 **AI side** (`BackendDataProvider`): only `BACKEND_API_BASE_URL` (scheme://host[:port]; the production guard
 refuses anything else), only the routes above, path ids must be UUIDs (others are "not found" without a call),

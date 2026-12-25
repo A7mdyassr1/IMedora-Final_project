@@ -43,7 +43,7 @@ def test_every_tool_has_a_description_and_category(registry):
 def test_describe_lists_required_parameters(registry):
     described = {s["name"]: s for s in registry.describe()}
     assert described["get_device"]["required"] == ["device_id"]
-    assert described["search_devices"]["required"] == ["query"]  # limit has a default
+    assert described["search_devices"]["required"] == []  # without a query it lists every device
     assert described["get_open_tickets"]["required"] == []
 
 
@@ -274,8 +274,6 @@ class CountingProvider(MockDataProvider):
     ({"query": "vent", "limit": [5]}, "limit must be a single value"),
     ({"query": "x" * 201}, "query is too long"),
     ({"query": 42}, "query must be text"),
-    ({"query": None}, "missing required argument(s) query"),
-    ({}, "missing required argument(s) query"),
     ({"query": "vent", "provider": "other"}, "unknown argument(s) provider"),
 ])
 def test_invalid_arguments_are_rejected_before_the_tool_runs(kwargs, message):

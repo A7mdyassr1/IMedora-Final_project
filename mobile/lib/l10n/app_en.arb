@@ -906,6 +906,8 @@
   "notes": "Notes",
   "newChat": "New chat",
   "aiUnavailable": "The assistant is unavailable right now",
+  "aiDataAccessOffTitle": "No access to hospital records",
+  "aiDataAccessOff": "The assistant has no access to live hospital records, so it cannot answer this. It can still help with general questions and manuals.",
   "aboutDevice": "About: {name} ({code})",
   "@aboutDevice": {
     "placeholders": {

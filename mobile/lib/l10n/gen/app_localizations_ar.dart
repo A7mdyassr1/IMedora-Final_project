@@ -1406,6 +1406,13 @@ class AppLocalizationsAr extends AppLocalizations {
   String get aiUnavailable => 'المساعد غير متاح حاليًا';
 
   @override
+  String get aiDataAccessOffTitle => 'لا يوجد وصول إلى سجلات المستشفى';
+
+  @override
+  String get aiDataAccessOff =>
+      'لا يملك المساعد صلاحية الوصول إلى سجلات المستشفى المباشرة، لذلك لا يمكنه الإجابة عن هذا السؤال. ما زال بإمكانه المساعدة في الأسئلة العامة وأدلة الاستخدام.';
+
+  @override
   String aboutDevice(String name, String code) {
     return 'عن: $name ($code)';
   }

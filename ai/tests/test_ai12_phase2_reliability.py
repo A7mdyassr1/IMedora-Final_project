@@ -494,7 +494,7 @@ def test_planning_stops_after_two_cut_off_plans_and_runs_no_tool():
     provider = CountingProvider()
     partial = plan(("get_open_tickets", {}))                                  # looks complete, but was cut off
     llm = Scripted(Cut(partial), Cut(partial), "I could not look that up.")
-    turn = agent_for(llm, provider=provider).respond("Which tickets are open?")
+    turn = agent_for(llm, provider=provider).respond("What needs attention first?")
     assert provider.ticket_lookups == 0 and turn.tool_results == [] and len(llm.calls) == 3   # bounded: 2 + answer
 
 

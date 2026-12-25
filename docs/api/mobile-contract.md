@@ -42,7 +42,7 @@ submitted value.
 | 409 / 413 / 415 | `attachment_limit_reached`, `file_too_large`, `unsupported_file`, … | `Failure(message)` |
 | 422 | `validation_error`, `constraint_violation` | `Failure(message)` |
 | 502 | `ai_bad_response` (AI assistant only) | `Failure(message)` |
-| 503 | `database_unavailable`, `ai_unavailable` | `NetworkFailure` |
+| 503 | `database_unavailable`, `ai_unavailable`, `ai_data_access_disabled` | `NetworkFailure` |
 | 500 | `internal_error` | `Failure(message)` |
 | no response | — | `NetworkFailure` |
 
@@ -176,7 +176,7 @@ Example (200, synthetic):
   "source_type": "rag_document",
   "data_available": true,
   "verification": {"outcome": "PASS", "checked": true, "rule_ids": [], "checks_evaluated": 7,
-                   "policy_version": "qvl-1.0", "verified_at": "2026-12-10T08:00:00Z"}
+                   "policy_version": "qvl-1.1", "verified_at": "2026-12-10T08:00:00Z"}
 }
 ```
 

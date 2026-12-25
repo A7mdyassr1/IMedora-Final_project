@@ -13,5 +13,7 @@ export const authService = {
     identifier: credentials.identifier.trim(),
     password: credentials.password,
   }),
+  /** Asks an administrator for a new password. The answer is the same whether or not the account exists. */
+  requestPasswordReset: (identifier: string) => apiSend<{ message: string }>('POST', '/auth/forgot-password', { identifier: identifier.trim() }),
   currentUser: async () => withAvatar(await apiGet<AuthUser>('/auth/me')),
 }

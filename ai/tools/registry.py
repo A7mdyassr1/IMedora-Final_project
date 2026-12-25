@@ -86,6 +86,8 @@ class ToolRegistry:
                  engine: Optional[AuthorizationEngine] = None, allow_unscoped_calls: bool = False):
         self._specs = specs
         self.provider = provider
+        # known tools this data source cannot answer: not registered, but not a typo either (AgentRegistry.validate_tools)
+        self.unsupported: FrozenSet[str] = frozenset(getattr(provider, "unsupported_tools", ()))
         self.engine = engine or AuthorizationEngine()
         self._allow_unscoped = allow_unscoped_calls
 
@@ -238,7 +240,10 @@ class ToolSession:
 def build_registry(provider: DataProvider, *, engine: Optional[AuthorizationEngine] = None,
                    allow_unscoped_calls: bool = False) -> ToolRegistry:
     specs: Dict[str, ToolSpec] = {}
+    unsupported = getattr(provider, "unsupported_tools", frozenset())  # lookups this data source cannot answer
     for fn in ALL_TOOLS:
+        if fn.tool_name in unsupported:  # type: ignore[attr-defined]
+            continue
         # `fn.__wrapped__` is the undecorated function - used to read the real signature/docstring.
         raw = fn.__wrapped__  # type: ignore[attr-defined]
         signature = signature_of(raw)

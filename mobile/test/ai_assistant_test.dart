@@ -178,6 +178,28 @@ void _checkpoint4Tests() {
       c.dispose();
     });
 
+    test('503 ai_data_access_disabled -> its own state, no retry', () async {
+      final s = _ScriptedService(
+        (_) async => throw const Failure(
+          'The assistant has no access to live hospital records.',
+          statusCode: 503,
+          code: 'ai_data_access_disabled',
+        ),
+      );
+      final c = AiChatController(s);
+      await c.ask('How many devices are active?');
+      expect(c.dataAccessOff, isTrue);
+      expect(c.unavailable, isFalse);
+      expect(c.error, contains('no access to live hospital records'));
+      await c.retry(); // nothing to retry
+      expect(s.requests.length, 1);
+      s.answer = (_) async => const AiReply(text: 'general answer');
+      await c.ask('What is calibration?'); // general questions still work
+      expect(c.dataAccessOff, isFalse);
+      expect(c.error, isNull);
+      c.dispose();
+    });
+
     test('429 pauses sending until Retry-After', () async {
       final s = _ScriptedService(
         (_) async => throw const RateLimitedFailure(

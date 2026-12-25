@@ -531,7 +531,7 @@ More (one component, type check, opt-in local real-model tests): [docs/ai/README
   reply a deterministic outcome - `PASS`, `REVIEW_REQUIRED` (reply shown with a "has not been
   verified" notice) or `BLOCK` (reply withheld, fixed message) - from the existing grounding
   results, consistency issues and a re-check of every evidence record's hospital/organization
-  scope against the signed context. Worst rule wins; versioned rule catalogue (`qvl-1.0`,
+  scope against the signed context. Worst rule wins; versioned rule catalogue (`qvl-1.1`,
   `QVL-*` ids); no model, backend or tool call; fails closed. Additive
   `ChatResponse.verification`, forwarded by the backend (missing -> `REVIEW_REQUIRED`).
   `docs/ai/quality-verification-layer.md`. Tests: `test_qvl_rules.py`, `test_qvl_scope.py`,

@@ -18,7 +18,7 @@ from typing import Dict, Iterable
 
 from ai.models.verification import VerificationOutcome
 
-POLICY_VERSION = "qvl-1.0"
+POLICY_VERSION = "qvl-1.1"
 
 PASS, REVIEW, BLOCK = VerificationOutcome.PASS, VerificationOutcome.REVIEW_REQUIRED, VerificationOutcome.BLOCK
 _RANK = {PASS: 0, REVIEW: 1, BLOCK: 2}
@@ -77,6 +77,12 @@ _CATALOGUE = (
          "Part of the evidence could not be read by the check (malformed or incomplete results were skipped)."),
     Rule("QVL-GRD-013", "GROUNDING_RESULT_MISSING", REVIEW,
          "A model reply has no grounding result."),
+    # qvl-1.1 (2026-12-25): an empty or unchecked hospital-data lookup is never a clean result
+    Rule("QVL-GRD-014", "EMPTY_LOOKUP_PROVES_NOTHING", REVIEW,
+         "Every hospital-data lookup returned no record, and the reply makes no 'there are none' statement that one "
+         "of them proves (a filtered, name-based or incomplete lookup does not show that no records exist)."),
+    Rule("QVL-GRD-015", "RECORD_ANSWER_NOT_CHECKED", REVIEW,
+         "Hospital data was looked up, but the reply states nothing the deterministic checks could evaluate."),
     # ---- the data behind the reply (AI-8.1) ----
     Rule("QVL-DAT-001", "RECORDS_CONFLICT", REVIEW,
          "Records returned for this request disagree with each other (a data conflict)."),

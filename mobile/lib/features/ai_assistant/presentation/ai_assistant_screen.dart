@@ -137,11 +137,15 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
                         if (_chat.isLoading) const _TypingBubble(),
                         if (_chat.error != null)
                           _ErrorBubble(
-                            title: _chat.unavailable
+                            title: _chat.dataAccessOff
+                                ? context.l10n.aiDataAccessOffTitle
+                                : _chat.unavailable
                                 ? context.l10n.aiUnavailable
                                 : null,
                             message: context.l10n.msg(_chat.error!),
-                            onRetry: _chat.canSend ? _chat.retry : null,
+                            onRetry: _chat.canSend && !_chat.dataAccessOff
+                                ? _chat.retry
+                                : null,
                           ),
                       ],
                     ),

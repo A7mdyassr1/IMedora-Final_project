@@ -31,7 +31,7 @@ BLOCKED_TEXT = "This answer was withheld: the automatic verification could not c
 
 CHAT = {"message": "DEV-001 was last serviced on 2026-10-02.", "source_type": "structured_data",
         "sources": ["get_last_maintenance"], "data_available": True, "issues": []}
-VERIFIED = {"outcome": "PASS", "checked": True, "rule_ids": [], "checks_evaluated": 2, "policy_version": "qvl-1.0",
+VERIFIED = {"outcome": "PASS", "checked": True, "rule_ids": [], "checks_evaluated": 2, "policy_version": "qvl-1.1",
             "verified_at": "2026-12-08T10:00:00Z"}
 CALLER = CallerContext(role="technician", user_id="u-1", organization_id="o-1", own_hospital_id="h-1")
 SECRET_TEXT = "PRIVATE-QVL-ANSWER-TEXT"
@@ -52,7 +52,7 @@ def _chat(body, status=200):
 def test_a_verification_from_the_ai_service_is_forwarded_and_the_text_is_untouched():
     reply = _chat(_envelope({**CHAT, "verification": VERIFIED}))
     v = reply.verification
-    assert (v.outcome, v.checked, v.rule_ids, v.checks_evaluated, v.policy_version) == ("PASS", True, (), 2, "qvl-1.0")
+    assert (v.outcome, v.checked, v.rule_ids, v.checks_evaluated, v.policy_version) == ("PASS", True, (), 2, "qvl-1.1")
     assert reply.message == CHAT["message"] and reply.source_type == "structured_data" and reply.data_available
     assert UNVERIFIED_NOTICE not in reply.message
 
@@ -155,13 +155,13 @@ def test_the_backends_own_fixed_answer_passes_unchecked_without_a_notice():
 
 
 def test_backend_contract_constants_match_the_approved_qvl_v1_contract():
-    assert QVL_POLICY_VERSION == "qvl-1.0"
+    assert QVL_POLICY_VERSION == "qvl-1.1"
     assert VERIFICATION_MISSING.model_dump() == {
         "outcome": "REVIEW_REQUIRED", "checked": False, "rule_ids": ("QVL-SYS-003",), "checks_evaluated": 0,
-        "policy_version": "qvl-1.0", "verified_at": None}
+        "policy_version": "qvl-1.1", "verified_at": None}
     assert BACKEND_FIXED_MESSAGE.model_dump() == {
         "outcome": "PASS", "checked": False, "rule_ids": ("QVL-SYS-001",), "checks_evaluated": 0,
-        "policy_version": "qvl-1.0", "verified_at": None}
+        "policy_version": "qvl-1.1", "verified_at": None}
     assert UNVERIFIED_NOTICE == CONTRACT_NOTICE
 
 
@@ -179,3 +179,23 @@ def test_the_shared_fallbacks_cannot_be_changed():
         v.outcome = "PASS"  # type: ignore[misc]
     assert _chat(_envelope(CHAT)).verification.outcome == "REVIEW_REQUIRED"
     assert isinstance(v, AiVerification)
+
+
+def _error_of(body, token=None, status=503):
+    signer = AiContextSigner(Ed25519PrivateKey.generate(), "imedora-backend", "imedora-ai", 60)
+    content = body if isinstance(body, bytes) else json.dumps(body).encode()
+    transport = httpx.MockTransport(lambda request: httpx.Response(status, content=content))
+    client = AiServiceClient("http://ai.internal:8100/", signer, 30, transport=transport)
+    with pytest.raises(Exception) as caught:
+        client.chat({"question": "q"}, CALLER, data_token=token)
+    return caught.value.status_code, caught.value.code
+
+
+def test_a_question_that_needs_records_without_data_access_has_its_own_error():
+    disabled = {"status": "SERVICE_UNAVAILABLE", "error_code": "DATA_ACCESS_DISABLED"}
+    assert _error_of(disabled) == (503, "ai_data_access_disabled")
+    assert _error_of(disabled, token="a.b.c") == (503, "ai_unavailable")          # access WAS given: an ordinary failure
+    assert _error_of(disabled, status=502) == (503, "ai_unavailable")
+    for other in ({"error_code": "SERVICE_BUSY"}, {"error_code": ["DATA_ACCESS_DISABLED"]}, [], b"not json",
+                  b"{" + b" " * 20000 + b'"error_code": "DATA_ACCESS_DISABLED"}'):
+        assert _error_of(other) == (503, "ai_unavailable")

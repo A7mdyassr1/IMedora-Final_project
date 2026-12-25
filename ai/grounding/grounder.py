@@ -74,6 +74,9 @@ class Grounder:
             claims = [c for c in (verifier.verify(s) for s in extract_all(message)) if c is not None]
             result = GroundingResult(claims=claims, conflicts=verifier.conflicts, evidence_counts=evidence.counts(),
                                      warnings=evidence.warnings, retrieved_documents=retrieved_documents(evidence))
+            lookups = [l for l in verifier.record_lookups if not l.cross_check]
+            result.record_lookups = len(lookups)
+            result.empty_record_lookups = sum(l.execution_status == "DATA_NOT_FOUND" for l in lookups)
             whole_reply_checks(result, message)  # D7: across sentences
             result.notes = self._notes(result, message, evidence)
             return result

@@ -1,169 +1,157 @@
-import { useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Navigate, useNavigate } from 'react-router-dom'
-import { Eye, EyeOff, ShieldCheck } from 'lucide-react'
+import { ShieldCheck } from 'lucide-react'
+
 import { useAuth } from '../../features/auth/context/AuthContext'
-import { ApiError } from '../../services/apiClient'
-import imedoraLogo from '../../assets/imedora-logo-png.png'
-import { useLanguage } from '../../locales/languageStore'
-import { getLanguageDirection } from '../../locales/direction.utils'
+import imedoraMark from '../../assets/imedora-mark.svg'
+import imedoraLogo from '../../assets/imedora-logo.svg'
 import LanguageSwitcher from '../../components/LanguageSwitcher'
+import { getLanguageDirection } from '../../locales/direction.utils'
+import { useLanguage } from '../../locales/languageStore'
+import ConnectorCable from './ConnectorCable'
+import ForgotPasswordForm from './ForgotPasswordForm'
+import LoginForm, { type LoginFailure } from './LoginForm'
+import MonitorScene from './MonitorScene'
+import SceneBoundary from './SceneBoundary'
+import {
+  FLATLINE_MS, SUCCESS_MS, SUCCESS_REDUCED_MS, createSignal, loginErrorKey, useReducedMotion,
+  type LoginPhase, type PlugTarget,
+} from './loginScene'
 import './LoginPage.css'
 
 function LoginPage() {
   const { login, isAuthenticated, sessionExpired } = useAuth()
-  const { t, text, language } = useLanguage()
-  const direction = getLanguageDirection(language)
+  const { t, language } = useLanguage()
   const navigate = useNavigate()
+  const reduced = useReducedMotion()
   const [currentYear] = useState(() => new Date().getFullYear())
+  const [keystroke] = useState(createSignal)
+  const [beat] = useState(createSignal)
 
-  const [email, setEmail] = useState('')
-  const [password, setPassword] = useState('')
-  const [showPassword, setShowPassword] = useState(false)
-  const [error, setError] = useState('')
-  const [isLoading, setIsLoading] = useState(false)
+  const [view, setView] = useState<'login' | 'forgot'>('login')
+  const [phase, setPhase] = useState<LoginPhase>('idle')
+  const [failure, setFailure] = useState<LoginFailure | null>(null)
+  const [flat, setFlat] = useState(false)
+  const [focused, setFocused] = useState<PlugTarget | null>(null)
+  const [plug, setPlug] = useState<PlugTarget>('login-email')
 
-  if (isAuthenticated) {
-    return <Navigate to="/dashboard" replace />
-  }
+  const cardRef = useRef<HTMLDivElement>(null)
+  const sectionRef = useRef<HTMLElement>(null)
+  const portRef = useRef<HTMLSpanElement>(null)
+  const submitting = useRef(false)
+  const timers = useRef<number[]>([])
+  useEffect(() => () => { timers.current.forEach(clearTimeout); timers.current = [] }, [])
 
-  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault()
-    setError('')
-    setIsLoading(true)
+  const onField = useCallback((field: PlugTarget | null) => {
+    setFocused(field)
+    // Stays in the last field when the focus leaves the form, and in the button while signing in.
+    if (field && !submitting.current) setPlug(field)
+  }, [])
 
+  const handleLogin = async (email: string, password: string) => {
+    if (submitting.current) return
+    submitting.current = true
+    setFailure(null)
+    setFlat(false)
+    setPhase('loading')
+    setPlug('login-submit')
     try {
-      await login({
-        identifier: email,
-        password,
-      })
-
-      navigate('/dashboard', { replace: true })
-    } catch (err) {
-      const status = err instanceof ApiError ? err.status : -1
-      if (status === 401) setError(text('البريد الإلكتروني أو كلمة المرور غير صحيحة', 'Incorrect email address or password.'))
-      else if (status === 429) setError(text('محاولات كثيرة. انتظر قليلًا ثم أعد المحاولة.', 'Too many attempts. Wait a moment and try again.'))
-      else if (status === 0 || status >= 500) setError(text('تعذر الوصول إلى الخادم. حاول مرة أخرى.', 'The server could not be reached. Please try again.'))
-      else setError(text('تعذر تسجيل الدخول. حاول مرة أخرى.', 'Could not sign in. Please try again.'))
-    } finally {
-      setIsLoading(false)
+      await login({ identifier: email, password })
+      setPhase('success')
+      // The redirect waits for this timer only, never for the animation itself.
+      timers.current.push(window.setTimeout(() => navigate('/dashboard', { replace: true }), reduced ? SUCCESS_REDUCED_MS : SUCCESS_MS))
+    } catch (reason) {
+      const message = loginErrorKey(reason)
+      submitting.current = false
+      setPhase('idle')
+      setFailure({ message })
+      if (message === 'loginErrorCredentials') {
+        setPlug('login-password')
+        setFlat(true)
+        timers.current.push(window.setTimeout(() => setFlat(false), FLATLINE_MS))
+      }
     }
   }
 
+  const showView = (next: 'login' | 'forgot') => {
+    setFailure(null)
+    setFocused(null)
+    setPlug('login-email')
+    setView(next)
+  }
+
+  // Already signed in (or a saved session was restored). While this page signs in, the timer above redirects.
+  if (isAuthenticated && phase === 'idle') {
+    return <Navigate to="/dashboard" replace />
+  }
+
+  const status = t(
+    phase === 'success' ? 'loginStatusSuccess'
+      : phase === 'loading' ? 'loginStatusLoading'
+        : focused === 'login-email' ? 'loginStatusEmail'
+          : focused === 'login-password' ? 'loginStatusPassword' : 'loginStatusIdle',
+  )
+  const mode = phase === 'success' ? 'success' : phase === 'loading' ? 'fast' : flat ? 'flat' : 'live'
+
   return (
-    <main className="login-page" dir={direction}>
+    <main className="login-page" dir={getLanguageDirection(language)}>
       <LanguageSwitcher />
-      <div className="login-decoration login-decoration-top" />
-      <div className="login-decoration login-decoration-bottom" />
-      <section className="login-card">
-        <aside className="login-welcome">
-          <div className="welcome-content">
-            <div className="login-brand">
-              <img src={imedoraLogo} alt={text('شعار IMedora', 'IMedora logo')} />
-            </div>
+      <div ref={cardRef} className={`login-card${phase === 'success' ? ' is-leaving' : ''}`}>
+        <aside className="login-brand-panel">
+          <picture className="login-logo">
+            <source media="(max-width: 900px)" srcSet={imedoraMark} />
+            <img src={imedoraLogo} alt="IMedora" />
+          </picture>
+          <div className="login-brand-text">
             <h1>{t('welcome')}</h1>
-            <p>
-              {text('إدارة أذكى للأجهزة الطبية', 'Smarter medical equipment management')}
-              <br />
-              {text('ومتابعة أفضل لمنظومة الصيانة والجودة', 'Better oversight of maintenance and quality')}
-              <br />
-              {text('كل أدوات إدارة الأجهزة الطبية والصيانة والجودة في مكان واحد.', 'All biomedical equipment, maintenance, and QA tools in one place.')}
-            </p>
-            <div className="welcome-divider" />
-            <span className="welcome-caption">Biomedical Engineering Management</span>
+            <p>{t('loginTagline')}</p>
           </div>
-
-          <div className="welcome-footer">
-            <ShieldCheck size={18} />
-            <span>{text('بيئة عمل مخصصة للمؤسسات الطبية', 'Dedicated workspace for healthcare institutions')}</span>
-          </div>
-
-          <span className="welcome-shape shape-one" />
-          <span className="welcome-shape shape-two" />
-          <span className="welcome-shape shape-three" />
+          <SceneBoundary>
+            <MonitorScene mode={mode} status={status} keystroke={keystroke} beat={beat} reduced={reduced} portRef={portRef} />
+          </SceneBoundary>
         </aside>
 
-        <section className="login-form-section">
+        <section ref={sectionRef} className="login-form-section">
           <div className="login-form-content">
             <div className="form-heading">
-              <span className="form-eyebrow">IMEDORA PLATFORM</span>
-              <h2>{t('loginTitle')}</h2>
-              <p>{text('سجّل الدخول للوصول إلى لوحة التحكم الهندسية', 'Sign in to access the biomedical engineering dashboard')}</p>
+              <h2>{t(view === 'login' ? 'loginTitle' : 'forgotTitle')}</h2>
+              <p>{t(view === 'login' ? 'loginSubtitle' : 'forgotIntro')}</p>
             </div>
 
-            {sessionExpired && !error && <p role="status" className="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">{text('انتهت جلستك. سجّل الدخول مرة أخرى.', 'Your session has ended. Please sign in again.')}</p>}
+            {view === 'login' && sessionExpired && !failure && phase === 'idle' && (
+              <p role="status" className="login-notice login-notice-warning">{t('sessionEnded')}</p>
+            )}
 
-            <form onSubmit={handleSubmit} className="login-form">
-
-              <div className="login-field">
-                <label htmlFor="login-email">{t('email')}</label>
-                <input
-                  id="login-email"
-                  type="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder={t('emailPlaceholder')}
-                  autoComplete="username"
-                  required
-                />
-              </div>
-
-              <div className="login-field">
-                <label htmlFor="login-password">{t('password')}</label>
-
-                <div className="password-wrapper">
-                  <input
-                    id="login-password"
-                    type={showPassword ? 'text' : 'password'}
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    placeholder={t('passwordPlaceholder')}
-                    autoComplete="current-password"
-                    required
-                  />
-
-                  <button
-                    type="button"
-                    className="password-toggle"
-                    onClick={() => setShowPassword(!showPassword)}
-                    aria-label={
-                      showPassword
-                        ? text('إخفاء كلمة المرور', 'Hide password')
-                        : text('إظهار كلمة المرور', 'Show password')
-                    }
-                  >
-                    {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
-                  </button>
-                </div>
-              </div>
-
-              {error && (
-                <div className="login-error" role="alert">
-                  {error}
-                </div>
-              )}
-
-              <button
-                type="submit"
-                className="login-submit"
-                disabled={isLoading}
-              >
-                {isLoading ? text('جارٍ تسجيل الدخول...', 'Signing in...') : t('loginButton')}
-              </button>
-
-            </form>
+            {view === 'login' ? (
+              <LoginForm
+                phase={phase}
+                failure={failure}
+                reduced={reduced}
+                onLogin={(email, password) => void handleLogin(email, password)}
+                onField={onField}
+                onKeystroke={keystroke.emit}
+                onForgot={() => showView('forgot')}
+              />
+            ) : (
+              <ForgotPasswordForm onField={onField} onKeystroke={keystroke.emit} onBack={() => showView('login')} />
+            )}
 
             <div className="login-security">
-              <ShieldCheck size={18} />
-              <span>{text('دخول آمن للمستخدمين المصرح لهم فقط', 'Secure access for authorized users only')}</span>
+              <ShieldCheck size={18} aria-hidden="true" />
+              <span>{t('loginSecurity')}</span>
             </div>
-
-            <div className="login-copyright">
-              © {currentYear} IMedora. {t('copyright')}
-            </div>
+            <p className="login-copyright">© {currentYear} <bdi>IMedora</bdi>. {t('copyright')}</p>
+            <p className="sr-only" role="status">{phase === 'idle' ? '' : status}</p>
           </div>
         </section>
 
-      </section>
+        <SceneBoundary>
+          <ConnectorCable
+            cardRef={cardRef} sectionRef={sectionRef} portRef={portRef}
+            target={plug} layout={`${view}-${language}`} keystroke={keystroke} beat={beat} reduced={reduced}
+          />
+        </SceneBoundary>
+      </div>
     </main>
   )
 }

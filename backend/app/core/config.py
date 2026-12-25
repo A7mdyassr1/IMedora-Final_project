@@ -53,6 +53,10 @@ class Settings(BaseSettings):
     # Callbacks one token may make (one chat request).
     ai_data_token_max_calls: int = Field(default=60, ge=1, le=200)
 
+    # Local demo only: usernames for the four synthetic demo accounts (app/core/demo_login.py). Never active in
+    # production or on any database other than the synthetic one, whatever this says.
+    demo_login_aliases_enabled: bool = False
+
     db_pool_size: int = Field(default=5, ge=1)
     db_max_overflow: int = Field(default=10, ge=0)
     db_pool_timeout: int = Field(default=30, ge=1)

@@ -196,7 +196,7 @@ def test_the_gate_log_line_has_no_reply_text_or_evidence_values(caplog):
     decide(grounded(check(S.CONTRADICTED, reason="DATE_MISMATCH")))
     lines = [r.getMessage() for r in caplog.records if r.name == "imedora.ai.quality"]
     assert len(lines) == 1
-    assert "outcome=BLOCK" in lines[0] and "rules=QVL-GRD-001" in lines[0] and "policy=qvl-1.0" in lines[0]
+    assert "outcome=BLOCK" in lines[0] and "rules=QVL-GRD-001" in lines[0] and "policy=qvl-1.1" in lines[0]
     assert f"correlation_id={TRUSTED.correlation_id}" in lines[0]
     for secret in ("DEV-001", "2026-03-04", "4.2", "serviced", "bar"):
         assert secret not in caplog.text

@@ -16,6 +16,8 @@ Safety rules:
 - **Errors:**
   - the AI service cannot be reached, times out or answers 5xx (busy, timeout, provider failure)
     → 503 `ai_unavailable`;
+  - 503 whose `error_code` is DATA_ACCESS_DISABLED, when this request carried no data token: the question needs live
+    hospital records and the AI was given no access to them → 503 `ai_data_access_disabled`;
   - 403: the AI refused a data access outside the caller's signed scope → a normal answer saying so
     (written here, `source_type: unavailable`, `data_available: false`; the AI's text is not used);
   - any other non-200 answer (401: the signed context was refused - check the keys, issuer and
@@ -45,6 +47,8 @@ logger = logging.getLogger(__name__)
 
 CHAT_PATH = "/internal/v1/chat"
 MAX_REPLY_BYTES = 256 * 1024
+MAX_ERROR_BYTES = 16 * 1024             # a 503 body is read only for its error_code
+DATA_ACCESS_DISABLED = "DATA_ACCESS_DISABLED"
 MAX_REQUEST_BYTES = 256 * 1024          # the AI service's default AI_HTTP_MAX_BODY_BYTES
 ALLOWED_FIELDS = frozenset({"question", "device_id", "history"})
 OUT_OF_SCOPE_ANSWER = ("I can't look that up: it is outside the data your account may see. "
@@ -76,6 +80,14 @@ class AiUnavailableError(AppError):
     status_code = 503
     code = "ai_unavailable"
     default_message = "The AI assistant is not available right now. Please try again later."
+
+
+class AiDataAccessDisabledError(AppError):
+    """The assistant works, but this chat gave it no access to live records. Trying again does not help."""
+    status_code = 503
+    code = "ai_data_access_disabled"
+    default_message = ("The assistant has no access to live hospital records, so it cannot answer this. It can still "
+                       "help with general questions and manuals.")
 
 
 class AiBadResponseError(AppError):
@@ -194,6 +206,17 @@ def encode_request(payload: dict, max_bytes: int = MAX_REQUEST_BYTES) -> bytes:
         history = history[1:]
 
 
+def _error_code(body: bytes) -> Optional[str]:
+    """`error_code` of an error reply, or None. Compared with one known value only; never forwarded or logged."""
+    if len(body) > MAX_ERROR_BYTES:
+        return None
+    try:
+        parsed = json.loads(body)
+    except ValueError:
+        return None
+    return parsed.get("error_code") if isinstance(parsed, dict) else None
+
+
 class AiServiceClient:
     def __init__(self, base_url: str, signer: AiContextSigner, timeout_seconds: float,
                  transport: httpx.BaseTransport = None):
@@ -217,10 +240,10 @@ class AiServiceClient:
                 with http.stream("POST", CHAT_PATH, content=content, headers=headers) as r:
                     status = r.status_code
                     body = b""
-                    if status == 200:
+                    if status in (200, 503):
                         for chunk in r.iter_bytes():
                             body += chunk
-                            if len(body) > MAX_REPLY_BYTES:
+                            if len(body) > (MAX_REPLY_BYTES if status == 200 else MAX_ERROR_BYTES):
                                 break
                             if time.monotonic() > deadline:  # B11: overall deadline, not per read
                                 raise httpx.ReadTimeout("overall deadline passed")
@@ -231,6 +254,9 @@ class AiServiceClient:
             logger.warning("AI service unreachable (%s)", type(exc).__name__)
             raise AiUnavailableError()
 
+        if status == 503 and data_token is None and _error_code(body) == DATA_ACCESS_DISABLED:
+            logger.info("AI service needed live records, but this chat has no data access")
+            raise AiDataAccessDisabledError()
         if status >= 500:
             logger.warning("AI service answered %s", status)
             raise AiUnavailableError()

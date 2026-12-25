@@ -97,16 +97,34 @@ def singular(word: Optional[str]) -> Optional[str]:
     return NOUN_SINGULAR.get(word, word)
 NUMBER_WITH_RECORD_NOUN = _rx(r"\b\d+\s+(?:[a-z_-]+\s+){0,2}?" + RECORD_NOUN + r"\b", re.I)
 
+# qvl-1.1: "no X", "0 X", "do not have any X", "couldn't find any X"
+_NONE_OF = (r"(?:(?<![\w.,-])(?:no|zero|0|none of the)\s+"
+            r"|(?:\b(?:not|never|without|cannot)\b|n['’]t\b)[^.;,:]{0,30}?\bany\s+(?:of\s+the\s+)?)")
 ABSENCE = _rx(
-    r"\b(?:no|zero|not any|none of the)\s+((?:[a-z_-]+\s+){0,3}?)(tickets?|maintenance(?:\s+(?:records?|history|events?))?|"
+    _NONE_OF + r"((?:[a-z_-]+\s+){0,3}?)((?:inventory|stock|device|ticket|part) records?|tickets?|maintenance(?!\s+tickets?)(?:\s+(?:records?|history|events?))?|"
     r"service records?|records?|risk assessments?|assessments?|calibrations?|inspections?|qa records?|spare parts?|parts?|"
-    r"stock|devices?|documents?|manuals?|results?|schedules?)\b(?!\s+(?:longer|more than))", re.I)
+    r"stock|devices?|" + DEVICE_TYPE_NOUN + r"|equipment|documents?|manuals?|results?|schedules?)\b(?!\s+(?:longer|more than))", re.I)
 ABSENCE_CATEGORY = [
     (_rx(r"ticket", re.I), "ticket"), (_rx(r"maintenance|service|schedule", re.I), "maintenance"),
     (_rx(r"risk|assessment", re.I), "risk"), (_rx(r"calibration|inspection|qa", re.I), "qa"),
-    (_rx(r"part|stock", re.I), "inventory"), (_rx(r"device", re.I), "device"),
+    (_rx(r"part|stock|inventory", re.I), "inventory"),
+    (_rx(r"device|equipment|" + DEVICE_TYPE_NOUN, re.I), "device"),
     (_rx(r"document|manual", re.I), "rag"),
 ]
+
+# "The stock of batteries is 0", "out of stock", "no batteries in stock": about recorded quantities
+ZERO_STOCK = _rx(
+    r"\b(?:stock|inventory|quantity|units? on hand)\b[^.;]{0,70}?(?:\b(?:is|are|was|shows?)|=|:)\s*(?:currently\s+|now\s+)?"
+    r"(?:0|zero|none|nil|empty)\b(?![.,]?\d)"
+    r"|\bout of stock\b|\bnot (?:currently )?in stock\b"
+    r"|(?<![\w.,-])(?:no|0|zero)\s+(?:[\w-]+\s+){0,4}?(?:in stock|on hand)\b"
+    r"|(?<![\w.,-])(?:0|zero)\s+(?:units?|pieces?)\b", re.I)
+# "there are none", "none are registered", "nothing is recorded", "the device list is empty": what of is not named
+NOTHING = _rx(
+    r"\b(?:there (?:is|are)|we have|i found|found)\s+none\b"
+    r"|\bnone\s+(?:is|are|was|were|exist|registered|recorded|found|available)\b"
+    r"|\bnothing\s+(?:(?:is|was|has been)\s+)?(?:registered|recorded|found|available|listed)\b"
+    r"|\b(?:list|inventory|registry|database|system)\s+(?:is|are)\s+(?:currently\s+)?empty\b", re.I)
 
 NOT_FOUND_STATEMENT = _rx(
     r"\bnot (?:be )?found\b|\bcould ?n[o']t (?:be )?f(?:ou)?nd\b|\bcould not find\b|\bdoes(?: not|n't) exist\b|"
@@ -384,7 +402,16 @@ def extract(text: str, index: int = 0) -> Sentence:
                  extra={"negated": bool(re.search(r"\b(?:not|no longer)\b", m.group(0), re.I))}), mask=False)
 
     # absence statements
+    none_spans: List[Tuple[int, int]] = []
+    for pattern, kind, noun in ((ZERO_STOCK, "inventory", "stock"), (NOTHING, None, "records")):
+        for m in pattern.finditer(text):
+            if not _overlaps(m.span(), none_spans):
+                none_spans.append(m.span())
+                add(Atom("absence", m.group(0), m.start(), m.end(), value=kind,
+                         extra={"qualifier": "", "noun": noun, "form": "stock" if kind else "nothing"}), mask=False)
     for m in ABSENCE.finditer(text):
+        if _overlaps(m.span(), none_spans):
+            continue
         noun = m.group(2)
         category = next((c for p, c in ABSENCE_CATEGORY if p.search(noun)), None)
         add(Atom("absence", m.group(0), m.start(), m.end(), value=category,

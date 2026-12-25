@@ -5,6 +5,7 @@ import { useLanguage } from '../../../locales/languageStore'
 import {
   aiAssistantService,
   canUseAiAssistant,
+  isDataAccessDisabled,
   type AssistantCallerContext,
   type AssistantConversation,
 } from '../services/aiAssistant.service'
@@ -166,7 +167,7 @@ export function useAiAssistant() {
             ? reason.message
             : text('تعذر معالجة سؤالك حاليًا. يرجى المحاولة مرة أخرى.', 'Could not process your question right now. Please try again.')
         setSendError(message)
-        setLastFailedPrompt(trimmed)
+        setLastFailedPrompt(isDataAccessDisabled(reason) ? null : trimmed) // no Retry button: it cannot help
       } finally {
         setSending(false)
       }

@@ -38,7 +38,7 @@ GOOD = {"correlation_id": "bk-1", "status": "SUCCESS", "agent_name": "chatbot", 
         "response": CHAT, "error_code": None, "error_message": None}       # the AI's OrchestrationResult.public_dict()
 # QVL v1: GOOD is a pre-QVL reply (no `verification`), so the backend reports it as REVIEW_REQUIRED, never PASS
 UNVERIFIED = {"outcome": "REVIEW_REQUIRED", "checked": False, "rule_ids": ["QVL-SYS-003"], "checks_evaluated": 0,
-              "policy_version": "qvl-1.0", "verified_at": None}
+              "policy_version": "qvl-1.1", "verified_at": None}
 
 
 def _context(request) -> dict:
@@ -194,7 +194,7 @@ def test_an_ai_error_is_an_error_body_not_an_answer(client, scene, ai):
                                             ("BLOCK", ["QVL-GRD-001"])])
 def test_the_ai_verification_is_forwarded_additively(client, scene, ai, caplog, outcome, rules):
     verification = {"outcome": outcome, "checked": True, "rule_ids": rules, "checks_evaluated": 3,
-                    "policy_version": "qvl-1.0", "verified_at": "2026-12-08T10:00:00Z"}
+                    "policy_version": "qvl-1.1", "verified_at": "2026-12-08T10:00:00Z"}
     ai.respond = lambda rq, p: httpx.Response(200, json={**GOOD, "response": {**CHAT, "verification": verification}})
     with caplog.at_level(logging.INFO):
         r = _ask(client, scene["h"]["tech_h1"], "Which devices need service soon?")

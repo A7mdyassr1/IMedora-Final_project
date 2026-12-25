@@ -16,7 +16,7 @@ QUALITY = Path(__file__).resolve().parents[1] / "quality"
 
 
 def test_rule_ids_are_stable_machine_readable_and_unique():
-    assert POLICY_VERSION == "qvl-1.0"
+    assert POLICY_VERSION == "qvl-1.1"
     for rule_id, rule in RULES.items():
         assert re.fullmatch(r"QVL-(SCP|GRD|DAT|OUT|SYS)-\d{3}", rule_id), rule_id
         assert rule.rule_id == rule_id and re.fullmatch(r"[A-Z_]+", rule.name) and rule.description
@@ -59,10 +59,10 @@ def test_worst_rule_wins_and_order_does_not_matter():
     assert worst([O.PASS, O.BLOCK, O.REVIEW_REQUIRED]) == O.BLOCK
 
 
-# The approved QVL v1 catalogue (owner decisions, 2026-12-08). Changing ANY entry - removing, renaming, adding or
+# The approved QVL v1 catalogue (owner decisions, 2026-12-08; qvl-1.1 adds QVL-GRD-014/015, approved 2026-12-25). Changing ANY entry - removing, renaming, adding or
 # changing an outcome - must fail here: it is a policy change that needs an explicit decision and a new
 # POLICY_VERSION, and this snapshot is then updated together with the version.
-APPROVED_POLICY_VERSION = "qvl-1.0"
+APPROVED_POLICY_VERSION = "qvl-1.1"
 APPROVED_CATALOGUE = {
     "QVL-SCP-001": ("EVIDENCE_OUTSIDE_ORGANIZATION", O.BLOCK),
     "QVL-SCP-002": ("EVIDENCE_OUTSIDE_HOSPITAL_SCOPE", O.BLOCK),
@@ -83,6 +83,8 @@ APPROVED_CATALOGUE = {
     "QVL-GRD-011": ("GROUNDING_INCOMPLETE", O.REVIEW_REQUIRED),
     "QVL-GRD-012": ("EVIDENCE_PARTLY_UNREADABLE", O.REVIEW_REQUIRED),
     "QVL-GRD-013": ("GROUNDING_RESULT_MISSING", O.REVIEW_REQUIRED),
+    "QVL-GRD-014": ("EMPTY_LOOKUP_PROVES_NOTHING", O.REVIEW_REQUIRED),
+    "QVL-GRD-015": ("RECORD_ANSWER_NOT_CHECKED", O.REVIEW_REQUIRED),
     "QVL-DAT-001": ("RECORDS_CONFLICT", O.REVIEW_REQUIRED),
     "QVL-OUT-001": ("REPLY_INCOMPLETE", O.REVIEW_REQUIRED),
     "QVL-SYS-001": ("FIXED_SYSTEM_MESSAGE", O.PASS),
@@ -99,7 +101,7 @@ def test_the_complete_catalogue_is_pinned_to_its_policy_version():
         f"{sorted(set(APPROVED_CATALOGUE) - set(actual))}: needs a policy decision and a new POLICY_VERSION")
     changed = {r: (APPROVED_CATALOGUE[r], actual[r]) for r in actual if actual[r] != APPROVED_CATALOGUE[r]}
     assert not changed, f"rule renamed or outcome changed (approved, actual): {changed}"
-    assert len(RULES) == 24
+    assert len(RULES) == 26
 
 
 def test_the_review_notice_wording_is_the_contract_the_backend_repeats():

@@ -161,7 +161,7 @@ def test_empty_array_is_a_valid_empty_plan(registry):
 
 def test_malformed_json_is_retried_once_then_planning_stops(registry):
     agent, llm = agent_with(registry, '{"tool_calls": [', "not json at all", "I could not look that up.")
-    turn = agent.respond("Which tickets are open?")
+    turn = agent.respond("What needs attention first?")
     assert turn.tool_results == []
     assert len(planning_calls(llm)) == 2 and "previous answer was not valid" in planning_calls(llm)[1]["prompt"]
 
