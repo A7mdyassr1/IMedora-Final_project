@@ -5,6 +5,7 @@ from datetime import datetime, timezone
 from types import SimpleNamespace
 
 import pytest
+from sqlalchemy.engine import make_url
 
 from app.core import demo_login
 from app.core.config import Settings, get_settings
@@ -39,7 +40,9 @@ def accounts(app, monkeypatch):
 
 @pytest.fixture
 def enabled(monkeypatch):
+    # The names work only on the demo database (tested below); the database of the tests stands in for it here.
     monkeypatch.setattr(get_settings(), "demo_login_aliases_enabled", True)
+    monkeypatch.setattr(demo_login, "DEMO_DATABASE", make_url(get_settings().database_url.get_secret_value()).database)
 
 
 def sign_in(client, identifier, password=PASSWORD):

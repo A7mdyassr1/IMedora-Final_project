@@ -19,7 +19,7 @@ def url(database: str, scheme: str = "postgresql+psycopg2", query: str = "") -> 
 
 def test_the_approved_name_is_the_new_disposable_database():
     assert APPROVED_TEST_DATABASE == "imedora_disposable_test"
-    assert {"imedora", "imedora_test"} <= FORBIDDEN_TEST_DATABASES
+    assert {"imedora", "imedora_test", "imedora_integration_test"} <= FORBIDDEN_TEST_DATABASES
     assert APPROVED_TEST_DATABASE not in FORBIDDEN_TEST_DATABASES
 
 
@@ -29,7 +29,7 @@ def test_accepts_the_approved_database(scheme):
     check_test_database_url(url("imedora_disposable_test", scheme), None)
 
 
-@pytest.mark.parametrize("database", ["imedora", "imedora_test"])
+@pytest.mark.parametrize("database", ["imedora", "imedora_test", "imedora_integration_test"])
 def test_refuses_the_development_and_the_preserved_database_by_name(database):
     with pytest.raises(UnsafeTestDatabase, match="never used for tests"):
         check_test_database_url(url(database), DEV)

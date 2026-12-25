@@ -47,7 +47,7 @@ def facts(**overrides):
 
 def test_the_check_and_the_pytest_guard_approve_and_forbid_the_same_names():
     assert chk.APPROVED_DATABASE == chk.APPROVED_ROLE == db_guard.APPROVED_TEST_DATABASE == "imedora_disposable_test"
-    assert chk.FORBIDDEN_DATABASES == db_guard.FORBIDDEN_TEST_DATABASES == {"imedora", "imedora_test"}
+    assert chk.FORBIDDEN_DATABASES == db_guard.FORBIDDEN_TEST_DATABASES == {"imedora", "imedora_test", "imedora_integration_test"}
 
 
 def test_the_repository_has_exactly_one_migration_head():
@@ -73,6 +73,7 @@ def test_accepts_loopback_addresses(host):
     (f"garbage {SECRET}", "not a valid database URL"),
     (with_db("imedora"), "never used for tests"),
     (with_db("imedora_test"), "never used for tests"),
+    (with_db("imedora_integration_test"), "never used for tests"),
     (with_db("imedora_seedtest"), "must name the database"),
     (with_db("IMEDORA_DISPOSABLE_TEST"), "must name the database"),
     (GOOD.replace("postgresql+psycopg2", "sqlite", 1), "not a PostgreSQL URL"),
@@ -132,6 +133,7 @@ def test_accepts_a_migrated_and_a_fresh_database():
 @pytest.mark.parametrize("overrides, reason", [
     ({"database": "imedora"}, "connected to the database 'imedora'"),
     ({"database": "imedora_test"}, "connected to the database 'imedora_test'"),
+    ({"database": "imedora_integration_test"}, "connected to the database 'imedora_integration_test'"),
     ({"current_role": "postgres"}, "current role"),
     ({"session_role": "postgres"}, "session role"),
     ({"database_owner": "imedora_test"}, "database owner"),

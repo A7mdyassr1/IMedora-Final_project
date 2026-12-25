@@ -60,7 +60,7 @@ function Invoke-PsqlAsAdmin([string]$Sql, [System.Security.SecureString]$AdminPa
 }
 
 $Name = "imedora_disposable_test"
-$Forbidden = @("imedora", "imedora_test", "postgres", "template0", "template1")
+$Forbidden = @("imedora", "imedora_test", "imedora_integration_test", "postgres", "template0", "template1")
 if ($Name -cne "imedora_disposable_test" -or ($Forbidden -contains $Name) -or $Name -cnotmatch '^[a-z_][a-z0-9_]*$') {
     throw "Refusing: unexpected target name."
 }

@@ -2,8 +2,9 @@
 
 Strict on purpose: PostgreSQL only, exactly the database `imedora_disposable_test`, never the
 development database, and no URL query parameters (with psycopg2 a `?dbname=...` or `?host=...` would
-override the database or host named in the URL). `imedora` (development) and `imedora_test` (an older
-database that is kept, untouched, for its owner) are refused by name as well.
+override the database or host named in the URL). `imedora` (development), `imedora_test` (an older
+database that is kept, untouched, for its owner) and `imedora_integration_test` (the demo database: it was once
+the test database) are refused by name as well.
 
 Messages never contain the URL. backend/scripts/integration_db_check.py repeats these checks and adds
 the ones that need a connection (connected database, role, privileges, migration state).
@@ -12,7 +13,7 @@ from sqlalchemy.engine import make_url
 from sqlalchemy.exc import ArgumentError
 
 APPROVED_TEST_DATABASE = "imedora_disposable_test"
-FORBIDDEN_TEST_DATABASES = frozenset({"imedora", "imedora_test"})
+FORBIDDEN_TEST_DATABASES = frozenset({"imedora", "imedora_test", "imedora_integration_test"})
 
 
 class UnsafeTestDatabase(RuntimeError):
