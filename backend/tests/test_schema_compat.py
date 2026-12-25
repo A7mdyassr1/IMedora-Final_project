@@ -26,12 +26,15 @@ EXPECTED_MAPPED = sorted([
     "maintenance_parts", "part_inventory", "parts", "notifications", "attachments",
     # B6
     "qa_records", "risk_assessments",
+    # maintenance companies
+    "maintenance_companies",
 ])
 B4_TABLES = ["maintenance_records", "maintenance_schedules", "maintenance_tickets", "maintenance_types", "ticket_assignments",
              # B5: the same exact-name checks for the new mirrors
              "maintenance_parts", "part_inventory", "parts", "notifications", "attachments",
              # B6
-             "qa_records", "risk_assessments"]
+             "qa_records", "risk_assessments",
+             "maintenance_companies"]
 
 
 @pytest.fixture

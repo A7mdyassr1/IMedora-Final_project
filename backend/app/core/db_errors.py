@@ -27,6 +27,7 @@ CONSTRAINT_MESSAGES = {
     "parts_part_number_key": "A part with this part number already exists.",
     "uq_inventory_hospital_part": "This hospital already has a stock record for this part.",
     "uq_record_part": "This part is already listed on this maintenance record; change its quantity instead.",
+    "uq_company_organization_name": "A maintenance company with this Arabic name already exists.",
     # check
     "ck_device_warranty_after_installation": "Warranty expiry cannot be before the installation date.",
     "ck_ticket_resolved_status_has_timestamp": "A resolved or closed ticket must have a resolution time.",
