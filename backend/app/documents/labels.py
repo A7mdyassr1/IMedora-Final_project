@@ -30,6 +30,20 @@ SCHEDULE_STATE: Dict[str, Pair] = {
     "active": ("نشط", "Active"), "inactive": ("غير نشط", "Inactive"), "upcoming": ("قادم", "Upcoming"),
     "due_today": ("مستحق اليوم", "Due today"), "overdue": ("متأخر", "Overdue")}
 
+STOCK_STATUS: Dict[str, Pair] = {"available": ("متوفر", "Available"), "low_stock": ("منخفض", "Low"), "out_of_stock": ("نفد", "Out of stock")}
+PART_CATEGORY: Dict[str, Pair] = {
+    "battery": ("بطاريات", "Batteries"), "cable": ("كابلات ووصلات", "Cables and leads"), "consumable": ("مستهلكات", "Consumables"),
+    "display": ("شاشات", "Displays"), "electronic": ("لوحات إلكترونية", "Electronic boards"), "filter": ("فلاتر", "Filters"),
+    "mechanical": ("أجزاء ميكانيكية", "Mechanical parts"), "power": ("مزودات الطاقة", "Power supplies"),
+    "sensor": ("حساسات", "Sensors"), "tubing": ("أنابيب وخراطيم", "Tubing and hoses"), "other": ("أخرى", "Other")}
+MOVEMENT: Dict[str, Pair] = {
+    "opening": ("رصيد افتتاحي", "Opening stock"), "opening_cost": ("تكلفة افتتاحية", "Opening cost"), "restock": ("استلام", "Receipt"),
+    "usage": ("استخدام في الصيانة", "Used in maintenance"), "usage_change": ("تعديل الاستخدام", "Usage corrected"),
+    "usage_return": ("إرجاع من الصيانة", "Returned from maintenance"), "loss": ("تلف أو فقد", "Damage or loss"),
+    "correction": ("تصحيح", "Correction"), "transfer_out": ("تحويل صادر", "Transfer out"), "transfer_in": ("تحويل وارد", "Transfer in")}
+UNIT: Dict[str, Pair] = {"piece": ("قطعة", "piece"), "metre": ("متر", "metre"), "box": ("علبة", "box")}
+COUNT_STATUS: Dict[str, Pair] = {"draft": ("مسودة", "Draft"), "approved": ("معتمد", "Approved"), "cancelled": ("ملغى", "Cancelled")}
+
 
 def label(table: Dict[str, Pair], value: Optional[object], language: str) -> str:
     """A value without a word of its own (e.g. a maintenance type someone added) is printed as it is."""

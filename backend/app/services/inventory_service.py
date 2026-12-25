@@ -43,6 +43,7 @@ Rules:
 """
 import logging
 import uuid
+from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -198,6 +199,9 @@ class InventoryService:
         self.structure = HospitalRepository(db)
         self.audit = AuditService(db)
         self.ledger = StockLedger(db, self.audit)
+
+    def today(self) -> date:
+        return self.db.scalar(select(func.current_date()))
 
     # ---- parts catalog -------------------------------------------------------------------------------
     def get_part(self, scope: AccessScope, part_id: uuid.UUID) -> Part:
@@ -459,7 +463,7 @@ class InventoryService:
                                                                    MaintenanceCompany.organization_id == scope.organization_id))
         if supplier is None or not supplier.is_active:
             raise BadRequestError("Supplier does not exist in your organization, or is archived.")
-        if data.received_on > self.db.scalar(select(func.current_date())):
+        if data.received_on > self.today():
             raise ValidationFailedError("The receipt date cannot be in the future.")
         if inv.quantity_on_hand and inv.average_cost is None:
             raise OpeningCostRequiredError()

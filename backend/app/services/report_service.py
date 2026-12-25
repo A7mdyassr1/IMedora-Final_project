@@ -12,6 +12,11 @@ figure comes from the service that serves the same data to the app, with the cal
     tickets                 TicketService.list                            every role; department users: own reports
     contract_performance    ContractService.performance                   technician, biomedical_engineer, admin
     contracts               ContractService.list                          the same; a technician's copy has no prices
+    inventory_stock         InventoryService.list_inventory + summary     the same; a technician's copy has no prices
+    stock_movements         InventoryService.list_movements               the same; a technician's copy has no prices
+    parts_usage             MaintenanceService.list_usage                 biomedical_engineer, admin (a price report)
+    purchase_list           InventoryService.purchase_list                biomedical_engineer, admin (a price report)
+    stock_count             StockCountService                             biomedical_engineer, admin (a price report)
 
 - Role first = 403, out of scope = 404, as in those services.
 - A report is complete or refused: more rows than MAX_ROWS is a 422 `report_too_large`, never a shortened list.
@@ -36,19 +41,21 @@ from app.documents import labels as L
 from app.documents.layout import Brand, short_date
 from app.documents.protocol import company_name
 from app.documents.report import Facts, Paragraph, Report, Table, Tiles, report_pdf, report_xlsx
-from app.models.catalog import DeviceModel
+from app.models.catalog import DeviceModel, Manufacturer
 from app.models.company import MaintenanceCompany
 from app.models.department import Department
 from app.models.device import Device
 from app.models.hospital import Hospital
 from app.models.maintenance import MaintenanceType
 from app.models.organization import Organization
+from app.models.part import Part, PartInventory
 from app.models.report import IssuedReport
 from app.models.ticket import MaintenanceTicket
 from app.models.user import User
 from app.repositories.analytics_repository import AnalyticsFilters
 from app.repositories.contract_repository import ContractFilters
 from app.repositories.maintenance_repository import RecordFilters, ScheduleFilters
+from app.repositories.part_repository import InventoryFilters, MovementFilters, UsageFilters
 from app.repositories.ticket_repository import TicketFilters
 from app.schemas.contract import ContractResponse, sees_prices
 from app.schemas.maintenance import MaintenanceRecordResponse
@@ -58,8 +65,11 @@ from app.services.analytics_service import AnalyticsService
 from app.services.audit_service import AuditService
 from app.services.contract_service import ContractService
 from app.services.device_history import DeviceHistoryService
+from app.services.inventory_service import InventoryService, require_prices
 from app.services.logo_service import LogoService
 from app.services.maintenance_service import MaintenanceService
+from app.services.stock_costs import amount, total as total_cost
+from app.services.stock_count_service import StockCountService
 from app.services.ticket_service import TicketService
 from app.utils.problem_category import parse
 from app.utils.ticket_number import ticket_number
@@ -89,7 +99,9 @@ class ReportService:
         builders: Dict[str, Callable[[], Report]] = {
             "maintenance_record": self._maintenance_record, "maintenance_records": self._maintenance_records,
             "preventive_schedule": self._preventive_schedule, "device_history": self._device_history,
-            "tickets": self._tickets, "contract_performance": self._contract_performance, "contracts": self._contracts}
+            "tickets": self._tickets, "contract_performance": self._contract_performance, "contracts": self._contracts,
+            "inventory_stock": self._inventory_stock, "stock_movements": self._stock_movements, "parts_usage": self._parts_usage,
+            "purchase_list": self._purchase_list, "stock_count": self._stock_count}
         report = builders[request.type]()
         now, value = self.db.execute(text("SELECT now(), nextval('issued_report_number_seq')")).one()
         issued = self.local(now)
@@ -184,16 +196,28 @@ class ReportService:
         if f.company_id:
             out.append((self.say("الشركة", "Company"), named(
                 MaintenanceCompany, f.company_id, MaintenanceCompany.organization_id == scope.organization_id)))
+        if f.manufacturer_id:
+            out.append((self.say("الشركة المصنعة", "Manufacturer"), named(Manufacturer, f.manufacturer_id)))
+        if f.inventory_id:
+            part = self.db.scalar(select(Part).join(PartInventory, PartInventory.part_id == Part.id).where(
+                PartInventory.id == f.inventory_id, PartInventory.organization_id == scope.organization_id,
+                *([PartInventory.hospital_id == hospital] if hospital else [])))
+            out.append((self.say("القطعة", "Part"), self._part_name(part).replace("\n", " – ") if part else "—"))
         join = self.say("، ", ", ").join
         for title, table, values in (
                 (self.say("الحالة", "Status"), L.TICKET_STATUS, f.ticket_status), (self.say("الأولوية", "Priority"), L.LEVEL, f.priority),
                 (self.say("الحالة", "Status"), L.CONTRACT_STATUS, f.contract_status),
                 (self.say("نوع العقد", "Contract type"), L.CONTRACT_TYPE, [f.contract_type] if f.contract_type else None),
-                (self.say("الحالة", "Status"), L.SCHEDULE_STATE, [f.schedule_state] if f.schedule_state else None)):
+                (self.say("الحالة", "Status"), L.SCHEDULE_STATE, [f.schedule_state] if f.schedule_state else None),
+                (self.say("الفئة", "Category"), L.PART_CATEGORY, [f.category] if f.category else None),
+                (self.say("الحالة", "Status"), L.STOCK_STATUS, [f.stock_status] if f.stock_status else None),
+                (self.say("الحركة", "Movement"), L.MOVEMENT, f.movement_kind)):
             if values:
                 out.append((title, join(self.word(table, v) for v in values)))
         if f.assigned_to_me:
             out.append((self.say("المسند إليه", "Assigned to"), self.db.get(User, scope.user_id).full_name))
+        if f.place:
+            out.append((self.say("المكان", "Place"), f.place))
         if f.search:
             out.append((self.say("بحث", "Search"), f.search))
         return out
@@ -448,3 +472,159 @@ class ReportService:
                       [Tiles(tiles), Table(say("العقود (الأقرب انتهاءً أولًا)", "Contracts (earliest end first)"), headings, table, widths, numbers=numbers)],
                       self._brand(f.hospital_id), period=say(f"كما في {short_date(today)}", f"As of {short_date(today)}"),
                       filters=self._filters(), landscape=True)
+
+    # ---- inventory --------------------------------------------------------------------------------------------------
+    def _part_name(self, part) -> str:
+        return f"{(None if self.ar else part.name_en) or part.name}\n{part.part_number}"
+
+    def _cost(self, value: Optional[Decimal]):
+        return self.say("بدون سعر", "No price") if value is None else value
+
+    def _stock_filters(self) -> InventoryFilters:
+        f = self.f
+        return InventoryFilters(hospital_id=f.hospital_id, category=f.category, manufacturer_id=f.manufacturer_id,
+                                status=f.stock_status, place=f.place or None, q=f.search or None)
+
+    def _currency_note(self, unpriced: int = 0) -> str:
+        note = self.say("كل المبالغ بالجنيه المصري (EGP).", "All amounts are in Egyptian pounds (EGP).")
+        if unpriced:
+            note += self.say(f" الأصناف التي ليس لها سعر ({unpriced}) غير داخلة في الإجمالي.",
+                             f" Parts without a price ({unpriced}) are not included in the total.")
+        return note
+
+    def _inventory_stock(self) -> Report:
+        say, service, filters = self.say, InventoryService(self.db), self._stock_filters()
+        rows = self._all(service.list_inventory(self.scope, filters, "part_name", False, 1, self.limit))
+        totals, prices = service.summary(self.scope, filters), sees_prices(self.scope)
+        tiles = [(say("عدد الأصناف", "Parts"), totals["parts"]), (say("منخفضة", "Low"), totals["low_stock"]),
+                 (say("نفدت", "Out of stock"), totals["out_of_stock"])]
+        headings = [say("القطعة", "Part"), say("الفئة", "Category"), say("المستشفى", "Hospital"), say("المكان", "Place"), say("الوحدة", "Unit"),
+                    say("الكمية", "On hand"), say("الحد الأدنى", "Minimum"), say("المستهدف", "Target"), say("الحالة", "Status")]
+        table = [[self._part_name(i.part), self.word(L.PART_CATEGORY, i.part.category), i.hospital.name,
+                  " / ".join(x for x in (i.store, i.shelf, i.bin) if x) or None, self.word(L.UNIT, i.part.unit), i.quantity_on_hand,
+                  i.reorder_threshold, i.target_quantity, self.word(L.STOCK_STATUS, i.status)] for i in rows]
+        widths, numbers, total = [48, 30, 34, 32, 16, 18, 18, 18, 22], [5, 6, 7], None
+        if prices:
+            tiles += [(say("قيمة المخزون (EGP)", "Stock value (EGP)"), totals["total_value"]), (say("بدون سعر", "Without a price"), totals["unpriced"])]
+            headings += [say("متوسط التكلفة", "Average cost"), say("القيمة", "Value")]
+            table = [[*line, self._cost(i.average_cost), None if i.average_cost is None else amount(i.quantity_on_hand, i.average_cost)]
+                     for line, i in zip(table, rows)]
+            widths, numbers = [*widths, 26, 28], [*numbers, 9, 10]
+            total = [say("الإجمالي", "Total"), *[None] * 9, totals["total_value"]]
+        return Report(say("قائمة المخزون", "Stock list") + (say(" بالقيمة", " with values") if prices else ""), [
+            Tiles(tiles), Table(say("قطع الغيار", "Spare parts"), headings, table, widths, numbers=numbers, total=total if rows else None,
+                                note=self._currency_note(totals["unpriced"]) if prices else None)],
+            self._brand(self.f.hospital_id), period=say(f"كما في {short_date(service.today())}", f"As of {short_date(service.today())}"),
+            filters=self._filters(), landscape=True)
+
+    def _stock_movements(self) -> Report:
+        f, say = self.f, self.say
+        start, end = self._bounds()
+        rows = self._all(InventoryService(self.db).list_movements(self.scope, MovementFilters(
+            hospital_id=f.hospital_id, inventory_id=f.inventory_id, kinds=[k.value for k in f.movement_kind or []], supplier_id=f.company_id,
+            category=f.category, q=f.search or None, created_from=start, created_to=end), True, 1, self.limit))
+        prices = sees_prices(self.scope)
+        by_kind: Dict[str, int] = {}
+        for m, _ in rows:
+            by_kind[m.kind] = by_kind.get(m.kind, 0) + 1
+
+        def details(m) -> Optional[str]:
+            parts = []
+            if m.supplier:
+                parts.append((None if self.ar else m.supplier.name_en) or m.supplier.name_ar)
+            if m.invoice_number:
+                parts.append(say(f"فاتورة {m.invoice_number}", f"Invoice {m.invoice_number}"))
+            if m.other_hospital:
+                parts.append(m.other_hospital.name)
+            if m.reason:
+                parts.append(m.reason)
+            return " – ".join(parts) or None
+        headings = [say("الوقت", "Time"), say("القطعة", "Part"), say("المستشفى", "Hospital"), say("الحركة", "Movement"), say("الكمية", "Change"),
+                    say("قبل", "Before"), say("بعد", "After"), say("المورد / السبب", "Supplier / reason"), say("بواسطة", "By")]
+        table = [[self.local(m.created_at), self._part_name(m.part), m.hospital.name, self.word(L.MOVEMENT, m.kind), m.quantity_change,
+                  m.quantity_before, m.quantity_after, details(m), person.full_name if person else None] for m, person in rows]
+        widths, numbers = [27, 46, 32, 32, 16, 16, 16, 58, 28], [4, 5, 6]
+        if prices:
+            headings += [say("تكلفة الوحدة", "Unit cost"), say("القيمة", "Value")]
+            table = [[*line, m.unit_cost, amount(m.quantity_change, m.unit_cost) if m.quantity_change else None] for line, (m, _) in zip(table, rows)]
+            widths, numbers = [27, 42, 30, 28, 16, 16, 16, 48, 26, 24, 26], [*numbers, 9, 10]
+        return Report(say("حركات المخزون", "Stock movements"), [
+            Tiles([(say("عدد الحركات", "Movements"), len(rows)), *((self.word(L.MOVEMENT, k), by_kind[k]) for k in L.MOVEMENT if k in by_kind)]),
+            Table(say("الحركات (الأحدث أولًا)", "Movements (newest first)"), headings, table, widths, numbers=numbers,
+                  note=self._currency_note() if prices else None)],
+            self._brand(f.hospital_id), period=self._period(), filters=self._filters(), landscape=True)
+
+    def _parts_usage(self) -> Report:
+        f, say = self.f, self.say
+        require_prices(self.scope)
+        start, end = self._bounds()
+        rows = self._all(MaintenanceService(self.db).list_usage(self.scope, UsageFilters(
+            hospital_id=f.hospital_id, device_id=f.device_id, performed_from=start, performed_to=end), "performed_at", True, 1, self.limit))
+        devices: Dict[uuid.UUID, list] = {}
+        for mp, record in rows:
+            devices.setdefault(record.device_id, [record.device, []])[1].append((mp.quantity, mp.unit_cost))
+        cost, unpriced = total_cost((mp.quantity, mp.unit_cost) for mp, _ in rows)
+        summary = []
+        for device, lines in devices.values():
+            value, missing = total_cost(lines)
+            summary.append([self._device_text(device), device.department.name, len(lines), sum(q for q, _ in lines), missing, value])
+        summary.sort(key=lambda line: (-line[5], line[0]))
+        return Report(say("استخدام قطع الغيار وتكلفتها حسب الجهاز", "Spare parts used and their cost by device"), [
+            Tiles([(say("عدد الأجهزة", "Devices"), len(devices)), (say("مرات الاستخدام", "Usage lines"), len(rows)),
+                   (say("بدون سعر", "Without a price"), unpriced), (say("إجمالي التكلفة (EGP)", "Total cost (EGP)"), cost)]),
+            Table(say("التكلفة لكل جهاز", "Cost by device"), [
+                say("الجهاز", "Device"), say("القسم", "Department"), say("مرات الاستخدام", "Usage lines"), say("الكمية", "Quantity"),
+                say("بدون سعر", "Without a price"), say("التكلفة", "Cost")], summary, [70, 45, 28, 24, 28, 32], numbers=[2, 3, 4, 5],
+                total=[say("الإجمالي", "Total"), None, len(rows), sum(line[3] for line in summary), unpriced, cost] if rows else None,
+                note=self._currency_note() + say(" التكلفة هي متوسط تكلفة القطعة وقت استخدامها.", " The cost is the part's average cost when it was used.")),
+            Table(say("تفاصيل الاستخدام (الأحدث أولًا)", "Usage details (newest first)"), [
+                say("وقت التنفيذ", "Performed at"), say("الجهاز", "Device"), say("القطعة", "Part"), say("الكمية", "Quantity"),
+                say("تكلفة الوحدة", "Unit cost"), say("التكلفة", "Cost")],
+                [[self.local(r.performed_at), self._device_text(r.device), self._part_name(mp.part), mp.quantity, self._cost(mp.unit_cost),
+                  amount(mp.quantity, mp.unit_cost)] for mp, r in rows], [30, 65, 60, 20, 28, 30], numbers=[3, 4, 5])],
+            self._brand(f.hospital_id), period=self._period(), filters=self._filters(), landscape=True)
+
+    def _purchase_list(self) -> Report:
+        say, service = self.say, InventoryService(self.db)
+        rows = service.purchase_list(self.scope, self._stock_filters())
+        self._fits(len(rows))
+        lines = [(inv, q, price, source, amount(q, price) if q is not None else None) for inv, q, price, source in rows]
+        grand = sum((x[4] for x in lines if x[4] is not None), Decimal("0.00"))
+        missing = sum(x[2] is None for x in lines)
+        source_word = {"target": say("السعر المستهدف", "Target price"), "last_purchase": say("آخر سعر شراء", "Last purchase")}
+        return Report(say("قائمة الشراء", "Purchase list"), [
+            Tiles([(say("أصناف مطلوبة", "Parts to buy"), len(lines)), (say("بدون سعر متوقع", "Without an expected price"), missing),
+                   (say("بدون كمية مستهدفة", "Without a target quantity"), sum(x[1] is None for x in lines)),
+                   (say("الإجمالي المتوقع (EGP)", "Expected total (EGP)"), grand)]),
+            Table(say("القطع عند الحد الأدنى أو أقل", "Parts at or below their minimum"), [
+                say("القطعة", "Part"), say("الفئة", "Category"), say("المستشفى", "Hospital"), say("الكمية الحالية", "On hand"),
+                say("الحد الأدنى", "Minimum"), say("المستهدف", "Target"), say("الكمية المقترحة", "Suggested"), say("الوحدة", "Unit"),
+                say("السعر المتوقع", "Expected price"), say("مصدر السعر", "Price from"), say("الإجمالي", "Line total")],
+                [[self._part_name(inv.part), self.word(L.PART_CATEGORY, inv.part.category), inv.hospital.name, inv.quantity_on_hand,
+                  inv.reorder_threshold, inv.target_quantity, q, self.word(L.UNIT, inv.part.unit), self._cost(price), source_word.get(source), value]
+                 for inv, q, price, source, value in lines], [48, 28, 34, 20, 18, 18, 22, 16, 26, 28, 28], numbers=[3, 4, 5, 6, 8, 10],
+                total=[say("الإجمالي", "Total"), *[None] * 9, grand] if lines else None, note=self._currency_note(missing))],
+            self._brand(self.f.hospital_id), period=say(f"كما في {short_date(service.today())}", f"As of {short_date(service.today())}"),
+            filters=self._filters(), landscape=True)
+
+    def _stock_count(self) -> Report:
+        say, service = self.say, StockCountService(self.db)
+        c = service.describe([service.get(self.scope, self.f.stock_count_id)], True)[0]
+        self._fits(len(c.lines))
+        return Report(say("نتيجة الجرد", "Stock count result"), [
+            Facts(say("بيانات الجرد", "Stock count"), [
+                (say("المستشفى", "Hospital"), c.hospital.name), (say("الحالة", "Status"), self.word(L.COUNT_STATUS, c.status)),
+                (say("أدخله", "Entered by"), c.created_by.name if c.created_by else None), (say("وقت الإدخال", "Entered at"), self.local(c.created_at)),
+                (say("اعتمده", "Approved by"), c.approved_by.name if c.approved_by else None), (say("وقت الاعتماد", "Approved at"), self.local(c.approved_at)),
+                (say("ملاحظات", "Notes"), c.note)]),
+            Tiles([(say("أصناف تم جردها", "Parts counted"), c.lines_total), (say("أصناف بها فرق", "With a difference"), c.lines_different),
+                   (say("قيمة الزيادة (EGP)", "Surplus (EGP)"), c.surplus_value), (say("قيمة العجز (EGP)", "Shortage (EGP)"), c.shortage_value),
+                   (say("صافي الفرق (EGP)", "Net difference (EGP)"), c.net_value)]),
+            Table(say("تفاصيل الجرد", "Counted parts"), [
+                say("القطعة", "Part"), say("المكان", "Place"), say("الكمية المسجلة", "Recorded"), say("الكمية الفعلية", "Counted"),
+                say("الفرق", "Difference"), say("تكلفة الوحدة", "Unit cost"), say("قيمة الفرق", "Difference value")],
+                [[self._part_name(x.part), " / ".join(p for p in (x.store, x.shelf, x.bin) if p) or None, x.system_quantity, x.counted_quantity,
+                  x.difference, self._cost(x.unit_cost), x.difference_value] for x in c.lines], [62, 50, 28, 28, 22, 30, 32], numbers=[2, 3, 4, 5, 6],
+                total=[say("صافي الفرق", "Net difference"), *[None] * 5, c.net_value] if c.lines else None,
+                note=self._currency_note(c.unpriced_differences))],
+            self._brand(c.hospital.id), landscape=True)

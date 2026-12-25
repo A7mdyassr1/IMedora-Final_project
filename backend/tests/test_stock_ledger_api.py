@@ -400,3 +400,42 @@ def test_the_database_refuses_an_impossible_ledger_row(inv):
                    "'transfer_in', 1, 1, 2, NULL", "'correction', 0, 1, 1, NULL"):
         with pytest.raises(Exception, match="ck_movement"):
             inv["sql"](base.format(values), i=row["id"])
+
+
+def test_reports_match_the_api_and_hide_prices(client, inv):
+    from tests.test_reports_api import issue
+    from tests.pdf_text import text as pdf_text
+    from openpyxl import load_workbook
+    import io
+    h = inv["h"]
+    a, b = inv["part"]("Pump"), inv["part"]("Unpriced")
+    row = inv["stock_row"](a["id"], quantity=0, threshold=20)
+    inv["stock_row"](b["id"], quantity=2)
+    client.patch(f"{API}/inventory/{row['id']}", headers=h["eng_h1"], json={"target_quantity": 30})
+    inv["receive"](row, 10, "111.11")
+    inv["use"](a, 4)
+    count = client.post(f"{API}/stock-counts", headers=h["eng_h1"], json={"lines": [{"inventory_id": row["id"], "counted_quantity": 5}]}).json()
+
+    def cells(kind, who="eng_h1", **filters):
+        r = issue(client, h[who], kind, "xlsx", **filters)
+        assert r.status_code == 200, r.text
+        return [c for sheet in load_workbook(io.BytesIO(r.content)) for line in sheet.iter_rows(values_only=True) for c in line if c is not None]
+    summary = client.get(f"{API}/inventory/summary", headers=h["eng_h1"]).json()
+    assert summary["total_value"] == "666.66"
+    expected = {"inventory_stock": 666.66, "stock_movements": 1111.10, "parts_usage": 444.44, "purchase_list": 2666.64}
+    for kind, number in expected.items():
+        found = cells(kind)
+        assert any(isinstance(c, (int, float)) and abs(c - number) < 0.001 for c in found), (kind, found)
+        for language in ("ar", "en"):
+            assert issue(client, h["eng_h1"], kind, language=language).status_code == 200
+    assert "No price" in cells("inventory_stock")
+    assert any(isinstance(c, (int, float)) and abs(c + 111.11) < 0.001 for c in cells("stock_count", stock_count_id=count["id"]))
+    for kind in ("inventory_stock", "stock_movements"):   # a technician's copy: quantities, no prices
+        shown = " ".join(map(str, cells(kind, "tech_h1"))) + pdf_text(issue(client, h["tech_h1"], kind).content)
+        assert not any(x in shown for x in ("111.11", "666.66", "EGP", "444.44")), kind
+    for kind, f in (("parts_usage", {}), ("purchase_list", {}), ("stock_count", {"stock_count_id": count["id"]})):
+        err(issue(client, h["tech_h1"], kind, **f), 403)
+    for kind in expected:
+        err(issue(client, h["dept_icu"], kind), 403)
+    err(issue(client, h["eng_h2"], "stock_count", stock_count_id=count["id"]), 404)
+    assert "Pump" not in " ".join(map(str, cells("inventory_stock", "eng_h2")))

@@ -8,9 +8,11 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_vali
 
 from app.core.contract_status import ContractStatus
 from app.core.enums import ContractType, TicketPriority, TicketStatus
+from app.schemas.part import MovementKind, PartCategory, StockStatus
 
 ReportType = Literal["maintenance_record", "maintenance_records", "preventive_schedule", "device_history", "tickets",
-                     "contract_performance", "contracts"]
+                     "contract_performance", "contracts", "inventory_stock", "stock_movements", "parts_usage", "purchase_list",
+                     "stock_count"]
 
 
 class ReportFilters(BaseModel):
@@ -29,6 +31,13 @@ class ReportFilters(BaseModel):
     contract_status: Optional[List[ContractStatus]] = None
     contract_type: Optional[ContractType] = None
     schedule_state: Optional[Literal["active", "inactive", "upcoming", "due_today", "overdue"]] = None
+    inventory_id: Optional[uuid.UUID] = None
+    stock_count_id: Optional[uuid.UUID] = None
+    manufacturer_id: Optional[uuid.UUID] = None
+    category: Optional[PartCategory] = None
+    stock_status: Optional[StockStatus] = None
+    place: Optional[Annotated[str, StringConstraints(strip_whitespace=True, max_length=100)]] = None
+    movement_kind: Optional[List[MovementKind]] = None
     search: Optional[Annotated[str, StringConstraints(strip_whitespace=True, max_length=100)]] = None
     date_from: Optional[date] = Field(default=None, description="Inclusive, a day in `timezone`.")
     date_to: Optional[date] = Field(default=None, description="Inclusive, a day in `timezone`.")
@@ -53,8 +62,14 @@ ALLOWED: Dict[str, set] = {
     "tickets": {"device_id", "hospital_id", "department_id", "ticket_status", "priority", "assigned_to_me", "search", "date_from", "date_to"},
     "contract_performance": {"contract_id"},
     "contracts": {"device_id", "hospital_id", "company_id", "contract_status", "contract_type", "search"},
+    "inventory_stock": {"hospital_id", "category", "manufacturer_id", "stock_status", "place", "search"},
+    "stock_movements": {"hospital_id", "category", "inventory_id", "company_id", "movement_kind", "search", "date_from", "date_to"},
+    "parts_usage": {"hospital_id", "device_id", "date_from", "date_to"},
+    "purchase_list": {"hospital_id", "category", "manufacturer_id", "place", "search"},
+    "stock_count": {"stock_count_id"},
 }
-REQUIRED = {"maintenance_record": "record_id", "device_history": "device_id", "contract_performance": "contract_id"}
+REQUIRED = {"maintenance_record": "record_id", "device_history": "device_id", "contract_performance": "contract_id",
+            "stock_count": "stock_count_id"}
 
 
 class ReportRequest(BaseModel):
