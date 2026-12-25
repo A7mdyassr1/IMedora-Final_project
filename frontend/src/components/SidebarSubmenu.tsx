@@ -127,7 +127,7 @@ export default function SidebarSubmenu({ id, title, icon: Icon, items, collapsed
       >
         <span className="sidebar-link-icon"><Icon size={20} aria-hidden="true" /></span>
         <span className="sidebar-link-label">{title}</span>
-        <ChevronDown className="sidebar-submenu-chevron" size={17} aria-hidden="true" />
+        <ChevronDown className="sidebar-submenu-chevron" size={18} aria-hidden="true" />
       </button>
 
       {!iconsOnly && (
