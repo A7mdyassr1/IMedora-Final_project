@@ -136,6 +136,11 @@ export function Facts({ items, columns = 3 }: { items: (readonly [string, ReactN
 
 export function Tabs<T extends string>({ label, tabs, value, onChange }: { label: string; tabs: { id: T; label: string; count?: number }[]; value: T; onChange: (id: T) => void }) {
   const { language } = useLanguage()
+  const strip = useRef<HTMLDivElement>(null)
+  useEffect(() => {  // narrow screens: bring the chosen tab into view, without moving the page
+    const box = strip.current, tab = box?.querySelector<HTMLElement>('[aria-selected="true"]')
+    if (box && tab) box.scrollLeft += tab.getBoundingClientRect().left - box.getBoundingClientRect().left - (box.clientWidth - tab.offsetWidth) / 2
+  }, [value])
   function onKey(event: React.KeyboardEvent) {
     const step = { ArrowRight: language === 'ar' ? -1 : 1, ArrowLeft: language === 'ar' ? 1 : -1 }[event.key]
     if (!step) return
@@ -145,7 +150,7 @@ export function Tabs<T extends string>({ label, tabs, value, onChange }: { label
     event.currentTarget.querySelector<HTMLElement>(`[data-tab="${next.id}"]`)?.focus()
   }
   return (
-    <div role="tablist" aria-label={label} onKeyDown={onKey} className="flex gap-1 overflow-x-auto border-b border-slate-200">
+    <div ref={strip} role="tablist" aria-label={label} onKeyDown={onKey} className="flex gap-1 overflow-x-auto border-b border-slate-200">
       {tabs.map((tab) => <button key={tab.id} type="button" role="tab" data-tab={tab.id} aria-selected={tab.id === value} tabIndex={tab.id === value ? 0 : -1} onClick={() => onChange(tab.id)}
         className={`min-h-11 shrink-0 border-b-2 px-4 text-sm font-bold ${tab.id === value ? 'border-teal-700 text-teal-800' : 'border-transparent text-slate-500 hover:text-slate-700'}`}>{tab.label}{tab.count !== undefined && <span className="ms-1.5 text-xs font-semibold text-slate-500">({tab.count})</span>}</button>)}
     </div>

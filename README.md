@@ -12,7 +12,7 @@ reference documents.
 |---|---|
 | Backend API (`backend/`) | Implemented: FastAPI + SQLAlchemy on PostgreSQL. Covers organizations and hospitals, users, devices and catalog, tickets, maintenance, parts, notifications, attachments, risk and QA records, device history, analytics, imports, staff, audit logs, and the AI chat proxy. |
 | AI service (`ai/`) | Implemented as a standalone service: chatbot agent, tool calls into hospital data, document retrieval (RAG), grounding checks, and deterministic answer verification (QVL v1.0). |
-| Database (`database/`) | PostgreSQL schema owned by Alembic migrations (`database/migrations`, head `0006_phase6_hardening`). The backend is the only component that connects to it. |
+| Database (`database/`) | PostgreSQL schema owned by Alembic migrations (`database/migrations`, head `0010_issued_reports`). The backend is the only component that connects to it. |
 | Web frontend (`frontend/`) | React and TypeScript application, Arabic and English, light and dark themes. Uses the backend API for all data and for the AI assistant; it has no mock data ([frontend/README.md](frontend/README.md)). Its container has not been built or run. |
 | Mobile app (`mobile/`, Flutter) | Connected to the backend API, including the AI assistant, for all four roles; Arabic and English. Mock data is an explicit option of debug builds only. **Not yet tested on a physical phone** ([mobile/README.md](mobile/README.md)). |
 | Deployment | Docker Compose files are prepared, but **no image has been built and no container has run** (see [Validation status](#validation-status)). |

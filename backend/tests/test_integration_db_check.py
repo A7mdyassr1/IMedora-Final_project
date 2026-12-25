@@ -19,7 +19,7 @@ from tests import db_guard
 SECRET = "pw-SENTINEL-7d1e"
 GOOD = f"postgresql+psycopg2://imedora_integration_test:{SECRET}@localhost:5432/imedora_integration_test"
 DEV = "postgresql+psycopg2://imedora:devpw@localhost:5432/imedora"
-HEAD = "0006_phase6_hardening"
+HEAD = "0010_issued_reports"  # the newest migration: update it with every new one
 
 
 def with_db(name: str) -> str:
@@ -145,9 +145,9 @@ def test_accepts_a_migrated_and_a_fresh_database():
     ({"memberships": 1}, "member of 1"),
     ({"extra_schemas": 1}, "besides public"),
     ({"has_alembic_version": False, "versions": []}, "alembic_version does not exist"),
-    ({"versions": ["0005_phase5_supporting"]}, "expected \\['0006"),
-    ({"versions": [HEAD, HEAD]}, "expected \\['0006"),
-    ({"versions": []}, "expected \\['0006"),
+    ({"versions": ["0005_phase5_supporting"]}, f"expected \\['{HEAD}'\\]"),
+    ({"versions": [HEAD, HEAD]}, f"expected \\['{HEAD}'\\]"),
+    ({"versions": []}, f"expected \\['{HEAD}'\\]"),
 ])
 def test_refuses_every_unexpected_fact_when_migrated(overrides, reason):
     with pytest.raises(chk.Refused, match=reason):

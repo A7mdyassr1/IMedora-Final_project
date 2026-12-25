@@ -41,7 +41,9 @@ ROLES = {"admin", "biomedical_engineer", "technician", "department_user"}
 NOTIFICATION_TYPES = {"ticket_created", "ticket_assigned", "ticket_status_changed", "ticket_resolved", "device_alert",
                       # docs/api/mobile-contract.md (notifications): admins also get password_reset_requested; B13 adds
                       # the reminders of app/services/notification_service.py for technicians and engineers
-                      "password_reset_requested", "risk_level_changed", "maintenance_due", "qa_due"}
+                      "password_reset_requested", "risk_level_changed", "maintenance_due", "qa_due",
+                      # maintenance contracts: reminders for engineers and administrators
+                      "contract_expiring", "contract_expired"}
 
 # Dart field -> (OpenAPI schema, JSON path, nullable in the API). "a.b" = nested object.
 MOBILE_MODELS = {

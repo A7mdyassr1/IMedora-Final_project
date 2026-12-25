@@ -120,10 +120,11 @@ class Document(FPDF):
         self.set_text_shaping(True)
 
     def direction_of(self, value: str) -> str:
-        """The page's own direction as soon as the text holds a letter of its language."""
+        """Arabic page: right to left as soon as there is an Arabic letter. English page: decided by the first letter."""
         if self.ar:
             return "rtl" if _ARABIC.search(value) else "ltr"
-        return "rtl" if _ARABIC.search(value) and not _LATIN.search(value) else "ltr"
+        arabic, latin = _ARABIC.search(value), _LATIN.search(value)
+        return "rtl" if arabic and (latin is None or arabic.start() < latin.start()) else "ltr"
 
     def room(self, height: float) -> None:
         """A new page unless `height` still fits."""

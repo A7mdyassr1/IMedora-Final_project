@@ -438,11 +438,11 @@ class ReportService:
         table = [[c.contract_number, c.title, (None if self.ar else c.company.name_en) or c.company.name_ar, c.hospital.name,
                   self.word(L.CONTRACT_TYPE, c.contract_type), c.start_date, c.end_date, c.days_remaining, c.device_count,
                   self.word(L.CONTRACT_STATUS, c.status)] for c in rows]
-        widths, numbers = [27, 42, 34, 34, 28, 23, 23, 19, 18, 24], [7, 8]
+        widths, numbers = [41, 35, 33, 28, 25, 23, 23, 18, 17, 24], [7, 8]
         if prices:
             headings += [say("القيمة", "Value"), say("العملة", "Currency")]
             table = [[*line, c.value, c.currency if c.value is not None else None] for line, c in zip(table, rows)]
-            widths, numbers = [*widths, 28, 17], [*numbers, 10]
+            widths, numbers = [*widths, 27, 20], [*numbers, 10]
         ending = [s.value for s in f.contract_status or []] == ["expiring_soon"]
         return Report(say("العقود التي تنتهي قريبًا", "Contracts ending soon") if ending else say("قائمة عقود الصيانة", "Maintenance contracts"),
                       [Tiles(tiles), Table(say("العقود (الأقرب انتهاءً أولًا)", "Contracts (earliest end first)"), headings, table, widths, numbers=numbers)],

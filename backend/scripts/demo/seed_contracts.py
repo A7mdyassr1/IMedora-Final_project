@@ -138,7 +138,7 @@ class Seed:
                 c = service.sign(self.scope, c.id, ContractSign(signed_date=signed, second_party_name=COMPANIES[company]["contact_person"], **SIGNATURES))
             if key == "active":
                 service.amend(self.scope, c.id, AmendmentCreate(
-                    signed_date=self.today - timedelta(days=90), description="زيادة زمن التغطية وتعديل القيمة بعد مراجعة نصف سنوية",
+                    signed_date=self.today - timedelta(days=90), description="تقليل زمن الاستجابة وتعديل القيمة بعد مراجعة نصف سنوية",
                     second_party_name=COMPANIES[company]["contact_person"], changes={"value": "196500.00", "response_time_hours": 3}, **SIGNATURES))
             if key == "cancelled":
                 service.cancel(self.scope, c.id, "إلغاء تجريبي: نقل الأجهزة إلى عقد آخر")

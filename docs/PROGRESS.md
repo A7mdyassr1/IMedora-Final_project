@@ -17,7 +17,7 @@ If the work stops, read this file and continue from the first step that is not "
 | 5. Protocol document | done | PDF tests, every page looked at in Arabic and English, preview checked in a browser. The clause texts need a legal review |
 | 6. Branded reports | done | Seven reports, PDF and Excel, Arabic and English; 15 API tests; every report type drawn and looked at; print buttons walked through in a browser (1440 and 390 px) |
 | 7. Demo data | done | `python -m scripts.demo.seed_contracts` (shows the plan unless `--apply`); 3 tests; run twice on a test database and looked at in a browser. Not run on the main database |
-| 8. Verification and report | in progress | |
+| 8. Verification and report | done | [CONTRACTS_REPORT.md](CONTRACTS_REPORT.md), with the test results and what was not verified. Sample PDFs in `docs/samples` |
 
 ## Inventory
 
