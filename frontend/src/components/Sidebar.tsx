@@ -1,6 +1,6 @@
 
 import { NavLink } from 'react-router-dom'
-import { Fragment, type ComponentType } from 'react'
+import type { ComponentType } from 'react'
 import {
   BadgeCheck,
   Bell,
@@ -28,6 +28,7 @@ import { useLanguage } from '../locales/languageStore'
 import type { TranslationKey } from '../locales/translations'
 import { displayHospitalName } from '../locales/displayLabels'
 import { canManageSystemSettings, canManageTechnicians, canManageUsers } from '../features/adminPermissions'
+import SidebarSubmenu from './SidebarSubmenu'
 import './Sidebar.css'
 
 interface SidebarProps {
@@ -40,6 +41,8 @@ interface SidebarProps {
 interface SidebarSubItem {
   title: string
   path: string
+  key: TranslationKey
+  end?: boolean
 }
 
 interface SidebarMenuItem {
@@ -70,8 +73,9 @@ const menuGroups: SidebarMenuGroup[] = [
         path: '/maintenance',
         icon: Wrench,
         children: [
-          { title: 'جداول الصيانة', path: '/maintenance/schedules' },
-          { title: 'سجلات الصيانة', path: '/maintenance/records' },
+          { title: 'نظرة عامة', path: '/maintenance', key: 'maintenanceOverview', end: true },
+          { title: 'جداول الصيانة', path: '/maintenance/schedules', key: 'schedules' },
+          { title: 'سجلات الصيانة', path: '/maintenance/records', key: 'records' },
         ],
       },
       { title: 'طلبات الصيانة', path: '/tickets', icon: ClipboardList },
@@ -103,7 +107,6 @@ const menuGroups: SidebarMenuGroup[] = [
 const navGroupKeys: TranslationKey[] = ['navMain', 'navOperations', 'navQuality', 'navSystem']
 const navPathKeys: Record<string, TranslationKey> = {
   '/dashboard': 'dashboard', '/devices': 'devices', '/maintenance': 'maintenance',
-  '/maintenance/schedules': 'schedules', '/maintenance/records': 'records',
   '/tickets': 'tickets', '/technicians': 'technicians', '/inventory': 'inventory', '/risk-management': 'risks',
   '/quality-assurance': 'quality', '/attachments': 'attachments', '/analytics': 'analytics',
   '/notifications': 'notifications', '/ai-assistant': 'assistant', '/users': 'users', '/settings': 'settings',
@@ -180,45 +183,41 @@ function Sidebar({
                 {group.items.map((item) => {
                   const Icon = item.icon
 
-                  return (
-                    <Fragment key={item.path}>
-                      <NavLink
-                        key={item.path}
-                        to={item.path}
-                        end={item.path === '/dashboard' || item.path === '/maintenance'}
-                        onClick={onClose}
-                        title={collapsed ? (language === 'ar' ? item.title : t(navPathKeys[item.path] ?? 'dashboard')) : undefined}
-                        className={({ isActive }) =>
-                          `sidebar-link ${isActive ? 'active' : ''}`
-                        }
-                      >
-                        <span className="sidebar-link-icon">
-                          <Icon size={20} aria-hidden="true" />
-                        </span>
+                  const title = language === 'ar' ? item.title : t(navPathKeys[item.path] ?? 'dashboard')
 
-                        <span className="sidebar-link-label">
-                          {language === 'ar' ? item.title : t(navPathKeys[item.path] ?? 'dashboard')}
-                        </span>
-                      </NavLink>
-                      {item.children && (
-                        <div className="sidebar-sub-links">
-                          {item.children.map((child) => (
-                            <NavLink
-                              key={child.path}
-                              to={child.path}
-                              onClick={onClose}
-                              title={collapsed ? (language === 'ar' ? child.title : t(child.path.endsWith('schedules') ? 'schedules' : 'records')) : undefined}
-                              className={({ isActive }) =>
-                                `sidebar-sub-link ${isActive ? 'active' : ''}`
-                              }
-                            >
-                              <span className="sidebar-sub-link-marker" aria-hidden="true" />
-                              <span className="sidebar-sub-link-label">{language === 'ar' ? child.title : t(child.path.endsWith('schedules') ? 'schedules' : 'records')}</span>
-                            </NavLink>
-                          ))}
-                        </div>
-                      )}
-                    </Fragment>
+                  if (item.children) {
+                    return (
+                      <SidebarSubmenu
+                        key={item.path}
+                        id={item.path}
+                        title={title}
+                        icon={Icon}
+                        collapsed={collapsed}
+                        onNavigate={onClose}
+                        items={item.children.map((child) => ({
+                          path: child.path, end: child.end, title: language === 'ar' ? child.title : t(child.key),
+                        }))}
+                      />
+                    )
+                  }
+
+                  return (
+                    <NavLink
+                      key={item.path}
+                      to={item.path}
+                      end={item.path === '/dashboard'}
+                      onClick={onClose}
+                      title={collapsed ? title : undefined}
+                      className={({ isActive }) =>
+                        `sidebar-link ${isActive ? 'active' : ''}`
+                      }
+                    >
+                      <span className="sidebar-link-icon">
+                        <Icon size={20} aria-hidden="true" />
+                      </span>
+
+                      <span className="sidebar-link-label">{title}</span>
+                    </NavLink>
                   )
                 })}
               </div>

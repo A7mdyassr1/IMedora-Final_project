@@ -1,0 +1,33 @@
+# Progress: contracts, reports, interface, inventory
+
+If the work stops, read this file and continue from the first step that is not "done".
+
+- Branch 1: `feature/contracts-reports-ui` (contracts, reports, interface). Branch 2: `feature/inventory-pro`, created from branch 1.
+- Nothing is pushed. The main database (`imedora_integration_test` on port 5432) is **not** migrated or seeded without the owner's approval.
+- Tests that need a database run only on throwaway PostgreSQL servers.
+
+## Contracts, reports and interface
+
+| Phase | Status | Notes |
+|---|---|---|
+| 1. Collapsible sidebar group | done | Tested in a browser, Arabic and English, desktop, icons only and 390 px |
+| 2. Settings page | in progress | |
+| 3. Maintenance companies | not started | |
+| 4. Contracts | not started | |
+| 5. Protocol document | not started | |
+| 6. Branded reports | not started | |
+| 7. Demo data | not started | |
+| 8. Verification and report | not started | |
+
+## Inventory
+
+| Part | Status |
+|---|---|
+| 1. Part data and photos | not started |
+| 2. Prices | not started |
+| 3. Stock movements | not started |
+| 4. Totals | not started |
+| 5. Pages | not started |
+| 6. Reports | not started |
+| Demo data | not started |
+| Verification and report | not started |

@@ -198,6 +198,76 @@ html[data-language="en"] .app-sidebar .user-profile {
   box-shadow: 0 4px 13px rgba(8,75,62,.10);
 }
 
+/* A group that opens in place (SidebarSubmenu.tsx). */
+.sidebar-submenu-toggle {
+  width: 100%;
+  background: transparent;
+  border: 0;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.sidebar-submenu-toggle.has-current {
+  color: white;
+  background: rgba(255,255,255,.2);
+}
+
+.sidebar-submenu-chevron {
+  flex-shrink: 0;
+  transition: rotate .2s ease;
+}
+
+.sidebar-submenu-toggle[aria-expanded="true"] .sidebar-submenu-chevron {
+  rotate: 180deg;
+}
+
+.sidebar-submenu-panel {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition: grid-template-rows .2s ease, opacity .2s ease;
+}
+
+.sidebar-submenu-panel.is-open {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+
+.sidebar-submenu-clip {
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* The same group beside the icons-only sidebar. */
+.sidebar-flyout {
+  position: fixed;
+  z-index: 110;
+  min-width: 190px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px;
+  color: #f4fffb;
+  background: #17706b;
+  border: 1px solid rgba(255,255,255,.18);
+  border-radius: 14px;
+  box-shadow: 0 14px 34px rgba(6,45,48,.28);
+  animation: motion-fade var(--motion-fast) ease-out backwards;
+}
+
+.sidebar-flyout-title {
+  margin: 0;
+  padding: 2px 9px 8px;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.sidebar-flyout :focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: -2px;
+}
+
 .sidebar-sub-links {
   display: flex;
   flex-direction: column;
@@ -345,7 +415,6 @@ html[data-language="en"] .sidebar-sub-link.active {
 .is-collapsed .hospital-brand-info,
 .is-collapsed .sidebar-group-title,
 .is-collapsed .sidebar-link-label,
-.is-collapsed .sidebar-sub-link-label,
 .is-collapsed .user-info,
 .is-collapsed .user-logout,
 .is-collapsed .sidebar-footer {
@@ -362,15 +431,8 @@ html[data-language="en"] .sidebar-sub-link.active {
   padding-inline: 0;
 }
 
-.is-collapsed .sidebar-sub-links {
-  margin: 2px 0 5px;
-  padding: 0;
-  border: 0;
-}
-
-.is-collapsed .sidebar-sub-link {
-  justify-content: center;
-  padding-inline: 0;
+.is-collapsed .sidebar-submenu-chevron {
+  display: none;
 }
 
 /* Main layout */
@@ -1044,10 +1106,13 @@ html[data-language="en"] .sidebar-sub-link.active {
   .app-sidebar.is-collapsed .hospital-brand-info,
   .app-sidebar.is-collapsed .sidebar-group-title,
   .app-sidebar.is-collapsed .sidebar-link-label,
-  .app-sidebar.is-collapsed .sidebar-sub-link-label,
   .app-sidebar.is-collapsed .user-info,
   .app-sidebar.is-collapsed .user-logout,
   .app-sidebar.is-collapsed .sidebar-footer {
+    display: block;
+  }
+
+  .app-sidebar.is-collapsed .sidebar-submenu-chevron {
     display: block;
   }
 
