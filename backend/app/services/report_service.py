@@ -482,6 +482,11 @@ class ReportService:
     def _cost(self, value: Optional[Decimal]):
         return self.say("بدون سعر", "No price") if value is None else value
 
+    @staticmethod
+    def _place(row) -> Optional[str]:
+        """Store on one line, shelf and bin on the next: a mixed Arabic/Latin line would wrap badly."""
+        return "\n".join(x for x in (row.store, " / ".join(y for y in (row.shelf, row.bin) if y)) if x) or None
+
     def _stock_filters(self) -> InventoryFilters:
         f = self.f
         return InventoryFilters(hospital_id=f.hospital_id, category=f.category, manufacturer_id=f.manufacturer_id,
@@ -501,9 +506,9 @@ class ReportService:
         tiles = [(say("عدد الأصناف", "Parts"), totals["parts"]), (say("منخفضة", "Low"), totals["low_stock"]),
                  (say("نفدت", "Out of stock"), totals["out_of_stock"])]
         headings = [say("القطعة", "Part"), say("الفئة", "Category"), say("المستشفى", "Hospital"), say("المكان", "Place"), say("الوحدة", "Unit"),
-                    say("الكمية", "On hand"), say("الحد الأدنى", "Minimum"), say("المستهدف", "Target"), say("الحالة", "Status")]
+                    say("الكمية", "On hand"), say("الحد الأدنى", "Minimum"), say("الهدف", "Target"), say("الحالة", "Status")]
         table = [[self._part_name(i.part), self.word(L.PART_CATEGORY, i.part.category), i.hospital.name,
-                  " / ".join(x for x in (i.store, i.shelf, i.bin) if x) or None, self.word(L.UNIT, i.part.unit), i.quantity_on_hand,
+                  self._place(i), self.word(L.UNIT, i.part.unit), i.quantity_on_hand,
                   i.reorder_threshold, i.target_quantity, self.word(L.STOCK_STATUS, i.status)] for i in rows]
         widths, numbers, total = [48, 30, 34, 32, 16, 18, 18, 18, 22], [5, 6, 7], None
         if prices:
@@ -600,7 +605,7 @@ class ReportService:
                    (say("الإجمالي المتوقع (EGP)", "Expected total (EGP)"), grand)]),
             Table(say("القطع عند الحد الأدنى أو أقل", "Parts at or below their minimum"), [
                 say("القطعة", "Part"), say("الفئة", "Category"), say("المستشفى", "Hospital"), say("الكمية الحالية", "On hand"),
-                say("الحد الأدنى", "Minimum"), say("المستهدف", "Target"), say("الكمية المقترحة", "Suggested"), say("الوحدة", "Unit"),
+                say("الحد الأدنى", "Minimum"), say("الهدف", "Target"), say("الكمية المقترحة", "Suggested"), say("الوحدة", "Unit"),
                 say("السعر المتوقع", "Expected price"), say("مصدر السعر", "Price from"), say("الإجمالي", "Line total")],
                 [[self._part_name(inv.part), self.word(L.PART_CATEGORY, inv.part.category), inv.hospital.name, inv.quantity_on_hand,
                   inv.reorder_threshold, inv.target_quantity, q, self.word(L.UNIT, inv.part.unit), self._cost(price), source_word.get(source), value]
@@ -625,7 +630,7 @@ class ReportService:
             Table(say("تفاصيل الجرد", "Counted parts"), [
                 say("القطعة", "Part"), say("المكان", "Place"), say("الكمية المسجلة", "Recorded"), say("الكمية الفعلية", "Counted"),
                 say("الفرق", "Difference"), say("تكلفة الوحدة", "Unit cost"), say("قيمة الفرق", "Difference value")],
-                [[self._part_name(x.part), " / ".join(p for p in (x.store, x.shelf, x.bin) if p) or None, x.system_quantity, x.counted_quantity,
+                [[self._part_name(x.part), self._place(x), x.system_quantity, x.counted_quantity,
                   x.difference, self._cost(x.unit_cost), x.difference_value] for x in c.lines], [62, 50, 28, 28, 22, 30, 32], numbers=[2, 3, 4, 5, 6],
                 total=[say("صافي الفرق", "Net difference"), *[None] * 5, c.net_value] if c.lines else None,
                 note=self._currency_note(c.unpriced_differences))],

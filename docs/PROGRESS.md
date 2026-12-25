@@ -21,12 +21,13 @@ If the work stops, read this file and continue from the first step that is not "
 
 ## Inventory
 
-| Part | Status |
-|---|---|
-| 1. Part data and photos | not started |
-| 2. Prices | not started |
-| 3. Stock movements | not started |
-| 4. Totals | not started |
-| 5. Pages | not started |
-| Demo data | not started |
-| Verification and report | not started |
+| Part | Status | Notes |
+|---|---|---|
+| 1. Part data and photos | done | Migration `0011`; photo tests; browser walk-through, including a broken picture |
+| 2. Prices | done | Average cost, target price warning, price history with a chart, opening cost once |
+| 3. Stock movements | done | Migration `0012`; append-only ledger, receipts, loss, correction, transfer, stock count |
+| 4. Totals | done | Totals from the backend for the whole filtered list; cost on the maintenance record and the device page |
+| 5. Pages | done | Arabic and English at 1440 and 390 px, dark theme, every role |
+| 6. Reports | done | Five reports, PDF and Excel, Arabic and English; every PDF looked at |
+| Demo data | done | `python -m scripts.demo.seed_inventory` (shows the plan unless `--apply`); run twice on a test database. Not run on the main database |
+| Verification and report | in progress | [INVENTORY_REPORT.md](INVENTORY_REPORT.md) |
