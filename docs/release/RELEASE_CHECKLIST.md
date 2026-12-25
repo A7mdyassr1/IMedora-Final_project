@@ -18,9 +18,9 @@ deployment.
 | Local integration | DONE (Windows, loopback, synthetic data) | PostgreSQL 17.11, backend, AI service, Ollama and the web app started together from the merged source; health checks 200; four roles checked live | - |
 | Flutter | DONE on the PC | 323 tests pass, no analysis issues, debug APK builds; 28 live read-only tests of the app's code against the running backend | release signing key, final application id |
 | Web | DONE locally | type check, lint, 18 offline tests, production build, 7 live tests; every page opened in a browser for the four roles; `npm audit` 0 | container; some light-theme text has low contrast; live saving of users, organization, departments, locations, schedules and record edits is untested |
-| Backend | DONE, one gap | 971 tests pass without a database | the 608 tests that need PostgreSQL last passed on 2026-12-08 and were not rerun on the merged branch |
+| Backend | DONE, one gap | 979 tests pass without a database; the first-installation command passes 47 tests on a disposable PostgreSQL 17.11 | the 595 tests that need the integration PostgreSQL database last passed on 2026-12-08 and were not rerun on the merged branch |
 | AI | DONE for local use | 2,930 tests pass (13 skipped); live English and Arabic answers from the manuals; hospital-data callbacks off | answers from a 4B model vary, and Arabic answers are always `REVIEW_REQUIRED`; production embedding model (below) |
-| Docker | BLOCKED (external) | `docker-compose.yml` is valid against the official Compose schema; `AI_DATA_CALLBACKS_ENABLED: "false"` | no image built, no container run; no supported way to create the first administrator (deployment guide, "Operator decisions") |
+| Docker | BLOCKED (external) | `docker-compose.yml` is valid against the official Compose schema; `AI_DATA_CALLBACKS_ENABLED: "false"` | no image built, no container run; the first-administrator command is tested without Docker only |
 | Physical Android phone | BLOCKED (external) | none | install, sign-in, camera QR scan, photo upload, stored session, Arabic layout |
 | GitHub publication | PENDING (owner) | release branch exists locally only | approval to push and open a pull request; repository visibility and rights to the bundled manuals; close PR #4 (its content is included) |
 

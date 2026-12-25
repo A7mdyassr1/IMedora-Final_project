@@ -141,19 +141,24 @@ Run in this order. Step 1 is the only one that writes the `ai_index` volume.
    curl -fsS http://127.0.0.1:8000/health/db        # {"status":"ok","database":"up"}
    ```
    `backend` "healthy" only means its process answers `/health` (see [Backend health](#backend-health)).
-4. **AI service** (only after steps 1–2 succeeded):
+4. **First organization, hospital and administrator** (once per installation; step 3 must have succeeded):
+   ```bash
+   docker compose run --rm backend python -m app.bootstrap
+   ```
+   It asks for the names, codes and email, and for the password twice (not shown). Details, automation and failures:
+   [First administrator](#first-administrator-once-per-installation).
+5. **AI service** (only after steps 1–2 succeeded):
    ```bash
    docker compose up -d ai
    docker compose ps ai                             # healthy once /health/ready answers 200
    docker compose logs ai | grep production_guard   # production_guard=passed
    ```
-5. **Web app** (optional; needs the backend from step 3):
+6. **Web app** (optional; needs the backend from step 3):
    ```bash
    docker compose --profile frontend up -d frontend
    curl -fsS http://127.0.0.1:3000/api/v1/health    # answered by the backend through the web container
    ```
-   Then open `http://<host>:3000`. Signing in needs a first administrator: see
-   [Operator decisions](#operator-decisions-before-the-first-start).
+   Then open `http://<host>:3000` and sign in as the administrator of step 4.
 
 **If indexing fails:**
 
@@ -170,6 +175,34 @@ Run in this order. Step 1 is the only one that writes the `ai_index` volume.
 - The `ai-index` service's command is `--rebuild`, so every run replaces the whole index. Before rebuilding an
   index that is in use, see [ai-service.md §12](ai-service.md#12-rollback-updates-and-security-before-production)
   (keep the previous volume during the rollback window).
+
+## First administrator (once per installation)
+
+`python -m app.bootstrap` (`backend/app/bootstrap.py`) creates the first organization, its first hospital, the four
+standard roles and one administrator, in a single transaction. Nothing runs it automatically and no HTTP route reaches
+it: it needs access to the Docker host. The command was tested against PostgreSQL 17.11 without Docker; running it in
+the container is *unverified*.
+
+- **It works only on an uninitialized database.** If any organization or administrator exists, even an inactive one, it
+  changes nothing and exits with 1. Two runs at the same time initialize once. Further hospitals and users are added
+  in the application, by the administrator.
+- **Password:** 10 to 128 characters. It is asked for in the terminal and is never an option of the command, because
+  options end up in the shell history. It is never printed; the database keeps only its Argon2 hash.
+- **Automation** (no terminal): pass the password through the environment by name only, so its value is not on a
+  command line, and unset it afterwards. While the container runs, its environment can be read by anyone with access to
+  Docker on the host, so prefer the prompt.
+  ```bash
+  read -rs IMEDORA_BOOTSTRAP_PASSWORD && export IMEDORA_BOOTSTRAP_PASSWORD
+  docker compose run --rm -T -e IMEDORA_BOOTSTRAP_PASSWORD backend python -m app.bootstrap \
+    --organization-name "City Health" --organization-code CITY \
+    --hospital-name "City Main Hospital" --hospital-code CITY-MAIN \
+    --admin-name "Admin Name" --admin-email admin@example.org
+  unset IMEDORA_BOOTSTRAP_PASSWORD
+  ```
+- **Exit codes:** 0 initialized; 1 refused or failed, nothing changed; 2 missing or invalid input. Once the data is saved
+  the result is always 0, also after Ctrl+C or when the console cannot show a name. If the connection ends while the
+  data is being saved, the command says that the result is not known (exit code 1): run it again. It refuses if the
+  first run had succeeded.
 
 ## Normal start, stop and restart (*unverified*)
 
@@ -265,7 +298,6 @@ stays as it is.
 | Item | Current state (from the files) | Decision needed |
 |---|---|---|
 | `CORS_ORIGINS` | Not set in compose. The backend default is `http://localhost:3000` (`backend/app/core/config.py`). With `APP_ENV=production`, `*` is refused. The Flutter app is not a browser and needs no entry. | None for the `frontend` service: it forwards `/api`, so the browser sees one origin. If the web app is served from another address, set the exact origin(s) (`scheme://host[:port]`) through the backend's `environment:` allowlist or an override file. |
-| First organization and administrator | **No supported way yet.** Migrations create neither. `backend/scripts/create_user.py` needs an existing organization and hospital, is not in the backend image, and the database port is not published. A fresh installation starts healthy, but nobody can sign in. | Choose the method (for example a one-off bootstrap job in the backend image) and implement it before the first deployment. Never load the development seed data in production. |
 | `API_DOCS_ENABLED` | Not set in compose, so the default `true` applies: `/docs`, `/redoc` and `/openapi.json` are served on the published port 8000. | Decide whether people who can reach port 8000 may browse the API description. If not, set `API_DOCS_ENABLED=false` for the backend. |
 | Ollama connectivity | `ai` is only on `ai_internal`, and compose defines no `extra_hosts`. Inside the container, `localhost` is the container itself. Ollama listens on `127.0.0.1:11434` by default, which containers cannot reach. | Choose host Ollama (an override with `host.docker.internal:host-gateway`, Ollama bound to a reachable address and firewalled) or an Ollama container on `ai_internal`. Then set `LLM_BASE_URL` in `deploy/ai/.env`. Details and caveats: [ai-service.md §7](ai-service.md#7-provider-connectivity). |
 | PostgreSQL 16 migration validation | The migration chain has not been run against `postgres:16` (see "Known limits"). The image tag is `postgres:16`, not pinned by digest. | Run "First start" step 3 on an empty `db_data` volume in staging and confirm that `migrate` exits 0 at head `0006_phase6_hardening`. Then decide whether to pin the image by digest. |

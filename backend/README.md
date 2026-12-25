@@ -71,7 +71,14 @@ cd backend
 python -m scripts.check_qr_identifiers      # exit 0 = OK, 1 = issues listed, 2 = DATABASE_URL missing
 ```
 
-First admin (and real passwords for the dev-seed users, which only have a placeholder hash):
+First organization, hospital and administrator of an EMPTY database, once (it asks for the values and refuses if an
+organization or an administrator already exists; see `app/bootstrap.py`):
+
+```bash
+python -m app.bootstrap
+```
+
+More users in an existing organization (and real passwords for the dev-seed users, which only have a placeholder hash):
 
 ```bash
 python -m scripts.create_user --email admin@cairomed.example --full-name "Admin" \
@@ -446,7 +453,7 @@ Read-only aggregates under `/api/v1/analytics` (contract: [`docs/api/analytics.m
 
 Guides: [`docs/deployment/README.md`](../docs/deployment/README.md) and [`docs/deployment/ai-service.md`](../docs/deployment/ai-service.md).
 
-- **Image:** `backend/Dockerfile`, built from the repository root (it carries the migrations). Python 3.13 slim, two targets: `migrate` (exact pins from `requirements-migrations.txt`, `alembic upgrade head`) and `runtime` (the API, **one uvicorn worker** - the Decision 7 data-token ledger is per process - non-root, read-only application files, `/health` healthcheck, no uvicorn access log). Writable data folders: `/data/attachments`, `/data/imports` (B12 previews, private) and `/data/avatars` (B14, private). `backend/scripts` is in the image so `run_reminders` and `setup_db_roles` can be run by hand.
+- **Image:** `backend/Dockerfile`, built from the repository root (it carries the migrations). Python 3.13 slim, two targets: `migrate` (exact pins from `requirements-migrations.txt`, `alembic upgrade head`) and `runtime` (the API, **one uvicorn worker** - the Decision 7 data-token ledger is per process - non-root, read-only application files, `/health` healthcheck, no uvicorn access log). Writable data folders: `/data/attachments`, `/data/imports` (B12 previews, private) and `/data/avatars` (B14, private). The first-installation command `python -m app.bootstrap` is in the image; `backend/scripts` is not.
 - **Compose:** `database` → `migrate` → `backend` → `ai` (internal network, signed context), secrets as files. Import previews live on a `tmpfs` (lost on restart = "preview again"), profile pictures on the `avatars` volume.
 - **Not wired yet (owner decision Q1(a), 2026-12-08):** the nginx reverse proxy (rate limits, body cap), running the API as the restricted database role, and the scheduled reminders service. `scripts/setup_db_roles.py` (`--check` verifies) and `scripts/run_reminders.py` exist and are tested, but compose does not run them.
 - **Hardening in the API:** database errors are logged by type, SQLSTATE and constraint, never with statement parameters or PostgreSQL's text (B8 review R4); `CORS_ORIGINS` must hold exact origins and no `*` in production; configuration errors never echo values; the AI chat has an overall deadline.

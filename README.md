@@ -115,9 +115,9 @@ from a real model, also an OpenAI-compatible model server such as Ollama.
    AI_SERVICE_URL=http://127.0.0.1:8100
    AI_CONTEXT_PRIVATE_KEY_FILE=<absolute path>/deploy/backend/keys/backend_context_private.pem
    ```
-   Then run `cd backend && uvicorn app.main:app --port 8000`. An empty database has no organization: load the synthetic
-   development data with `python database/seeds/run_all.py` (repository root), then give a user a password with
-   `python -m scripts.create_user` (from `backend/`; see the backend README).
+   Then run `cd backend && uvicorn app.main:app --port 8000`. An empty database has no organization: create the first
+   one, with its hospital and administrator, with `python -m app.bootstrap` (from `backend/`). To work with synthetic
+   development data instead, see the seeds in [database/README.md](database/README.md).
 5. **Web app**, on <http://127.0.0.1:5173>: `cd frontend && npm ci --ignore-scripts && npm run dev`.
 6. **Mobile app**: `cd mobile && flutter pub get && flutter run`. The default address is the Android emulator's. For a
    phone connected by USB, run `adb reverse tcp:8000 tcp:8000` and add
@@ -162,8 +162,9 @@ docker compose --profile tools run --rm ai-index                 # 1. build the 
 docker compose --profile tools run --rm ai-index python -m ai.services.rag.ingest --verify   # 2. "OK ... manifest=verified"
 docker compose up -d database migrate backend                    # 3. database, migrations, API
 curl -fsS http://127.0.0.1:8000/health/db                        #    the backend's /health checks the process only
-docker compose up -d ai                                          # 4. AI service, only after steps 1-2 succeeded
-docker compose --profile frontend up -d --build frontend         # 5. web app, on port 3000
+docker compose run --rm backend python -m app.bootstrap          # 4. once: first organization, hospital and administrator (asks)
+docker compose up -d ai                                          # 5. AI service, only after steps 1-2 succeeded
+docker compose --profile frontend up -d --build frontend         # 6. web app, on port 3000
 ```
 
 The index job is never part of a normal start or restart: run it again only when the documents or the embedding
@@ -203,9 +204,6 @@ Exact commands and counts: [docs/release/FINAL_QA_REPORT.md](docs/release/FINAL_
 - **PostgreSQL 16 migration validation.** The migration chain ran on PostgreSQL 17.11 (the local test server). It
   has not run against `postgres:16`, the version the Compose file uses.
 - **Linux host permission validation.** The documented least-privilege ownership of secrets and keys is untested.
-- **First administrator in Docker.** The backend image does not contain `scripts/create_user.py`, the database port is
-  not published, and migrations create no organization. A fresh Docker installation therefore has no way to sign in
-  until this is decided (see the deployment guide, "Operator decisions").
 - **Container-to-Ollama connectivity.** The AI container has not reached a model server.
 - **Other open items:**
   - approval of an embedding model (the P18 evaluation is not closed);
