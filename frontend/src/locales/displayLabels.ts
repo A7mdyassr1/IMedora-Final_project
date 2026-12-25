@@ -139,16 +139,6 @@ const ticketCategoriesEn: Record<TicketCategory, string> = {
   Other: 'Other',
 }
 
-const demoHospitalsEn: Record<string, string> = {
-  'Mansoura University Hospital': 'Mansoura University Hospital',
-  'مستشفى المنصورة': 'Mansoura University Hospital',
-  'مستشفى جامعة المنصورة': 'Mansoura University Hospital',
-}
-
-const demoHospitalsAr: Record<string, string> = {
-  'Mansoura University Hospital': 'مستشفى جامعة المنصورة',
-}
-
 const demoPeopleEn: Record<string, string> = {
   'مدير النظام': 'System administrator',
   'مدير النظام التجريبي': 'Demo system administrator',
@@ -252,8 +242,9 @@ export function displayTicketCategory(value: TicketCategory, language: Language)
   return language === 'ar' ? ticketCategoriesAr[value] ?? value : ticketCategoriesEn[value] ?? value
 }
 
-export function displayHospitalName(value: string, language: Language): string {
-  return language === 'en' ? demoHospitalsEn[value] ?? value : demoHospitalsAr[value] ?? value
+/** Hospital names are data: shown as they are stored, in both languages. */
+export function displayHospitalName(value: string, _language: Language): string {
+  return value
 }
 
 export function displayDemoPersonName(value: string, language: Language): string {

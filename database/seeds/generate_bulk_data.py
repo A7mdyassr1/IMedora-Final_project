@@ -44,9 +44,9 @@ ORG_NAME = "Egypt Health Group"
 ORG_CODE = "EHG"
 
 HOSPITALS = [
-    ("Alexandria General Hospital", "ALEX-GEN", "Alexandria, Egypt"),
-    ("Giza Specialized Medical Center", "GIZA-SPEC", "Giza, Egypt"),
-    ("Mansoura University Hospital", "MANS-UNI", "Mansoura, Egypt"),
+    ("Demo Seaside Hospital", "DEMO-SEA", "1 Example Street, Demo City"),
+    ("Demo Garden Medical Center", "DEMO-GRD", "2 Example Street, Demo City"),
+    ("Demo University Hospital", "DEMO-UNI", "3 Example Street, Demo City"),
 ]
 
 DEPARTMENT_NAMES = [
