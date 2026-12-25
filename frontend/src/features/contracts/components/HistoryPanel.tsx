@@ -6,6 +6,7 @@ import { apiErrorText } from '../../../locales/apiErrors'
 import { contractService } from '../../../services/contract.service'
 import type { HistoryEvent } from '../../../types/contract.types'
 import { formatDay, formatMoment } from '../../../utils/format'
+import { lookup, unknownText } from '../../../utils/lookup'
 import { fieldText } from '../labels'
 
 export default function HistoryPanel({ contractId }: { contractId: string }) {
@@ -35,7 +36,7 @@ export default function HistoryPanel({ contractId }: { contractId: string }) {
       </ul></Card>}
       <Card title={text('سجل العقد', 'Contract history')}><ol className="divide-y divide-slate-100">
         {history.map((item, index) => <li key={`${item.at}-${index}`} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-5 py-3 text-sm">
-          <p className="min-w-0"><strong className="text-slate-800">{names[item.event]}{item.amendment_number ? ` ${item.amendment_number}` : ''}</strong>
+          <p className="min-w-0"><strong className="text-slate-800">{lookup(names, item.event, 'contract event') ?? unknownText(language)}{item.amendment_number ? ` ${item.amendment_number}` : ''}</strong>
             {item.fields.length > 0 && <span className="text-slate-600">: {item.fields.map((field) => fieldText(field, language)).join(text('، ', ', '))}</span>}
             {item.devices.length > 0 && <span className="text-slate-600">: <bdi>{item.devices.join(', ')}</bdi></span>}{item.document && <span className="text-slate-600">: <bdi>{item.document}</bdi></span>}</p>
           <p className="text-xs text-slate-500">{item.by ?? '—'} · {formatMoment(item.at, language)}</p>

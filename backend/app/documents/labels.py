@@ -1,6 +1,8 @@
 """Words printed for stored codes, (Arabic, English): the same words as the web app (frontend/src/locales/displayLabels.ts)."""
 from typing import Dict, Optional, Tuple
 
+from app.core.enums import StockStatus
+
 Pair = Tuple[str, str]
 MAINTENANCE_TYPE: Dict[str, Pair] = {"preventive": ("صيانة وقائية", "Preventive maintenance"), "corrective": ("صيانة تصحيحية", "Corrective maintenance")}
 TICKET_STATUS: Dict[str, Pair] = {
@@ -30,7 +32,8 @@ SCHEDULE_STATE: Dict[str, Pair] = {
     "active": ("نشط", "Active"), "inactive": ("غير نشط", "Inactive"), "upcoming": ("قادم", "Upcoming"),
     "due_today": ("مستحق اليوم", "Due today"), "overdue": ("متأخر", "Overdue")}
 
-STOCK_STATUS: Dict[str, Pair] = {"available": ("متوفر", "Available"), "low_stock": ("منخفض", "Low"), "out_of_stock": ("نفد", "Out of stock")}
+STOCK_STATUS: Dict[str, Pair] = {StockStatus.AVAILABLE: ("متوفر", "Available"), StockStatus.LOW_STOCK: ("منخفض", "Low"),
+                                StockStatus.OUT_OF_STOCK: ("نفد", "Out of stock")}
 PART_CATEGORY: Dict[str, Pair] = {
     "battery": ("بطاريات", "Batteries"), "cable": ("كابلات ووصلات", "Cables and leads"), "consumable": ("مستهلكات", "Consumables"),
     "display": ("شاشات", "Displays"), "electronic": ("لوحات إلكترونية", "Electronic boards"), "filter": ("فلاتر", "Filters"),

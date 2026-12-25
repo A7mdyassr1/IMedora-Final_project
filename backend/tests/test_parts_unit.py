@@ -6,7 +6,10 @@ from pydantic import ValidationError
 from sqlalchemy.exc import IntegrityError, InternalError
 
 from app.core.db_errors import CONSTRAINT_MESSAGES, describe_integrity_error, describe_trigger_error
+from app.core.enums import StockStatus
+from app.documents.labels import STOCK_STATUS
 from app.models.part import PartInventory
+from app.repositories.part_repository import STATUS
 from app.schemas.part import InventoryAdjustment, PartCreate, PartUpdate, PartUse
 
 
@@ -84,3 +87,11 @@ def test_part_validation():
 @pytest.mark.parametrize("on_hand, threshold, low", [(5, None, False), (5, 4, False), (4, 4, True), (0, 0, True)])
 def test_low_stock_rule(on_hand, threshold, low):
     assert PartInventory(quantity_on_hand=on_hand, reorder_threshold=threshold).is_low_stock is low
+
+
+@pytest.mark.parametrize("on_hand, threshold, status", [
+    (5, None, StockStatus.AVAILABLE), (5, 4, StockStatus.AVAILABLE), (4, 4, StockStatus.LOW_STOCK), (1, 100, StockStatus.LOW_STOCK),
+    (0, None, StockStatus.OUT_OF_STOCK), (0, 0, StockStatus.OUT_OF_STOCK), (0, 5, StockStatus.OUT_OF_STOCK)])
+def test_every_stock_row_has_one_valid_status(on_hand, threshold, status):
+    assert PartInventory(quantity_on_hand=on_hand, reorder_threshold=threshold).status is status
+    assert set(STOCK_STATUS) == set(STATUS) == set(StockStatus)  # printed words and SQL rules cover the same names

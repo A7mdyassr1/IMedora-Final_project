@@ -14,6 +14,7 @@ from typing import Annotated, Any, List, Literal, Optional
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator, model_validator
 
+from app.core.enums import StockStatus
 from app.schemas.common import reject_explicit_nulls
 from app.services.stock_costs import amount
 
@@ -36,7 +37,6 @@ Place100 = Annotated[str, StringConstraints(strip_whitespace=True, max_length=10
 Place50 = Annotated[str, StringConstraints(strip_whitespace=True, max_length=50)]
 PartCategory = Literal["battery", "cable", "consumable", "display", "electronic", "filter", "mechanical", "power", "sensor",
                        "tubing", "other"]
-StockStatus = Literal["available", "low_stock", "out_of_stock"]
 MAX_COUNT_LINES = 1000
 
 

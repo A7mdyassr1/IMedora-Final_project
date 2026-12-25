@@ -31,6 +31,7 @@ import { subscribeDomainEvents } from '../../../services/domainEvents'
 import DeviceImage from '../components/DeviceImage'
 import { useAuth } from '../../auth/context/AuthContext'
 import { useAssistantDevice } from '../../ai-assistant/context/assistantStore'
+import { lookup } from '../../../utils/lookup'
 import { hasPermission } from '../../../utils/permissions'
 import type { DeviceResponse } from '../../../types/device.types'
 import type { MaintenanceCallerContext, MaintenanceRecordResponse } from '../../../types/maintenance.types'
@@ -415,7 +416,7 @@ function DeviceProfilePage() {
 
           <div className="min-w-0 flex-1">
             <div className="mb-3 flex flex-wrap items-center gap-2">
-              <span className={`rounded-full px-3 py-1 text-xs font-bold ${statusStyles[device.status]}`}>
+              <span className={`rounded-full px-3 py-1 text-xs font-bold ${lookup(statusStyles, device.status, 'device status') ?? 'bg-slate-100 text-slate-600'}`}>
                 {displayDeviceStatus(device.status, language)}
               </span>
               <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-600">

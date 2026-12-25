@@ -10,6 +10,7 @@ import { apiErrorText } from '../../../locales/apiErrors'
 import { contractService } from '../../../services/contract.service'
 import type { ContractDocument, MaintenanceContract } from '../../../types/contract.types'
 import { formatMoment } from '../../../utils/format'
+import { lookup, unknownText } from '../../../utils/lookup'
 import { downloadFile } from '../../../utils/openFile'
 
 export default function DocumentsPanel({ contract }: { contract: MaintenanceContract }) {
@@ -39,7 +40,7 @@ export default function DocumentsPanel({ contract }: { contract: MaintenanceCont
         : !data.length ? <EmptyState icon={<FileText size={20} />} title={text('لا توجد مستندات', 'No documents')} hint={text('تُحفظ النسخة النهائية من البروتوكول هنا عند التوقيع.', 'The final protocol is stored here when the contract is signed.')} />
         : <ul className="divide-y divide-slate-100">{data.map((item) => <li key={item.id} className="flex flex-wrap items-center gap-3 px-5 py-3">
           <FileText size={20} className="shrink-0 text-teal-700" aria-hidden="true" />
-          <div className="min-w-0 flex-1"><p className="text-sm font-bold text-slate-800">{kinds[item.kind]}{item.amendment_number ? ` ${item.amendment_number}` : ''}</p><p className="break-words text-xs leading-5 text-slate-500"><bdi>{item.file_name}</bdi> · {item.uploaded_by} · {formatMoment(item.created_at, language)}</p></div>
+          <div className="min-w-0 flex-1"><p className="text-sm font-bold text-slate-800">{lookup(kinds, item.kind, 'document kind') ?? unknownText(language)}{item.amendment_number ? ` ${item.amendment_number}` : ''}</p><p className="break-words text-xs leading-5 text-slate-500"><bdi>{item.file_name}</bdi> · {item.uploaded_by} · {formatMoment(item.created_at, language)}</p></div>
           <button type="button" disabled={busy} className={secondaryButton} aria-label={text(`تنزيل ${item.file_name}`, `Download ${item.file_name}`)} onClick={() => void run(() => downloadFile(`/attachments/${item.id}`, item.file_name ?? 'document'))}><Download size={16} aria-hidden="true" />{text('تنزيل', 'Download')}</button>
         </li>)}</ul>}
     </Card>

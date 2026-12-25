@@ -1,6 +1,8 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { X } from 'lucide-react'
+import { apiErrorText } from '../../../locales/apiErrors'
 import { useLanguage } from '../../../locales/languageStore'
+import { ApiError } from '../../../services/apiClient'
 import { referenceService, type DepartmentOption, type HospitalOption } from '../../../services/reference.service'
 import type { UserRole } from '../../../types/auth.types'
 import type { CreateUserInput, ManagedUser, UpdateUserInput } from '../types'
@@ -68,7 +70,7 @@ export default function UserFormDialog({ user, initialRole = 'technician', initi
         await onCreate({ full_name: fullName.trim(), email: email.trim(), password, role, hospital_id: hospitalId.trim(), department_id: departmentId.trim() || null })
       }
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : text('تعذر حفظ المستخدم.', 'Could not save the user.'))
+      setError(reason instanceof ApiError ? apiErrorText(reason, language) : reason instanceof Error ? reason.message : text('تعذر حفظ المستخدم.', 'Could not save the user.'))
     }
   }
 

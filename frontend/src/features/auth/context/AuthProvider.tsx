@@ -11,6 +11,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [isLoading, setIsLoading] = useState(() => getAccessToken() !== null)
   const [restoreFailed, setRestoreFailed] = useState(false)
   const [sessionExpired, setSessionExpired] = useState(false)
+  const [signedOut, setSignedOut] = useState(false)
   const [restoreAttempt, setRestoreAttempt] = useState(0)
 
   useEffect(() => onSessionEnded(() => {
@@ -43,6 +44,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     saveAccessToken(session.access_token)
     const current = session.user.avatar_url ? await authService.currentUser() : session.user
     setSessionExpired(false)
+    setSignedOut(false)
     setRestoreFailed(false)
     setUser(current)
   }, [])
@@ -51,6 +53,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const logout = useCallback(() => {
     clearSession()
     setSessionExpired(false)
+    setSignedOut(true)
     setRestoreFailed(false)
     setUser(null)
   }, [])
@@ -58,7 +61,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const updateUser = useCallback((next: AuthUser) => setUser(next), [])
 
   return (
-    <AuthContext.Provider value={{ user, isAuthenticated: Boolean(user), isLoading, restoreFailed, sessionExpired, retryRestore, login, logout, updateUser }}>
+    <AuthContext.Provider value={{ user, isAuthenticated: Boolean(user), isLoading, restoreFailed, sessionExpired, signedOut, retryRestore, login, logout, updateUser }}>
       {children}
     </AuthContext.Provider>
   )

@@ -18,6 +18,7 @@ import DeviceImage from '../components/DeviceImage'
 import PageHeader from '../../../components/layout/PageHeader'
 import { deviceService } from '../../../services/device.service'
 import { subscribeDomainEvents } from '../../../services/domainEvents'
+import { lookup } from '../../../utils/lookup'
 import { hasPermission } from '../../../utils/permissions'
 import { useLanguage } from '../../../locales/languageStore'
 import { displayDepartmentName, displayDeviceCategory, displayDeviceName, displayLocation } from '../../../locales/displayLabels'
@@ -570,7 +571,7 @@ function DevicesPage() {
                     {device.is_archived && <span className="absolute start-3 top-3 rounded-full bg-slate-800/90 px-3 py-1 text-xs font-bold text-white">{t('deviceArchived')}</span>}
 
                     <span
-                      className={`absolute end-3 top-3 rounded-full px-3 py-1 text-xs font-bold ${statusStyles[device.status]}`}
+                      className={`absolute end-3 top-3 rounded-full px-3 py-1 text-xs font-bold ${lookup(statusStyles, device.status, 'device status') ?? 'bg-slate-100 text-slate-600'}`}
                     >
                       {device.status === 'active' ? t('deviceWorking') : device.status === 'under_maintenance' ? t('deviceUnderMaintenance') : device.status === 'out_of_service' ? t('deviceOutOfService') : t('deviceArchived')}
                     </span>

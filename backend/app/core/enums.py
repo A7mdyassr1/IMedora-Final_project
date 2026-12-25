@@ -70,3 +70,11 @@ class TicketPriority(StrEnum):
     MEDIUM = "medium"
     HIGH = "high"
     CRITICAL = "critical"
+
+
+class StockStatus(StrEnum):
+    """State of a stock row, calculated from its quantity and minimum (not a database type). The web app's names are in
+    frontend/src/types/inventory.types.ts."""
+    AVAILABLE = "available"
+    LOW_STOCK = "low_stock"
+    OUT_OF_STOCK = "out_of_stock"

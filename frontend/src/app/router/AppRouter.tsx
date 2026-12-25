@@ -2,13 +2,14 @@
 import { lazy, Suspense } from 'react'
 import {
   createBrowserRouter,
+  createRoutesFromElements,
   RouterProvider,
-  Routes,
   Route,
   Navigate,
 } from 'react-router-dom'
 
 import LoadingState, { AppLoader } from '../../components/ui/loading-state'
+import PageError from '../../components/ui/PageError'
 import DashboardLayout from '../../components/layout/DashboardLayout'
 import DashboardPage from '../../pages/Dashboard/DashboardPage'
 import DevicesPage from '../../features/devices/pages/DevicesPage'
@@ -18,8 +19,9 @@ import MaintenanceDashboardPage from '../../features/maintenance/dashboard/pages
 import MaintenanceSchedulesPage from '../../features/maintenance/schedules/pages/MaintenanceSchedulesPage'
 import MaintenanceRecordsPage from '../../features/maintenance/records/pages/MaintenanceRecordsPage'
 import LoginPage from '../../pages/Login/LoginPage'
-import { useAuth } from '../../features/auth/context/AuthContext'
+import ProtectedRoute from '../../features/auth/components/ProtectedRoute'
 import { useLanguage } from '../../locales/languageStore'
+import type { TranslationKey } from '../../locales/translations'
 import { getLanguageDirection } from '../../locales/direction.utils'
 
 const LandingPage = lazy(() => import('../../pages/Landing/LandingPage'))
@@ -53,21 +55,6 @@ const TechniciansPage = lazy(() => import('../../features/technicians/pages/Tech
 const SettingsPage = lazy(() => import('../../features/settings/pages/SettingsPage'))
 const OrganizationAdminPage = lazy(() => import('../../features/settings/pages/OrganizationAdminPage'))
 
-function ProtectedRoute({ children }: { children: React.ReactNode }) {
-  const { isAuthenticated, isLoading } = useAuth()
-  const { language, t } = useLanguage()
-
-  if (isLoading) {
-    return <div dir={getLanguageDirection(language)}><AppLoader label={t('checkingAuthentication')} /></div>
-  }
-
-  if (!isAuthenticated) {
-    return <Navigate to="/login" replace />
-  }
-
-  return <>{children}</>
-}
-
 const ContractsPage = lazy(() => import('../../features/contracts/pages/ContractsPage'))
 const ContractFormPage = lazy(() => import('../../features/contracts/pages/ContractFormPage'))
 const ContractDetailsPage = lazy(() => import('../../features/contracts/pages/ContractDetailsPage'))
@@ -75,16 +62,25 @@ const ProtocolTemplatePage = lazy(() => import('../../features/contracts/pages/P
 const CompaniesPage = lazy(() => import('../../features/contracts/pages/CompaniesPage'))
 const CompanyDetailsPage = lazy(() => import('../../features/contracts/pages/CompanyDetailsPage'))
 
-function AppRoutes() {
+function PageLoading({ page }: { page?: TranslationKey }) {
   const { language, t } = useLanguage()
-  const loading = (label: string) => <div dir={getLanguageDirection(language)}><LoadingState variant="page" label={`${t('loadingPage')} ${label}`} /></div>
-  return (
-      <Routes>
+  return <div dir={getLanguageDirection(language)}><LoadingState variant="page" label={[t('loadingPage'), page && t(page)].filter(Boolean).join(' ')} /></div>
+}
+
+function FirstLoading() {
+  const { language, t } = useLanguage()
+  return <div dir={getLanguageDirection(language)}><AppLoader label={t('loadingPage')} /></div>
+}
+
+// A data router: a page can ask before it is left with unsaved changes (useBlocker), and a page that fails is replaced
+// by PageError - inside the dashboard layout, so the sidebar and the header keep working.
+const router = createBrowserRouter(createRoutesFromElements(
+      <Route errorElement={<PageError fullScreen />}>
         {/* Public: also shown to signed-in users. Its Login link opens the dashboard for them (LoginPage). */}
         <Route
           path="/"
           element={
-            <Suspense fallback={<div dir={getLanguageDirection(language)}><AppLoader label={t('loadingPage')} /></div>}>
+            <Suspense fallback={<FirstLoading />}>
               <LandingPage />
             </Suspense>
           }
@@ -99,6 +95,7 @@ function AppRoutes() {
             </ProtectedRoute>
           }
         >
+          <Route errorElement={<PageError />}>
           <Route path="dashboard" element={<DashboardPage />} />
 
           <Route path="devices" element={<DevicesPage />} />
@@ -109,18 +106,18 @@ function AppRoutes() {
           <Route path="maintenance" element={<MaintenanceDashboardPage />} />
           <Route path="maintenance/schedules" element={<MaintenanceSchedulesPage />} />
           <Route path="maintenance/records" element={<MaintenanceRecordsPage />} />
-          <Route path="maintenance/contracts" element={<Suspense fallback={loading(t('loadingPage'))}><ContractsPage /></Suspense>} />
-          <Route path="maintenance/contracts/new" element={<Suspense fallback={loading(t('loadingPage'))}><ContractFormPage /></Suspense>} />
-          <Route path="maintenance/contracts/template" element={<Suspense fallback={loading(t('loadingPage'))}><ProtocolTemplatePage /></Suspense>} />
-          <Route path="maintenance/contracts/:contractId" element={<Suspense fallback={loading(t('loadingPage'))}><ContractDetailsPage /></Suspense>} />
-          <Route path="maintenance/contracts/:contractId/edit" element={<Suspense fallback={loading(t('loadingPage'))}><ContractFormPage /></Suspense>} />
-          <Route path="maintenance/companies" element={<Suspense fallback={loading(t('loadingPage'))}><CompaniesPage /></Suspense>} />
-          <Route path="maintenance/companies/:companyId" element={<Suspense fallback={loading(t('loadingPage'))}><CompanyDetailsPage /></Suspense>} />
+          <Route path="maintenance/contracts" element={<Suspense fallback={<PageLoading />}><ContractsPage /></Suspense>} />
+          <Route path="maintenance/contracts/new" element={<Suspense fallback={<PageLoading />}><ContractFormPage /></Suspense>} />
+          <Route path="maintenance/contracts/template" element={<Suspense fallback={<PageLoading />}><ProtocolTemplatePage /></Suspense>} />
+          <Route path="maintenance/contracts/:contractId" element={<Suspense fallback={<PageLoading />}><ContractDetailsPage /></Suspense>} />
+          <Route path="maintenance/contracts/:contractId/edit" element={<Suspense fallback={<PageLoading />}><ContractFormPage /></Suspense>} />
+          <Route path="maintenance/companies" element={<Suspense fallback={<PageLoading />}><CompaniesPage /></Suspense>} />
+          <Route path="maintenance/companies/:companyId" element={<Suspense fallback={<PageLoading />}><CompanyDetailsPage /></Suspense>} />
 
           <Route
             path="tickets"
             element={
-              <Suspense fallback={loading(t('loadingPage'))}>
+              <Suspense fallback={<PageLoading />}>
                 <TicketsPage />
               </Suspense>
             }
@@ -129,7 +126,7 @@ function AppRoutes() {
           <Route
             path="tickets/:ticketId"
             element={
-              <Suspense fallback={loading(t('loadingPage'))}>
+              <Suspense fallback={<PageLoading />}>
                 <TicketDetailsPage />
               </Suspense>
             }
@@ -138,7 +135,7 @@ function AppRoutes() {
           <Route
             path="risk-management"
             element={
-              <Suspense fallback={loading(t('loadingPage'))}>
+              <Suspense fallback={<PageLoading />}>
                 <RiskManagementPage />
               </Suspense>
             }
@@ -147,7 +144,7 @@ function AppRoutes() {
           <Route
             path="risk-management/assessments/new"
             element={
-              <Suspense fallback={loading(t('loadingPage'))}>
+              <Suspense fallback={<PageLoading />}>
                 <RiskAssessmentFormPage />
               </Suspense>
             }
@@ -156,7 +153,7 @@ function AppRoutes() {
           <Route
             path="risk-management/assessments/:assessmentId"
             element={
-              <Suspense fallback={loading(t('loadingPage'))}>
+              <Suspense fallback={<PageLoading />}>
                 <RiskAssessmentDetailsPage />
               </Suspense>
             }
@@ -165,7 +162,7 @@ function AppRoutes() {
           <Route
             path="risk-management/devices/:deviceId"
             element={
-              <Suspense fallback={loading(t('loadingPage'))}>
+              <Suspense fallback={<PageLoading />}>
                 <RiskDeviceHistoryPage />
               </Suspense>
             }
@@ -174,7 +171,7 @@ function AppRoutes() {
           <Route
             path="inventory"
             element={
-              <Suspense fallback={loading(t('loadingPage'))}>
+              <Suspense fallback={<PageLoading />}>
                 <InventoryPage />
               </Suspense>
             }
@@ -183,23 +180,23 @@ function AppRoutes() {
           <Route
             path="inventory/parts"
             element={
-              <Suspense fallback={loading(t('loadingPage'))}>
+              <Suspense fallback={<PageLoading />}>
                 <PartsListPage />
               </Suspense>
             }
           />
 
-          <Route path="inventory/parts/:partId" element={<Suspense fallback={loading(t('loadingPage'))}><PartDetailsPage /></Suspense>} />
-          <Route path="inventory/movements" element={<Suspense fallback={loading(t('loadingPage'))}><MovementsPage /></Suspense>} />
-          <Route path="inventory/purchase-list" element={<Suspense fallback={loading(t('loadingPage'))}><PurchaseListPage /></Suspense>} />
-          <Route path="inventory/counts" element={<Suspense fallback={loading(t('loadingPage'))}><StockCountsPage /></Suspense>} />
-          <Route path="inventory/counts/new" element={<Suspense fallback={loading(t('loadingPage'))}><StockCountPage key="new" /></Suspense>} />
-          <Route path="inventory/counts/:countId" element={<Suspense fallback={loading(t('loadingPage'))}><StockCountPage /></Suspense>} />
+          <Route path="inventory/parts/:partId" element={<Suspense fallback={<PageLoading />}><PartDetailsPage /></Suspense>} />
+          <Route path="inventory/movements" element={<Suspense fallback={<PageLoading />}><MovementsPage /></Suspense>} />
+          <Route path="inventory/purchase-list" element={<Suspense fallback={<PageLoading />}><PurchaseListPage /></Suspense>} />
+          <Route path="inventory/counts" element={<Suspense fallback={<PageLoading />}><StockCountsPage /></Suspense>} />
+          <Route path="inventory/counts/new" element={<Suspense fallback={<PageLoading />}><StockCountPage key="new" /></Suspense>} />
+          <Route path="inventory/counts/:countId" element={<Suspense fallback={<PageLoading />}><StockCountPage /></Suspense>} />
 
           <Route
             path="quality-assurance"
             element={
-              <Suspense fallback={loading(t('loadingPage'))}>
+              <Suspense fallback={<PageLoading />}>
                 <QualityAssurancePage />
               </Suspense>
             }
@@ -208,7 +205,7 @@ function AppRoutes() {
           <Route
             path="quality-assurance/new"
             element={
-              <Suspense fallback={loading(t('loadingPage'))}>
+              <Suspense fallback={<PageLoading />}>
                 <QARecordFormPage />
               </Suspense>
             }
@@ -216,7 +213,7 @@ function AppRoutes() {
 <Route
   path="quality-assurance/records/new"
   element={
-    <Suspense fallback={loading(t('loadingPage'))}>
+    <Suspense fallback={<PageLoading />}>
       <QARecordFormPage />
     </Suspense>
   }
@@ -224,7 +221,7 @@ function AppRoutes() {
           <Route
             path="quality-assurance/records/:recordId"
             element={
-              <Suspense fallback={loading(t('loadingPage'))}>
+              <Suspense fallback={<PageLoading />}>
                 <QARecordDetailsPage />
               </Suspense>
             }
@@ -233,7 +230,7 @@ function AppRoutes() {
           <Route
             path="notifications"
             element={
-              <Suspense fallback={loading(t('loadingPage'))}>
+              <Suspense fallback={<PageLoading />}>
                 <NotificationsPage />
               </Suspense>
             }
@@ -242,7 +239,7 @@ function AppRoutes() {
           <Route
             path="attachments"
             element={
-              <Suspense fallback={loading(t('loadingPage'))}>
+              <Suspense fallback={<PageLoading />}>
                 <AttachmentsPage />
               </Suspense>
             }
@@ -251,7 +248,7 @@ function AppRoutes() {
           <Route
             path="analytics"
             element={
-              <Suspense fallback={loading(t('loadingPage'))}>
+              <Suspense fallback={<PageLoading />}>
                 <AnalyticsPage />
               </Suspense>
             }
@@ -260,25 +257,22 @@ function AppRoutes() {
           <Route
             path="ai-assistant"
             element={
-              <Suspense fallback={loading(t('loadingPage'))}>
+              <Suspense fallback={<PageLoading />}>
                 <AiAssistantPage />
               </Suspense>
             }
           />
 
-          <Route path="users" element={<Suspense fallback={loading(t('users'))}><UsersPage /></Suspense>} />
-          <Route path="technicians" element={<Suspense fallback={loading(t('technicians'))}><TechniciansPage /></Suspense>} />
-          <Route path="settings" element={<Suspense fallback={loading(t('settings'))}><SettingsPage /></Suspense>} />
-          <Route path="admin/organization" element={<Suspense fallback={loading(t('organizationAdmin'))}><OrganizationAdminPage /></Suspense>} />
+          <Route path="users" element={<Suspense fallback={<PageLoading page="users" />}><UsersPage /></Suspense>} />
+          <Route path="technicians" element={<Suspense fallback={<PageLoading page="technicians" />}><TechniciansPage /></Suspense>} />
+          <Route path="settings" element={<Suspense fallback={<PageLoading page="settings" />}><SettingsPage /></Suspense>} />
+          <Route path="admin/organization" element={<Suspense fallback={<PageLoading page="organizationAdmin" />}><OrganizationAdminPage /></Suspense>} />
+          </Route>
         </Route>
 
         <Route path="*" element={<Navigate to="/dashboard" replace />} />
-      </Routes>
-  )
-}
-
-// A data router, so that a page can ask before it is left with unsaved changes (useBlocker).
-const router = createBrowserRouter([{ path: '*', element: <AppRoutes /> }])
+      </Route>,
+))
 
 function AppRouter() {
   return <RouterProvider router={router} />

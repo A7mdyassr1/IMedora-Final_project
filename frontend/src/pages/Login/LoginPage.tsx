@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Navigate, useNavigate } from 'react-router-dom'
+import { Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { ShieldCheck } from 'lucide-react'
 
 import { useAuth } from '../../features/auth/context/AuthContext'
@@ -23,6 +23,8 @@ function LoginPage() {
   const { login, isAuthenticated, sessionExpired } = useAuth()
   const { t, language } = useLanguage()
   const navigate = useNavigate()
+  // The page that asked for a sign-in (ProtectedRoute); always an address inside the application.
+  const target = (useLocation().state as { from?: string } | null)?.from ?? '/dashboard'
   const reduced = useReducedMotion()
   const [currentYear] = useState(() => new Date().getFullYear())
   const [keystroke] = useState(createSignal)
@@ -59,7 +61,7 @@ function LoginPage() {
       await login({ identifier: email, password })
       setPhase('success')
       // The redirect waits for this timer only, never for the animation itself.
-      timers.current.push(window.setTimeout(() => navigate('/dashboard', { replace: true }), reduced ? SUCCESS_REDUCED_MS : SUCCESS_MS))
+      timers.current.push(window.setTimeout(() => navigate(target, { replace: true }), reduced ? SUCCESS_REDUCED_MS : SUCCESS_MS))
     } catch (reason) {
       const message = loginErrorKey(reason)
       submitting.current = false
@@ -82,7 +84,7 @@ function LoginPage() {
 
   // Already signed in (or a saved session was restored). While this page signs in, the timer above redirects.
   if (isAuthenticated && phase === 'idle') {
-    return <Navigate to="/dashboard" replace />
+    return <Navigate to={target} replace />
   }
 
   const status = t(

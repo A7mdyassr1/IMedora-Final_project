@@ -5,11 +5,11 @@ import { useLanguage } from '../../../locales/languageStore'
 import { getLanguageDirection } from '../../../locales/direction.utils'
 import type { CompanyRef, ContractStatus } from '../../../types/contract.types'
 import { formatNumber } from '../../../utils/format'
-import { companyName, statusColors, statusText } from '../labels'
+import { companyName, statusColor, statusText } from '../labels'
 
 export function StatusBadge({ status }: { status: ContractStatus }) {
   const { language } = useLanguage()
-  return <span className={`inline-flex whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-bold ${statusColors[status]}`}>{statusText(status, language)}</span>
+  return <span className={`inline-flex whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-bold ${statusColor(status)}`}>{statusText(status, language)}</span>
 }
 
 export function CompanyLogo({ company, size = 'h-10 w-14' }: { company: CompanyRef; size?: string }) {

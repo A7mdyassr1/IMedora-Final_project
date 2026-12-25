@@ -18,7 +18,7 @@ import { canCorrectMaintenanceRecord as canManage } from '../../../utils/mainten
 import { useAuth } from '../../auth/context/AuthContext'
 import { InventoryNav, Money, NoInventoryAccess } from '../components/bits'
 import { Num } from '../components/InventoryUnitDisplay'
-import { countColors, countText } from '../labels'
+import { countColor, countText } from '../labels'
 
 const PAGE_SIZE = 10
 
@@ -44,7 +44,7 @@ export default function StockCountsPage() {
           : <><DataTable<StockCount> label={text('الجرد', 'Stock counts')} rows={list.data.items} rowKey={(c) => c.id} columns={[
             { key: 'at', label: text('التاريخ', 'Date'), heading: true, render: (c) => <Link to={`/inventory/counts/${c.id}`} className="font-bold text-teal-800 hover:underline">{formatMoment(c.created_at, language)}</Link> },
             { key: 'hospital', label: text('المستشفى', 'Hospital'), render: (c) => displayHospitalName(c.hospital.name, language) },
-            { key: 'status', label: text('الحالة', 'Status'), render: (c) => <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-bold ${countColors[c.status]}`}>{countText(c.status, language)}</span> },
+            { key: 'status', label: text('الحالة', 'Status'), render: (c) => <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-bold ${countColor(c.status)}`}>{countText(c.status, language)}</span> },
             { key: 'by', label: text('بواسطة', 'By'), render: (c) => c.created_by ? displayDemoPersonName(c.created_by.name, language) : '—' },
             { key: 'note', label: text('ملاحظة', 'Note'), render: (c) => <span dir="auto">{c.note ?? '—'}</span> },
             { key: 'lines', label: text('أصناف معدودة', 'Parts counted'), end: true, render: (c) => <Num value={c.lines_total} /> },

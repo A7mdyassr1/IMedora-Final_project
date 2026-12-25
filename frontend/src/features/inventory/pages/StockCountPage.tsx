@@ -23,7 +23,7 @@ import { canCorrectMaintenanceRecord as canManage } from '../../../utils/mainten
 import { useAuth } from '../../auth/context/AuthContext'
 import { InventoryNav, Money, NoInventoryAccess, PartLabel } from '../components/bits'
 import { Num } from '../components/InventoryUnitDisplay'
-import { countColors, countText, place } from '../labels'
+import { countColor, countText, place } from '../labels'
 
 /** Counted quantities of one hospital. An empty box means "not counted": that part stays as it is. */
 function CountEditor({ hospitalId, count, onSaved }: { hospitalId: string; count?: StockCount; onSaved: (count: StockCount) => void }) {
@@ -129,7 +129,7 @@ export default function StockCountPage() {
     <main dir={getLanguageDirection(language)} className="mx-auto min-h-full w-full max-w-[1600px] space-y-5 pb-24 text-slate-800">
       <PageHeader section={text('جرد المخزون', 'Stock counts')} current={countId ? text('نتيجة الجرد', 'Count') : text('جرد جديد', 'New count')} title={countId ? text('نتيجة الجرد', 'Stock count') : text('جرد جديد', 'New count')}
         description={c ? `${displayHospitalName(c.hospital.name, language)} · ${formatMoment(c.created_at, language)}` : text('أدخل الكمية الفعلية لكل قطعة تعدّها.', 'Enter the actual quantity of every part you count.')}
-        actions={<div className="flex flex-wrap items-center gap-2">{c && <span className={`inline-flex rounded-full px-3 py-1.5 text-sm font-bold ${countColors[c.status]}`}>{countText(c.status, language)}</span>}<Link to="/inventory/counts" className={secondaryButton}><ChevronRight size={16} aria-hidden="true" className={language === 'ar' ? '' : 'rotate-180'} />{text('كل الجرد', 'All counts')}</Link></div>} />
+        actions={<div className="flex flex-wrap items-center gap-2">{c && <span className={`inline-flex rounded-full px-3 py-1.5 text-sm font-bold ${countColor(c.status)}`}>{countText(c.status, language)}</span>}<Link to="/inventory/counts" className={secondaryButton}><ChevronRight size={16} aria-hidden="true" className={language === 'ar' ? '' : 'rotate-180'} />{text('كل الجرد', 'All counts')}</Link></div>} />
       <InventoryNav />
       {!countId ? <>
         {admin && <Field label={text('المستشفى', 'Hospital')} className="max-w-md"><select value={hospital} onChange={(e) => setChosen(e.target.value)} className={inputClass}>{!hospital && <option value="">{text('اختر المستشفى', 'Choose a hospital')}</option>}{hospitals.data?.filter((h) => h.is_active).map((h) => <option key={h.id} value={h.id}>{displayHospitalName(h.name, language)}</option>)}</select></Field>}

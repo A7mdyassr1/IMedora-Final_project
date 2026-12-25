@@ -1,5 +1,4 @@
 import type { DeviceStatus, RiskLevel } from '../types/device.types'
-import type { InventoryStockStatus } from '../types/inventory.types'
 import type { QARecordType, QAStatus } from '../types/qualityAssurance.types'
 import type { TicketPriority, TicketStatus } from '../types/ticket.types'
 
@@ -57,12 +56,6 @@ export const QA_TYPE_LABELS: Record<QARecordType, string> = {
   inspection: 'فحص',
   calibration: 'معايرة',
   compliance: 'امتثال',
-}
-
-export const INVENTORY_STATUS_LABELS: Record<InventoryStockStatus, string> = {
-  available: 'متوفر',
-  low_stock: 'مخزون منخفض',
-  out_of_stock: 'نفد المخزون',
 }
 
 export function formatMaintenanceTypeLabel(name: string): string {

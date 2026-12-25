@@ -21,6 +21,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from app.core.access import AccessScope
+from app.core.enums import StockStatus
 from app.models.audit_log import AuditLog
 from app.models.maintenance import MaintenanceRecord
 from app.models.part import MaintenancePart, Part, PartDeviceModel, PartInventory, StockCount, StockMovement
@@ -31,9 +32,9 @@ INVENTORY_SORT = {"part_name": Part.name, "part_number": Part.part_number,
                   "average_cost": PartInventory.average_cost,
                   "value": func.round(PartInventory.quantity_on_hand * PartInventory.average_cost, 2)}
 IS_LOW = and_(PartInventory.reorder_threshold.is_not(None), PartInventory.quantity_on_hand <= PartInventory.reorder_threshold)
-STATUS = {"out_of_stock": PartInventory.quantity_on_hand == 0,
-          "low_stock": and_(PartInventory.quantity_on_hand > 0, IS_LOW),
-          "available": and_(PartInventory.quantity_on_hand > 0, func.coalesce(PartInventory.quantity_on_hand > PartInventory.reorder_threshold, True))}
+STATUS = {StockStatus.OUT_OF_STOCK: PartInventory.quantity_on_hand == 0,
+          StockStatus.LOW_STOCK: and_(PartInventory.quantity_on_hand > 0, IS_LOW),
+          StockStatus.AVAILABLE: and_(PartInventory.quantity_on_hand > 0, func.coalesce(PartInventory.quantity_on_hand > PartInventory.reorder_threshold, True))}
 UNPRICED = and_(PartInventory.quantity_on_hand > 0, PartInventory.average_cost.is_(None))
 USAGE_SORT = {"performed_at": MaintenanceRecord.performed_at, "created_at": MaintenancePart.created_at}
 
@@ -206,7 +207,7 @@ class PartRepository:
         def count(condition):
             return func.coalesce(func.sum(case((condition, 1), else_=0)), 0)
         row = self.db.execute(
-            select(func.count(), count(STATUS["available"]), count(STATUS["low_stock"]), count(STATUS["out_of_stock"]),
+            select(func.count(), *(count(STATUS[s]) for s in (StockStatus.AVAILABLE, StockStatus.LOW_STOCK, StockStatus.OUT_OF_STOCK)),
                    func.coalesce(func.sum(PartInventory.quantity_on_hand), 0), func.coalesce(func.sum(INVENTORY_SORT["value"]), 0),
                    count(UNPRICED))
             .select_from(PartInventory).join(Part, Part.id == PartInventory.part_id).where(*_inventory_scope(scope), *_filters(f))).one()

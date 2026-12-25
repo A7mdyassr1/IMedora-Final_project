@@ -1,6 +1,8 @@
 import type { MaintenanceCallerContext, PartSummary } from './maintenance.types'
 
-export type InventoryStockStatus = 'available' | 'low_stock' | 'out_of_stock'
+/** The stock statuses, as the backend calculates them (StockStatus in backend/app/core/enums.py). */
+export const INVENTORY_STATUSES = ['available', 'low_stock', 'out_of_stock'] as const
+export type InventoryStockStatus = (typeof INVENTORY_STATUSES)[number]
 export type PartCategory = 'battery' | 'cable' | 'consumable' | 'display' | 'electronic' | 'filter' | 'mechanical' | 'power' | 'sensor' | 'tubing' | 'other'
 
 export interface InventoryItem {

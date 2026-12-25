@@ -17,7 +17,7 @@ import { displayHospitalName, displayInventoryStatus, displayPart } from '../../
 import { useLanguage } from '../../../locales/languageStore'
 import { stockService } from '../../../services/inventory.service'
 import { referenceService } from '../../../services/reference.service'
-import type { InventoryStockStatus, StockRow } from '../../../types/inventory.types'
+import { INVENTORY_STATUSES, type StockRow } from '../../../types/inventory.types'
 import { formatMoney, formatNumber } from '../../../utils/format'
 import { canCorrectMaintenanceRecord as canManage, canReadMaintenance } from '../../../utils/maintenancePermissions'
 import { useAuth } from '../../auth/context/AuthContext'
@@ -27,7 +27,6 @@ import PartFormDialog from '../components/PartFormDialog'
 import { CATEGORIES, categoryText, place } from '../labels'
 
 const PAGE_SIZE = 12
-const STATUSES: InventoryStockStatus[] = ['available', 'low_stock', 'out_of_stock']
 const VIEW_KEY = 'imedora.inventory.view'
 
 function StockCard({ row, showHospital }: { row: StockRow; showHospital: boolean }) {
@@ -112,7 +111,7 @@ export default function InventoryPage() {
           <label className="relative block"><Search size={16} aria-hidden="true" className="absolute start-3 top-3 text-slate-400" /><input type="search" value={search} onChange={(e) => { setSearch(e.target.value); if (page > 1) set({}) }} placeholder={text('ابحث باسم القطعة أو رقمها', 'Search by part name or number')} aria-label={text('بحث في المخزون', 'Search stock')} className={`${filterClass} ps-9`} /></label>
           <select aria-label={text('الفئة', 'Category')} value={common.category} onChange={(e) => set({ category: e.target.value })} className={filterClass}><option value="">{text('كل الفئات', 'All categories')}</option>{CATEGORIES.map((c) => <option key={c} value={c}>{categoryText(c, language)}</option>)}</select>
           <select aria-label={text('الشركة المصنعة', 'Manufacturer')} value={common.manufacturer_id} onChange={(e) => set({ manufacturer: e.target.value })} className={filterClass}><option value="">{text('كل الشركات المصنعة', 'All manufacturers')}</option>{manufacturers.data?.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}</select>
-          <select aria-label={text('الحالة', 'Status')} value={status} onChange={(e) => set({ status: e.target.value })} className={filterClass}><option value="">{text('كل الحالات', 'All statuses')}</option>{STATUSES.map((id) => <option key={id} value={id}>{displayInventoryStatus(id, language)}</option>)}</select>
+          <select aria-label={text('الحالة', 'Status')} value={status} onChange={(e) => set({ status: e.target.value })} className={filterClass}><option value="">{text('كل الحالات', 'All statuses')}</option>{INVENTORY_STATUSES.map((id) => <option key={id} value={id}>{displayInventoryStatus(id, language)}</option>)}</select>
           <input type="search" value={where} onChange={(e) => { setWhere(e.target.value); if (page > 1) set({}) }} placeholder={text('المخزن أو الرف أو الصندوق', 'Store, shelf or bin')} aria-label={text('مكان التخزين', 'Storage place')} className={filterClass} />
           {admin && <select aria-label={text('المستشفى', 'Hospital')} value={common.hospital_id} onChange={(e) => set({ hospital: e.target.value })} className={filterClass}><option value="">{text('كل المستشفيات', 'All hospitals')}</option>{hospitals.data?.map((h) => <option key={h.id} value={h.id}>{displayHospitalName(h.name, language)}</option>)}</select>}
           <select aria-label={text('الترتيب', 'Sort')} value={sort} onChange={(e) => set({ sort: e.target.value })} className={filterClass}>

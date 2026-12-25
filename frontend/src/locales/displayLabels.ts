@@ -1,4 +1,5 @@
 ﻿import type { DeviceStatus, Criticality, RiskLevel } from '../types/device.types'
+import { unknownValue } from '../utils/lookup'
 import type { InventoryStockStatus } from '../types/inventory.types'
 import type { QARecordType, QAStatus } from '../types/qualityAssurance.types'
 import type { TicketCategory, TicketPriority, TicketStatus, TicketTimelineKind } from '../types/ticket.types'
@@ -315,6 +316,7 @@ export function displayDeviceStatus(status: DeviceStatus, language: Language): s
     case 'out_of_service': return 'Out of service'
     case 'decommissioned': return 'Archived'
   }
+  return unknownValue(status, 'device status', language)
 }
 
 export function displayCriticality(criticality: Criticality, language: Language): string {
@@ -332,6 +334,7 @@ export function displayCriticality(criticality: Criticality, language: Language)
     case 'high': return 'High'
     case 'critical': return 'Critical'
   }
+  return unknownValue(criticality, 'criticality', language)
 }
 
 export function displayRiskLevel(level: RiskLevel, language: Language): string {
@@ -349,6 +352,7 @@ export function displayRiskLevel(level: RiskLevel, language: Language): string {
     case 'high': return 'High'
     case 'critical': return 'Critical'
   }
+  return unknownValue(level, 'risk level', language)
 }
 
 export function displayQAType(type: QARecordType, language: Language): string {
@@ -364,6 +368,7 @@ export function displayQAType(type: QARecordType, language: Language): string {
     case 'calibration': return 'Calibration'
     case 'compliance': return 'Compliance'
   }
+  return unknownValue(type, 'QA type', language)
 }
 
 export function displayQAStatus(status: QAStatus, language: Language): string {
@@ -379,6 +384,7 @@ export function displayQAStatus(status: QAStatus, language: Language): string {
     case 'pass': return 'Pass'
     case 'fail': return 'Fail'
   }
+  return unknownValue(status, 'QA status', language)
 }
 
 export function displayInventoryStatus(status: InventoryStockStatus, language: Language): string {
@@ -394,6 +400,7 @@ export function displayInventoryStatus(status: InventoryStockStatus, language: L
     case 'low_stock': return 'Low stock'
     case 'out_of_stock': return 'Out of stock'
   }
+  return unknownValue(status, 'stock status', language)
 }
 
 export function displayTicketTimelineMessage(message: string, language: Language, kind?: TicketTimelineKind): string {

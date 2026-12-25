@@ -1,5 +1,5 @@
 import { createElement, useEffect, useRef, type ReactNode } from 'react'
-import { CircleCheck, CircleX, TriangleAlert } from 'lucide-react'
+import { CircleCheck, CircleHelp, CircleX, TriangleAlert } from 'lucide-react'
 import { NavLink, useLocation } from 'react-router-dom'
 
 import PrivateImage from '../../../components/ui/PrivateImage'
@@ -9,6 +9,7 @@ import { useLanguage } from '../../../locales/languageStore'
 import type { InventoryStockStatus } from '../../../types/inventory.types'
 import type { PartSummary } from '../../../types/maintenance.types'
 import { formatMoney } from '../../../utils/format'
+import { lookup } from '../../../utils/lookup'
 import { canCorrectMaintenanceRecord } from '../../../utils/maintenancePermissions'
 import { useAuth } from '../../auth/context/AuthContext'
 import { categoryIcon } from '../labels'
@@ -19,9 +20,11 @@ const statusLook: Record<InventoryStockStatus, [string, typeof CircleCheck]> = {
   out_of_stock: ['bg-rose-50 text-rose-800 ring-rose-200', CircleX],
 }
 
+const unknownLook = ['bg-slate-100 text-slate-700 ring-slate-200', CircleHelp] as const
+
 export function StockStatus({ status }: { status: InventoryStockStatus }) {
   const { language } = useLanguage()
-  const [look, Icon] = statusLook[status]
+  const [look, Icon] = lookup(statusLook, status, 'stock status') ?? unknownLook
   return <span className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-bold ring-1 ring-inset ${look}`}><Icon size={16} aria-hidden="true" />{displayInventoryStatus(status, language)}</span>
 }
 

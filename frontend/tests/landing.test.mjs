@@ -24,11 +24,11 @@ before(async () => {
   globalThis.document = window.document
 
   /** The HTML of an address, through the application's real router. */
-  render = async (path, { language = 'en', signedIn = false } = {}) => {
+  render = async (path, { language = 'en', signedIn = false, restoreFailed = false } = {}) => {
     location.pathname = path
     location.href = 'http://localhost' + path
-    const { default: AppRouter } = await loader.load(`/src/app/router/AppRouter.tsx?at=${encodeURIComponent(path)}-${language}-${signedIn}`)
-    const auth = { user: null, isAuthenticated: signedIn, isLoading: false, restoreFailed: false, sessionExpired: false, login() {}, logout() {}, retryRestore() {}, updateUser() {} }
+    const { default: AppRouter } = await loader.load(`/src/app/router/AppRouter.tsx?at=${encodeURIComponent(path)}-${language}-${signedIn}-${restoreFailed}`)
+    const auth = { user: null, isAuthenticated: signedIn, isLoading: false, restoreFailed, sessionExpired: false, signedOut: false, login() {}, logout() {}, retryRestore() {}, updateUser() {} }
     const words = { language, setLanguage() {}, text: (ar, en) => (language === 'ar' ? ar : en), t: (key) => key }
     const { prelude } = await prerender(createElement(AuthContext.Provider, { value: auth },
       createElement(LanguageContext.Provider, { value: words }, createElement(AppRouter))))
@@ -55,7 +55,14 @@ test('protected addresses show nothing of the application, and not the landing p
     assert.doesNotMatch(html, /app-sidebar|dashboard-shell|imedora-landing/, path)
   }
   assert.match(await render('/login'), /login-page/)
-  assert.match(readFileSync(folder + '../../app/router/AppRouter.tsx', 'utf8'), /if \(!isAuthenticated\) \{\s*return <Navigate to="\/login" replace \/>/)
+  assert.match(readFileSync(folder + '../../features/auth/components/ProtectedRoute.tsx', 'utf8'), /if \(!isAuthenticated\) \{[^}]*return <Navigate to="\/login" replace/)
+})
+
+test('a server that does not answer is not shown as being signed out', async () => {
+  const html = await render('/devices', { restoreFailed: true })
+  assert.match(html, /role="alert"/)
+  assert.match(html, /could not be reached/)
+  assert.doesNotMatch(html, /app-sidebar|login-page/)
 })
 
 test('both Login links open /login, there is no Sign Up, and every section link has its section', async () => {

@@ -14,6 +14,7 @@ import { maintenanceService } from '../../../services/maintenance.service'
 import TicketMaintenanceRecordModal from '../components/TicketMaintenanceRecordModal'
 import { CoverageCard } from '../../contracts/components/Coverage'
 import { canReadMaintenance } from '../../../utils/maintenancePermissions'
+import { apiErrorText } from '../../../locales/apiErrors'
 import { useLanguage } from '../../../locales/languageStore'
 import { getLanguageDirection, getLanguageLocale } from '../../../locales/direction.utils'
 import type { Language } from '../../../locales/translations'
@@ -213,10 +214,7 @@ export default function TicketDetailsPage() {
         message: text(`تم تغيير حالة البلاغ إلى ${displayTicketStatus(updated.status, language)} بنجاح.`, `Ticket status updated to ${displayTicketStatus(updated.status, language)} successfully.`),
       })
     } catch (error) {
-      const message = error instanceof Error && error.message.includes('سجل صيانة')
-        ? (language === 'en' ? 'Cannot resolve the ticket before linking a maintenance record.' : error.message)
-        : text('تعذر تغيير حالة البلاغ. تحقق من الصلاحية وحالة البلاغ ثم أعد المحاولة.', 'Could not update ticket status. Check your permissions and ticket state, then try again.')
-      setWorkflowFeedback({ type: 'error', message })
+      setWorkflowFeedback({ type: 'error', message: apiErrorText(error, language) })
     } finally {
       setWorkflowBusy(false)
     }
@@ -230,7 +228,7 @@ export default function TicketDetailsPage() {
       updateTicket(await ticketService.updatePriority(ticket.id, selectedPriority, caller))
       setWorkflowFeedback({ type: 'success', message: text('تم تحديث أولوية البلاغ بنجاح.', 'Ticket priority updated successfully.') })
     } catch {
-      setWorkflowFeedback({ type: 'error', message: text('تعذر تحديث الأولوية. تحقق من الصلاحية وحالة البلاغ ثم أعد المحاولة.', 'Could not update priority. Check your permissions and ticket state, then try again.') })
+      setWorkflowFeedback({ type: 'error', message: apiErrorText(error, language) })
     } finally {
       setWorkflowBusy(false)
     }
@@ -327,7 +325,7 @@ export default function TicketDetailsPage() {
       setSelectedStaffId('')
       setAssignmentFeedback({ type: 'success', message: text('تم إسناد البلاغ بنجاح.', 'Ticket assigned successfully.') })
     } catch {
-      setAssignmentFeedback({ type: 'error', message: text('تعذر إسناد البلاغ. تحقق من صلاحيتك وحالة البلاغ ثم أعد المحاولة.', 'Could not assign ticket. Check your permissions and ticket state, then try again.') })
+      setAssignmentFeedback({ type: 'error', message: apiErrorText(error, language) })
     } finally {
       setAssignmentBusy(null)
     }
@@ -349,7 +347,7 @@ export default function TicketDetailsPage() {
           : text('تمت إزالة الإسناد بنجاح.', 'Assignment removed successfully.'),
       })
     } catch {
-      setAssignmentFeedback({ type: 'error', message: text('تعذر إزالة الإسناد. تحقق من صلاحيتك وحالة البلاغ ثم أعد المحاولة.', 'Could not remove assignment. Check your permissions and ticket state, then try again.') })
+      setAssignmentFeedback({ type: 'error', message: apiErrorText(error, language) })
     } finally {
       setAssignmentBusy(null)
     }

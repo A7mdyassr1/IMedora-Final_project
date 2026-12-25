@@ -28,6 +28,7 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import UUID as PG_UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
+from app.core.enums import StockStatus
 from app.models.base import Base
 from app.models.catalog import DeviceModel, Manufacturer
 from app.models.company import MaintenanceCompany
@@ -139,8 +140,11 @@ class PartInventory(Base):
         return self.reorder_threshold is not None and self.quantity_on_hand <= self.reorder_threshold
 
     @property
-    def status(self) -> str:
-        return "out_of_stock" if self.quantity_on_hand == 0 else "low_stock" if self.is_low_stock else "available"
+    def status(self) -> StockStatus:
+        """Always one of the three; repositories/part_repository.py has the same rules in SQL."""
+        if self.quantity_on_hand == 0:
+            return StockStatus.OUT_OF_STOCK
+        return StockStatus.LOW_STOCK if self.is_low_stock else StockStatus.AVAILABLE
 
 
 class MaintenancePart(Base):

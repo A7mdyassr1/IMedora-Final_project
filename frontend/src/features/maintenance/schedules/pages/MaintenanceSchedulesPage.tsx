@@ -26,12 +26,9 @@ import MaintenanceScheduleForm from '../components/MaintenanceScheduleForm'
 import MaintenanceScheduleTable from '../components/MaintenanceScheduleTable'
 import { getLocalDateString } from '../../dashboard/utils/maintenanceDate'
 import { getLanguageDirection, getLanguageLocale } from '../../../../locales/direction.utils'
+import { apiErrorText } from '../../../../locales/apiErrors'
 import { useLanguage } from '../../../../locales/languageStore'
 import { displayDeviceName } from '../../../../locales/displayLabels'
-
-function errorMessage(reason: unknown, fallback: string) {
-  return reason instanceof Error ? reason.message : fallback
-}
 
 function MaintenanceSchedulesPage() {
   const { language, text, t } = useLanguage()
@@ -136,7 +133,7 @@ function MaintenanceSchedulesPage() {
         ])
         setMaintenanceTypes(types)
       } catch (reason) {
-        if (active) setError(errorMessage(reason, t('scheduleLoadError')))
+        if (active) setError(apiErrorText(reason, language))
       } finally {
         if (active) setLoading(false)
       }
@@ -144,7 +141,7 @@ function MaintenanceSchedulesPage() {
 
     void loadPageData()
     return () => { active = false }
-  }, [caller, canRead, reloadKey, t])
+  }, [caller, canRead, reloadKey, t, language])
 
   const direction = getLanguageDirection(language)
   const filteredSchedules = useMemo(() => {
@@ -209,7 +206,7 @@ function MaintenanceSchedulesPage() {
       setFormOpen(false)
       setEditingSchedule(null)
     } catch (reason) {
-      setFormError(errorMessage(reason, language === 'ar' ? 'تعذر حفظ جدول الصيانة.' : 'Could not save the maintenance schedule.'))
+      setFormError(apiErrorText(reason, language))
     } finally {
       setSaving(false)
     }
@@ -229,7 +226,7 @@ function MaintenanceSchedulesPage() {
       setSchedules((current) => current.map((item) => item.id === saved.id ? saved : item))
       setNotice(language === 'ar' ? (schedule.is_active ? 'تم إيقاف الجدول بنجاح.' : 'تم تفعيل الجدول بنجاح.') : (schedule.is_active ? 'Schedule paused successfully.' : 'Schedule activated successfully.'))
     } catch (reason) {
-      setError(errorMessage(reason, language === 'ar' ? 'تعذر تحديث حالة الجدول.' : 'Could not update the schedule status.'))
+      setError(apiErrorText(reason, language))
     } finally {
       setPendingScheduleId(null)
     }

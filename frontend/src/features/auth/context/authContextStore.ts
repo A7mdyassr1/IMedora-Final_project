@@ -9,6 +9,8 @@ export interface AuthContextType {
   /** A saved sign-in could not be checked because the server did not answer. */
   restoreFailed: boolean
   sessionExpired: boolean
+  /** The user signed out on this page (a session that expired does not count). */
+  signedOut: boolean
   retryRestore: () => void
   login: (credentials: LoginCredentials) => Promise<void>
   logout: () => void

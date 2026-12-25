@@ -22,6 +22,8 @@ export const usersService = {
   },
   get: (userId: string) => apiGet<ManagedUser>(`/users/${encodeURIComponent(userId)}`),
   create: (input: CreateUserInput) => apiSend<ManagedUser>('POST', '/users', input),
+  resetPassword: (userId: string, new_password: string) =>
+    apiSend<void>('POST', `/users/${encodeURIComponent(userId)}/reset-password`, { new_password }),
   update: (userId: string, input: UpdateUserInput) =>
     apiSend<ManagedUser>('PATCH', `/users/${encodeURIComponent(userId)}`, input),
 }

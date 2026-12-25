@@ -9,6 +9,9 @@ const arabic: Record<string, string> = {
   validation_error: 'بعض البيانات غير صحيحة. راجع الحقول وحاول مرة أخرى.',
   constraint_violation: 'إحدى القيم غير مقبولة. راجع البيانات.',
   conflict: 'يتعارض هذا التغيير مع بيانات موجودة.',
+  maintenance_record_required: 'أضف سجل صيانة لهذا البلاغ قبل حله.',
+  invalid_status_transition: 'لا يمكن تغيير حالة البلاغ بهذا الشكل. حدّث الصفحة وراجع حالته الحالية.',
+  rate_limited: 'عدد المحاولات كبير. انتظر قليلًا ثم حاول مرة أخرى.',
   file_too_large: 'حجم الملف أكبر من المسموح.',
   unsupported_file: 'نوع الملف غير مقبول أو الملف تالف.',
   contract_locked: 'العقد الموقع لا يتغير إلا بملحق تعديل.',
@@ -24,6 +27,11 @@ const arabic: Record<string, string> = {
 
 /** Clearer Arabic texts where one code covers several situations: the server's fixed message -> Arabic. */
 const messages: Record<string, string> = {
+  'A user with this email already exists.': 'يوجد مستخدم بهذا البريد الإلكتروني.',
+  'You cannot deactivate your own account.': 'لا يمكنك إيقاف حسابك.',
+  'You cannot remove your own admin role.': 'لا يمكنك إزالة دور المسؤول عن حسابك.',
+  'Hospital is inactive; users cannot be added to it.': 'المستشفى غير نشط، فلا يمكن إضافة مستخدمين إليه.',
+  'Department does not belong to the selected hospital.': 'القسم المحدد لا يتبع المستشفى المختار.',
   'This hospital already has a contract with this number.': 'رقم العقد مستخدم من قبل في هذا المستشفى.',
   'A maintenance company with this Arabic name already exists.': 'توجد شركة صيانة بهذا الاسم العربي.',
   'The contract cannot end before it starts.': 'لا يمكن أن ينتهي العقد قبل تاريخ بدايته.',

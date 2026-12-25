@@ -443,3 +443,26 @@ def test_reports_match_the_api_and_hide_prices(client, inv):
         err(issue(client, h["dept_icu"], kind), 403)
     err(issue(client, h["eng_h2"], "stock_count", stock_count_id=count["id"]), 404)
     assert "Pump" not in " ".join(map(str, cells("inventory_stock", "eng_h2")))
+
+
+def test_every_stock_row_is_listed_with_a_valid_status(stock, client):
+    """Also without a price, a minimum or any quantity; the filter and the totals agree with the listed status."""
+    h, part = stock["h"], stock["part"]("Status Part")
+    rows = [(0, None, "out_of_stock"), (0, 3, "out_of_stock"), (3, 3, "low_stock"), (4, 3, "available"), (4, None, "available")]
+    parts = [stock["part"](f"Row{i} Part") for i in range(len(rows))]
+    expected = {stock["stock_row"](p["id"], quantity=q, threshold=t)["id"]: s for p, (q, t, s) in zip(parts, rows)}
+    assert part["id"] not in expected
+
+    def listed(**params):
+        r = client.get(f"{API}/inventory", headers=h["eng_h1"], params={"page_size": 100, **params})
+        assert r.status_code == 200, r.text
+        return {i["id"]: i["status"] for i in r.json()["items"]}
+
+    everything = listed()
+    assert expected.items() <= everything.items()
+    assert set(everything.values()) <= {"available", "low_stock", "out_of_stock"}
+    totals = client.get(f"{API}/inventory/summary", headers=h["eng_h1"]).json()
+    for status in ("available", "low_stock", "out_of_stock"):
+        found = listed(status=status)
+        assert found == {i: s for i, s in everything.items() if s == status}
+        assert totals[status] == len(found)
