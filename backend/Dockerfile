@@ -27,9 +27,9 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PIP_DISABLE_PIP_VERSION_CHECK=1
 
 WORKDIR /app
-# Runtime pins only: the test-only packages of requirements.txt (pytest) stay out of the image.
+# Runtime pins only: the test-only packages of requirements.txt (pytest, pypdfium2) stay out of the image.
 COPY backend/requirements.txt /tmp/requirements.txt
-RUN grep -v -E '^\s*pytest(==|\s|$)' /tmp/requirements.txt > /tmp/runtime-requirements.txt \
+RUN grep -v -E '^\s*(pytest|pypdfium2)(==|\s|$)' /tmp/requirements.txt > /tmp/runtime-requirements.txt \
     && pip install -r /tmp/runtime-requirements.txt \
     && rm /tmp/requirements.txt /tmp/runtime-requirements.txt \
     && useradd --system --uid 10002 --no-create-home --shell /usr/sbin/nologin imedora

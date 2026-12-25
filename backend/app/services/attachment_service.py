@@ -304,6 +304,14 @@ class AttachmentService:
         logger.info("Contract document stored id=%s contract=%s kind=%s", a.id, contract.id, kind)
         return self.repo.get(scope.organization_id, a.id)
 
+    def store_contract_pdf(self, scope: AccessScope, contract: MaintenanceContract, kind: str, file_name: str, content: bytes,
+                           amendment_id: Optional[uuid.UUID] = None) -> Attachment:
+        """The final protocol or an amendment, drawn by the server. Commits the caller's transaction with it: the
+        signature and its document are stored together or not at all. The caller holds the contract's lock."""
+        return self._store(scope, content, "application/pdf", file_name, organization_id=contract.organization_id,
+                           hospital_id=contract.hospital_id, contract_id=contract.id, document_kind=kind,
+                           contract_amendment_id=amendment_id)
+
     def for_device(self, scope: AccessScope, device_id: uuid.UUID) -> List[Attachment]:
         return self.repo.for_device(self._device(scope, device_id).id)
 

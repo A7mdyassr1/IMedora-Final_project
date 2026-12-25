@@ -1,9 +1,10 @@
 import { useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
-import { Ban, FilePen, Pencil, Plus, Signature, X } from 'lucide-react'
+import { Ban, FilePen, Pencil, Plus, Printer, Signature, X } from 'lucide-react'
 
 import PageHeader from '../../../components/layout/PageHeader'
 import LoadingState from '../../../components/ui/loading-state'
+import PdfDialog from '../../../components/ui/PdfDialog'
 import { Card, EmptyState, Facts, Notice, Tabs } from '../../../components/ui/form'
 import { dangerButton, primaryButton, secondaryButton } from '../../../components/ui/form-styles'
 import { useLoad } from '../../../hooks/useLoad'
@@ -11,6 +12,7 @@ import { getLanguageDirection } from '../../../locales/direction.utils'
 import { useLanguage } from '../../../locales/languageStore'
 import { displayHospitalName } from '../../../locales/displayLabels'
 import { apiErrorText } from '../../../locales/apiErrors'
+import { apiBlob } from '../../../services/apiClient'
 import { contractService } from '../../../services/contract.service'
 import type { MaintenanceContract } from '../../../types/contract.types'
 import { formatDay, formatMoment, formatMoney, formatNumber } from '../../../utils/format'
@@ -144,8 +146,14 @@ function Devices({ contract, manages, devices }: { contract: MaintenanceContract
 function Protocol({ contract }: { contract: MaintenanceContract }) {
   const { language, text } = useLanguage()
   const clauses = useLoad(contract.id, () => contractService.clauses(contract.id))
+  const [preview, setPreview] = useState<'ar' | 'en' | null>(null)
+  const signed = contract.signed_date !== null
   return (
-    <Card title={text('بنود البروتوكول', 'Protocol clauses')}><div className="p-5">
+    <Card title={text('بنود البروتوكول', 'Protocol clauses')} actions={<div className="flex flex-wrap gap-2">
+      {signed ? <button type="button" className={primaryButton} onClick={() => setPreview(contract.protocol_language)}><Printer size={16} aria-hidden="true" />{text('طباعة البروتوكول النهائي', 'Print the final protocol')}</button>
+        : (['ar', 'en'] as const).map((side) => <button key={side} type="button" className={secondaryButton} onClick={() => setPreview(side)}><Printer size={16} aria-hidden="true" />{side === 'ar' ? text('معاينة المسودة بالعربية', 'Preview draft in Arabic') : text('معاينة المسودة بالإنجليزية', 'Preview draft in English')}</button>)}
+      {preview && <PdfDialog title={text('بروتوكول صيانة أجهزة طبية', 'Medical equipment maintenance protocol')} fileName={`MP-${contract.contract_number.replace(/[^\w.-]+/g, '-')}${signed ? '' : '-draft'}.pdf`} load={() => apiBlob(`/maintenance-contracts/${contract.id}/protocol.pdf?language=${preview}`)} onClose={() => setPreview(null)} />}
+    </div>}><div className="p-5">
       {clauses.error ? <Notice tone="error">{apiErrorText(clauses.error, language)}</Notice> : !clauses.data ? <LoadingState label={text('جارٍ تحميل البنود...', 'Loading clauses...')} count={3} />
         : <ClausesEditor key={`${contract.id}|${contract.status}`} data={clauses.data} onSave={(set) => contractService.setClauses(contract.id, set)} onReset={() => contractService.setClauses(contract.id, null)} resetLabel={text('استعادة قالب المؤسسة', 'Restore the organization’s template')} />}
     </div></Card>

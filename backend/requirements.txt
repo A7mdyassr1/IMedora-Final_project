@@ -26,6 +26,10 @@ Pillow==13.0.0            # checks JPEG / PNG from the content and removes EXIF 
 openpyxl==3.1.5           # reads uploaded .xlsx files and writes the import templates
 et-xmlfile==2.0.0         # pulled in by openpyxl; pinned so the tested pair stays together
 defusedxml==0.7.1         # openpyxl parses the workbook XML with it when installed (no entity expansion)
+# Printed contracts and reports (PDF, Arabic and English; app/documents). Wheels for Windows and Linux, no system packages.
+fpdf2==2.9.0
+uharfbuzz==0.57.0         # joined Arabic letters
+fonttools==4.69.1         # pulled in by fpdf2 (embeds only the letters used); pinned so the tested set stays together
 # IANA time-zone data for zoneinfo (pure data, from the CPython core team). Windows has no system zone database,
 # so without it ZoneInfo("Africa/Cairo") fails: imports fell back to today's fixed UTC offset (wrong across DST)
 # and the analytics tests could not run. Linux images also have the system tzdata; this pin makes both agree.
@@ -33,4 +37,5 @@ tzdata==2026.6
 
 # testing
 pytest==8.4.2
+pypdfium2==5.16.0         # reads the text of the PDFs the tests create
 httpx==0.28.1             # the AI service client (B9) and FastAPI's TestClient

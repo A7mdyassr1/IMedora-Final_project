@@ -14,7 +14,7 @@ If the work stops, read this file and continue from the first step that is not "
 | 2. Settings page | done | Tested in a browser with real saving. Date format, 12/24 hours and first weekday were removed: nothing in the app used them |
 | 3. Maintenance companies | done | API tests, and a browser walk-through in Arabic (1440 px) and English (390 px) |
 | 4. Contracts | done | API tests, and a browser walk-through: draft, missing data, signature, company visit, amendment, every role, other hospital |
-| 5. Protocol document | in progress | Clauses, missing data and template pages done; PDF next |
+| 5. Protocol document | done | PDF tests, every page looked at in Arabic and English, preview checked in a browser. The clause texts need a legal review |
 | 6. Branded reports | not started | |
 | 7. Demo data | not started | |
 | 8. Verification and report | not started | |

@@ -35,8 +35,8 @@ export function Notice({ tone, children, action }: { tone: 'success' | 'error' |
 const FOCUSABLE = 'a[href],button:not(:disabled),input:not(:disabled),select:not(:disabled),textarea:not(:disabled)'
 
 /** A modal window: keeps the focus inside, closes with Escape, gives the focus back. */
-export function Dialog({ title, description, onClose, busy = false, wide = false, children }: {
-  title: string; description?: string; onClose: () => void; busy?: boolean; wide?: boolean; children: ReactNode
+export function Dialog({ title, description, onClose, busy = false, wide = false, size, children }: {
+  title: string; description?: string; onClose: () => void; busy?: boolean; wide?: boolean; size?: 'full'; children: ReactNode
 }) {
   const { language, text } = useLanguage()
   const id = useId()
@@ -68,7 +68,7 @@ export function Dialog({ title, description, onClose, busy = false, wide = false
   return (
     <div className="fixed inset-0 z-[150] flex items-center justify-center bg-slate-950/40 p-3 sm:p-5">
       <section ref={panel} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby={`${id}-title`} dir={getLanguageDirection(language)}
-        className={`max-h-[92dvh] w-full ${wide ? 'max-w-3xl' : 'max-w-xl'} overflow-y-auto rounded-2xl border border-slate-200 bg-white p-5 shadow-xl outline-none sm:p-6`}>
+        className={`max-h-[92dvh] w-full ${size === 'full' ? 'max-w-6xl' : wide ? 'max-w-3xl' : 'max-w-xl'} overflow-y-auto rounded-2xl border border-slate-200 bg-white p-5 shadow-xl outline-none sm:p-6`}>
         <header className="mb-5 flex items-start justify-between gap-4">
           <div className="min-w-0"><h2 id={`${id}-title`} className="text-lg font-extrabold text-[#173b50]">{title}</h2>{description && <p className="mt-1 text-sm leading-6 text-slate-500">{description}</p>}</div>
           <button type="button" onClick={onClose} disabled={busy} aria-label={text('إغلاق', 'Close')} className="grid h-9 w-9 shrink-0 place-items-center rounded-lg text-slate-500 hover:bg-slate-100"><X size={18} /></button>

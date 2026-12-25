@@ -1,8 +1,7 @@
 import { apiBlob } from '../services/apiClient'
 
-/** Saves a private file (it needs the sign-in token) under its name. */
-export async function downloadFile(path: string, name: string): Promise<void> {
-  const url = URL.createObjectURL(await apiBlob(path))
+export function saveBlob(blob: Blob, name: string): void {
+  const url = URL.createObjectURL(blob)
   const link = document.createElement('a')
   link.href = url
   link.download = name
@@ -10,4 +9,9 @@ export async function downloadFile(path: string, name: string): Promise<void> {
   link.click()
   link.remove()
   window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+}
+
+/** Saves a private file (it needs the sign-in token) under its name. */
+export async function downloadFile(path: string, name: string): Promise<void> {
+  saveBlob(await apiBlob(path), name)
 }

@@ -4,7 +4,7 @@ import uuid
 from datetime import date
 from typing import List, Literal, Optional
 
-from fastapi import APIRouter, Depends, File, Form, Query, UploadFile
+from fastapi import APIRouter, Depends, File, Form, Query, Response, UploadFile
 from sqlalchemy.orm import Session
 
 from app.api.deps import CurrentUser, Pagination, pagination_params
@@ -192,6 +192,17 @@ def protocol_state(contract_id: uuid.UUID, user: User = CurrentUser, db: Session
     service.require_manager(scope)
     missing = service.missing(service.get(scope, contract_id))
     return ProtocolState(ready=not missing, missing=missing_items(missing))
+
+
+@router.get("/{contract_id}/protocol.pdf", response_class=Response, summary="The protocol as a PDF",
+            description="A draft is drawn now, in `language`, with the mark \"مسودة\" and the list of missing data. A signed "
+                        "contract always gives its stored final version.",
+            responses={200: {"content": {"application/pdf": {}}}})
+def protocol_document(contract_id: uuid.UUID, language: Optional[Literal["ar", "en"]] = None, user: User = CurrentUser,
+                      db: Session = Depends(get_db)):
+    content, name = ContractService(db).protocol_file(scope_for(user), contract_id, language)
+    return Response(content, media_type="application/pdf", headers={
+        "Content-Disposition": f'inline; filename="{name}"', "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff"})
 
 
 @router.get("/{contract_id}/clauses", response_model=ClausesResponse, summary="Clauses of this contract's protocol")

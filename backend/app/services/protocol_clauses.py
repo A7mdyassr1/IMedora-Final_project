@@ -11,6 +11,7 @@ from decimal import Decimal
 from typing import Dict, List, Optional
 
 from app.core.enums import ContractType
+from app.documents.layout import long_date
 from app.models.contract import MaintenanceContract
 
 PLACEHOLDERS = ("hospital", "company", "title", "number", "start_date", "end_date", "device_count", "visits", "response",
@@ -113,8 +114,8 @@ def _values(c: MaintenanceContract, device_count: int, language: str) -> Dict[st
 
     return {
         "hospital": c.hospital.name, "company": c.company.name_ar if ar else c.company.name_en or c.company.name_ar,
-        "title": c.title, "number": c.contract_number, "start_date": c.start_date.isoformat(),
-        "end_date": c.end_date.isoformat(), "device_count": str(device_count) if device_count else gap("devices"),
+        "title": c.title, "number": c.contract_number, "start_date": long_date(c.start_date, language),
+        "end_date": long_date(c.end_date, language), "device_count": str(device_count) if device_count else gap("devices"),
         "renewal_days": str(c.renewal_notice_days),
         "visits": phrase("preventive_visits_per_year", c.preventive_visits_per_year,
                          "عدد زيارات الصيانة الوقائية المتفق عليها سنويًا: {n}. تُحدد مواعيدها بالاتفاق بين الطرفين.",

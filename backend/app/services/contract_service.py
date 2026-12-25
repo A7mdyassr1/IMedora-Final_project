@@ -21,6 +21,7 @@ Life of a contract (status: app/core/contract_status.py):
 Every change locks the contract row, is audited, and commits once.
 """
 import logging
+import re
 import uuid
 from datetime import date
 from decimal import ROUND_FLOOR, ROUND_HALF_UP, Decimal
@@ -34,15 +35,20 @@ from app.core.contract_status import ContractStatus, contract_status
 from app.core.enums import AuditAction
 from app.core.exceptions import BadRequestError, ConflictError, ForbiddenError, NotFoundError
 from app.models.contract import ContractAmendment, ContractDevice, ContractProtocolTemplate, MaintenanceContract
+from app.documents.layout import Brand
+from app.documents.protocol import amendment_pdf, company_name, protocol_number, protocol_pdf
 from app.models.hospital import Hospital
+from app.models.organization import Organization
 from app.repositories.contract_repository import ContractFilters, ContractRepository
 from app.repositories.device_repository import DeviceRepository
 from app.schemas.contract import (
     COMMERCIAL_FIELDS, AmendmentCreate, ClauseSet, ContractCreate, ContractPerformance, ContractSign, ContractSummary,
     ContractUpdate, HistoryEvent, TimeAgainstAgreement, sees_prices,
 )
+from app.services.attachment_service import AttachmentService
 from app.services.audit_service import AuditService, _json_safe, snapshot
 from app.services.company_service import MANAGERS, CompanyService, require_company_reader
+from app.services.logo_service import LogoService
 from app.services.protocol_clauses import DEFAULT_CLAUSES, LABELS, missing_data
 
 logger = logging.getLogger(__name__)
@@ -325,6 +331,35 @@ class ContractService:
         self.db.commit()
         return self.get(scope, contract_id)
 
+    # ---- printed documents ---------------------------------------------------------------------------------------
+    def _brands(self, contract: MaintenanceContract, language: str) -> Tuple[Brand, Brand]:
+        """The hospital (its own logo, else the organization's) and the company."""
+        logos = LogoService(self.db)
+        organization = self.db.get(Organization, contract.organization_id)
+        return (Brand(contract.hospital.name, logos.content(contract.hospital) or logos.content(organization)),
+                Brand(company_name(contract, language), logos.content(contract.company)))
+
+    def _protocol(self, contract: MaintenanceContract, language: str) -> bytes:
+        devices = [link.device for link in self.repo.links(contract.id, active_only=True)]
+        return protocol_pdf(contract, devices, self.clauses(contract)[0], language, *self._brands(contract, language),
+                            missing_data(contract, len(devices)))
+
+    def protocol_file(self, scope: AccessScope, contract_id: uuid.UUID, language: Optional[str]) -> Tuple[bytes, str]:
+        """(PDF, file name): the stored final version of a signed contract, or a draft drawn now with its mark."""
+        self.require_manager(scope)
+        contract = self.get(scope, contract_id)
+        if contract.signed_date is not None:
+            final = next((d for d in self.repo.documents(contract.id) if d.document_kind == "final_protocol"), None)
+            if final is None:
+                raise NotFoundError("The final protocol of this contract is not stored.")
+            stored = AttachmentService(self.db).download(scope, final.id)
+            return stored.content, stored.file_name
+        return self._protocol(contract, language or contract.protocol_language), self._file_name(protocol_number(contract) + "-draft")
+
+    @staticmethod
+    def _file_name(number: str) -> str:
+        return re.sub(r"[^A-Za-z0-9._-]+", "-", number).strip("-") + ".pdf"
+
     # ---- signing, amendments, cancelling -------------------------------------------------------------------------
     def _check_signed_date(self, signed: date) -> None:
         if signed > self.repo.today():
@@ -337,7 +372,9 @@ class ContractService:
         if missing:
             raise ContractIncompleteError(details=missing_items(missing))
         self._apply(scope, contract, {**data.model_dump(), "protocol_clauses": self.clauses(contract)[0]})
-        self.db.commit()
+        AttachmentService(self.db).store_contract_pdf(
+            scope, contract, "final_protocol", self._file_name(protocol_number(contract)),
+            self._protocol(contract, contract.protocol_language))  # commits
         logger.info("Contract signed id=%s", contract_id)
         return self.get(scope, contract_id)
 
@@ -371,7 +408,10 @@ class ContractService:
         self.audit.inserted(scope.user_id, amendment)
         if changes:
             self._apply(scope, contract, changes)
-        self.db.commit()
+        language = contract.protocol_language
+        AttachmentService(self.db).store_contract_pdf(
+            scope, contract, "amendment", self._file_name(f"{protocol_number(contract)}-A{amendment.number}"),
+            amendment_pdf(contract, amendment, language, *self._brands(contract, language)), amendment.id)  # commits
         logger.info("Contract amended id=%s number=%s", contract_id, amendment.number)
         return amendment
 
