@@ -1480,23 +1480,35 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get aiNoticeVerified => 'Verified against IMedora records';
+
+  @override
+  String get aiNoticeDocumentsReview =>
+      'This answer has not been verified. Check the document before relying on it';
+
+  @override
+  String get aiSources => 'Sources';
+
+  @override
+  String get aiDetails => 'Details';
+
+  @override
   String get aiNoticeReview =>
-      'Not verified automatically: confirm with a colleague before acting on it.';
+      'This answer has not been verified. Check the record before relying on it';
 
   @override
   String get aiNoticeNoData => 'The needed data is not available in IMedora.';
 
   @override
   String get aiNoticeGeneral =>
-      'General information, not from your hospital records.';
+      'General information, not from the hospital\'s records';
 
   @override
   String get aiNoticeBlocked =>
       'Answer withheld: the automatic check could not confirm it. Ask again, or check the manual or a colleague.';
 
   @override
-  String get aiNoticeDocuments =>
-      'From the reference documents (manuals and procedures).';
+  String get aiNoticeDocuments => 'From the reference documents';
 
   @override
   String get msgDepartmentRequired =>

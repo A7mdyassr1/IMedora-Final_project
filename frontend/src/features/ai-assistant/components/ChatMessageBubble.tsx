@@ -1,6 +1,7 @@
-import type { AssistantMessage } from '../types/aiAssistant.types'
+import type { AssistantAnswerInfo, AssistantMessage } from '../types/aiAssistant.types'
 import { useLanguage } from '../../../locales/languageStore'
 import { getLanguageLocale } from '../../../locales/direction.utils'
+import { isolateDates } from '../answerNotice'
 import AnswerInfo from './AnswerInfo'
 import AssistantRobotIcon from './AssistantRobotIcon'
 
@@ -12,6 +13,9 @@ function formatTime(iso: string, locale: string): string {
     minute: '2-digit',
   }).format(date)
 }
+
+/** An answer without a status is treated as not verified. */
+const NO_STATUS: AssistantAnswerInfo = { source: 'unavailable', data_available: true, outcome: 'REVIEW_REQUIRED', checked: false, follow_ups: [] }
 
 interface ChatMessageBubbleProps {
   message: AssistantMessage
@@ -46,10 +50,13 @@ export default function ChatMessageBubble({ message, disabled, onFollowUp }: Cha
           </p>
         ) : (
           <>
-            <p dir="auto" className="whitespace-pre-wrap break-words text-sm leading-7 text-slate-800">
-              {message.content}
-            </p>
-            {message.info && <AnswerInfo info={message.info} />}
+            {/* A withheld answer has no text of its own: the notice says so, in the language of the interface. */}
+            {message.info?.outcome !== 'BLOCK' && (
+              <p dir="auto" className="whitespace-pre-wrap break-words text-sm leading-7 text-slate-800">
+                {isolateDates(message.content)}
+              </p>
+            )}
+            <AnswerInfo info={message.info ?? NO_STATUS} />
             {message.info && message.info.follow_ups.length > 0 && (
               <div className="mt-3 flex flex-wrap gap-2">
                 {message.info.follow_ups.map((question) => (

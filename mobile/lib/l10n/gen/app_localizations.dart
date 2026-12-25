@@ -2702,10 +2702,34 @@ abstract class AppLocalizations {
   /// **'{message} You can ask again in {seconds} s.'**
   String aiWait(String message, String seconds);
 
+  /// No description provided for @aiNoticeVerified.
+  ///
+  /// In en, this message translates to:
+  /// **'Verified against IMedora records'**
+  String get aiNoticeVerified;
+
+  /// No description provided for @aiNoticeDocumentsReview.
+  ///
+  /// In en, this message translates to:
+  /// **'This answer has not been verified. Check the document before relying on it'**
+  String get aiNoticeDocumentsReview;
+
+  /// No description provided for @aiSources.
+  ///
+  /// In en, this message translates to:
+  /// **'Sources'**
+  String get aiSources;
+
+  /// No description provided for @aiDetails.
+  ///
+  /// In en, this message translates to:
+  /// **'Details'**
+  String get aiDetails;
+
   /// No description provided for @aiNoticeReview.
   ///
   /// In en, this message translates to:
-  /// **'Not verified automatically: confirm with a colleague before acting on it.'**
+  /// **'This answer has not been verified. Check the record before relying on it'**
   String get aiNoticeReview;
 
   /// No description provided for @aiNoticeNoData.
@@ -2717,7 +2741,7 @@ abstract class AppLocalizations {
   /// No description provided for @aiNoticeGeneral.
   ///
   /// In en, this message translates to:
-  /// **'General information, not from your hospital records.'**
+  /// **'General information, not from the hospital\'s records'**
   String get aiNoticeGeneral;
 
   /// No description provided for @aiNoticeBlocked.
@@ -2729,7 +2753,7 @@ abstract class AppLocalizations {
   /// No description provided for @aiNoticeDocuments.
   ///
   /// In en, this message translates to:
-  /// **'From the reference documents (manuals and procedures).'**
+  /// **'From the reference documents'**
   String get aiNoticeDocuments;
 
   /// No description provided for @msgDepartmentRequired.

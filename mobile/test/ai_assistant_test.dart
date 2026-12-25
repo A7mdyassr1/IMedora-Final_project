@@ -226,7 +226,11 @@ void _checkpoint4Tests() {
           source: AiSource.structuredData,
           needsReview: true,
         ),
-        const AiReply(text: 'd', source: AiSource.structuredData),
+        const AiReply(
+          text: 'd',
+          source: AiSource.structuredData,
+          checked: true,
+        ),
       ];
       var i = 0;
       final c = AiChatController(_ScriptedService((_) async => replies[i++]));
@@ -239,9 +243,9 @@ void _checkpoint4Tests() {
           .map((m) => m.notice)
           .toList();
       expect(notes[0], contains('General information'));
-      expect(notes[1], contains('not available'));
-      expect(notes[2], contains('Not verified'));
-      expect(notes[3], isNull);
+      expect(notes[1], contains('has not been verified'));
+      expect(notes[2], contains('has not been verified'));
+      expect(notes[3], contains('Verified against'));
       c.dispose();
     });
   });

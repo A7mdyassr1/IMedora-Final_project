@@ -35,6 +35,23 @@ enum AiSource {
       };
 }
 
+/// A source of an answer: a record area (`records`), a document, or a manual
+/// to read beside the answer (`see_also`).
+class AiReference {
+  const AiReference({
+    required this.kind,
+    required this.name,
+    this.pages = const [],
+  });
+  final String kind;
+  final String name;
+  final List<int> pages;
+}
+
+/// The ONE notice shown under an answer (same rule as the backend's
+/// `ai_notice.py` and the web app).
+enum AiNotice { verified, review, documents, documentsReview, general, blocked }
+
 class AiReply {
   const AiReply({
     required this.text,
@@ -43,6 +60,11 @@ class AiReply {
     this.dataAvailable = true,
     this.needsReview = false,
     this.blocked = false,
+    this.checked = false,
+    this.reasonCode,
+    this.answerType,
+    this.references = const [],
+    this.details = const [],
   });
   final String text;
   final List<String> followUps;
@@ -60,6 +82,42 @@ class AiReply {
   /// (`verification.outcome` = `BLOCK`): [text] is the server's fixed
   /// message, not an answer, and must not be shown like one.
   final bool blocked;
+
+  /// The claim-by-claim check ran over the answer.
+  final bool checked;
+
+  /// `hospital_records`, `documents` or `general_knowledge`; null from an
+  /// older backend.
+  final String? answerType;
+  final List<AiReference> references;
+
+  /// Name of the rule that decided the outcome, and what the checks found.
+  final String? reasonCode;
+  final List<String> details;
+
+  /// Only an answer from hospital records that passed the claim-by-claim check
+  /// is called verified.
+  AiNotice get notice {
+    if (blocked) return AiNotice.blocked;
+    final type =
+        answerType ??
+        switch (source) {
+          AiSource.generalKnowledge => 'general_knowledge',
+          AiSource.ragDocument => 'documents',
+          _ => 'hospital_records',
+        };
+    if (type == 'general_knowledge') return AiNotice.general;
+    // It passed because there was nothing to check: nothing was verified.
+    final passed =
+        !needsReview &&
+        checked &&
+        reasonCode != 'NO_CHECKABLE_CLAIMS' &&
+        source != AiSource.mixed;
+    if (type == 'documents') {
+      return passed ? AiNotice.documents : AiNotice.documentsReview;
+    }
+    return passed ? AiNotice.verified : AiNotice.review;
+  }
 }
 
 /// UI depends on this interface only: MockAiAssistantService (demo) or

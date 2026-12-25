@@ -42,6 +42,7 @@ from app.repositories.device_repository import DeviceRepository
 from app.core.security import create_ai_token
 from app.repositories.hospital_repository import HospitalRepository
 from app.schemas.ai import AiChatRequest, AiChatResponse
+from app.services.ai_notice import with_notice
 from app.services.ai_client import AiServiceClient, AiUnavailableError, CallerContext
 
 logger = logging.getLogger(__name__)
@@ -90,9 +91,11 @@ class AiChatService:
             self.db.rollback()                                         # 4. read only so far: nothing lost
             reply = self.client.chat(payload, caller, data_token=data_token)
             outcome, verification = "ok", reply.verification.outcome
-            return AiChatResponse(text=reply.message, follow_ups=reply.follow_ups,  # 5.
+            text = reply.message if req.structured_notice else with_notice(reply, req.question)
+            return AiChatResponse(text=text, follow_ups=reply.follow_ups,  # 5.
                                   source_type=reply.source_type, data_available=reply.data_available,
-                                  verification=reply.verification)
+                                  verification=reply.verification, answer_type=reply.answer_type,
+                                  references=reply.references, details=reply.details)
         except AppError as exc:
             outcome = exc.code
             raise

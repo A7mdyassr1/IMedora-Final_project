@@ -4,8 +4,8 @@ database (httpx.MockTransport stands in for the AI service).
 Rules (docs/ai/quality-verification-layer.md, docs/api/ai-service-contract.md):
 - a valid verification from the AI service is forwarded as it is;
 - none (an older AI service), an unreadable one or an unknown outcome -> REVIEW_REQUIRED / QVL-SYS-003, never PASS;
-- on that fallback the answer text gets UNVERIFIED_NOTICE (once), so clients that show only `text` see it;
-  a readable verification leaves the text exactly as the AI wrote it;
+- the text is exactly what the AI wrote: the one notice is added for clients that show only `text`
+  (test_ai_notice_unit.py);
 - the backend's own fixed answer (the AI's 403) -> PASS, checked=false, QVL-SYS-001;
 - nothing about the answer reaches the logs; existing fields are unchanged.
 """
@@ -20,13 +20,8 @@ from app.core.ai_context import AiContextSigner
 from app.schemas.ai import (
     BACKEND_FIXED_MESSAGE, QVL_POLICY_VERSION, VERIFICATION_MISSING, AiChatResponse, AiVerification,
 )
-from app.services.ai_client import UNVERIFIED_NOTICE, UNVERIFIED_NOTICE_AR, AiServiceClient, CallerContext
+from app.services.ai_client import AiServiceClient, CallerContext
 
-# The approved contract, pinned here on purpose (no import from the AI service: the backend is tested on its own).
-# The same wording is pinned for the AI's REVIEW_NOTICE in ai/tests/test_qvl_rules.py.
-CONTRACT_NOTICE = (
-    "Verification (added automatically): REVIEW REQUIRED - this answer has not been verified: it could not be fully "
-    "checked against IMedora's records and sources. Confirm the details in IMedora before acting on them.")
 BLOCKED_TEXT = "This answer was withheld: the automatic verification could not confirm that it is safe to show."
 
 CHAT = {"message": "DEV-001 was last serviced on 2026-10-02.", "source_type": "structured_data",
@@ -54,81 +49,37 @@ def test_a_verification_from_the_ai_service_is_forwarded_and_the_text_is_untouch
     v = reply.verification
     assert (v.outcome, v.checked, v.rule_ids, v.checks_evaluated, v.policy_version) == ("PASS", True, (), 2, "qvl-1.1")
     assert reply.message == CHAT["message"] and reply.source_type == "structured_data" and reply.data_available
-    assert UNVERIFIED_NOTICE not in reply.message
 
 
 @pytest.mark.parametrize("outcome, rules, text", [
-    ("REVIEW_REQUIRED", ["QVL-GRD-010"], f"{CHAT['message']}\n\n{CONTRACT_NOTICE}"),   # the AI's own notice
+    ("REVIEW_REQUIRED", ["QVL-GRD-010"], CHAT["message"]),
     ("BLOCK", ["QVL-GRD-001"], BLOCKED_TEXT),                                          # the AI's fixed text
 ])
-def test_review_and_block_are_forwarded_as_they_are_without_a_second_notice(outcome, rules, text):
+def test_review_and_block_are_forwarded_as_they_are(outcome, rules, text):
     part = {**CHAT, "message": text, "verification": {**VERIFIED, "outcome": outcome, "rule_ids": rules}}
     if outcome == "BLOCK":
         part.update(source_type="unavailable", sources=[], data_available=False)
     reply = _chat(_envelope(part))
     assert reply.verification.outcome == outcome and list(reply.verification.rule_ids) == rules
-    assert reply.message == text and reply.message.count(CONTRACT_NOTICE) == (outcome == "REVIEW_REQUIRED")
+    assert reply.message == text
     if outcome == "BLOCK":                                            # BLOCK stays exactly as the AI withheld it
         assert (reply.source_type, reply.data_available) == ("unavailable", False)
 
 
-def test_an_older_ai_service_without_verification_is_review_required_with_a_visible_notice(caplog):
+def test_an_older_ai_service_without_verification_is_review_required(caplog):
     with caplog.at_level(logging.DEBUG, logger="app.services.ai_client"):
         reply = _chat(_envelope(CHAT))                               # the pre-QVL reply, byte for byte
     v = reply.verification
     assert (v.outcome, v.checked, v.rule_ids) == ("REVIEW_REQUIRED", False, ("QVL-SYS-003",))
-    assert reply.message == f"{CHAT['message']}\n\n{CONTRACT_NOTICE}"  # the answer, then the notice
+    assert reply.message == CHAT["message"] and v.reason_code == "VERIFICATION_MISSING"
     assert (reply.source_type, reply.data_available) == ("structured_data", True)   # other fields unchanged
     assert "no verification" in caplog.text and CHAT["message"] not in caplog.text
 
 
-def test_a_reply_with_only_a_message_is_review_required_with_a_visible_notice():
+def test_a_reply_with_only_a_message_is_review_required():
     reply = _chat({**_envelope(None), "message": "No such device."})
     assert reply.verification.rule_ids == ("QVL-SYS-003",) and reply.verification.outcome == "REVIEW_REQUIRED"
-    assert reply.message == f"No such device.\n\n{CONTRACT_NOTICE}"
-
-
-def test_the_notice_is_never_appended_twice():
-    already = f"{CHAT['message']}\n\n{CONTRACT_NOTICE}"
-    for body in (_envelope({**CHAT, "message": already}), {**_envelope(None), "message": already}):
-        reply = _chat(body)
-        assert reply.message == already and reply.message.count(CONTRACT_NOTICE) == 1
-        assert reply.verification.outcome == "REVIEW_REQUIRED"
-
-
-ARABIC = "الجهاز DEV-004 نشط."
-
-
-@pytest.mark.parametrize("text, expected", [
-    # English-only notice already present, English answer: nothing added
-    (f"DEV-1 ok.\n\n{CONTRACT_NOTICE}", f"DEV-1 ok.\n\n{CONTRACT_NOTICE}"),
-    # English-only notice already present, Arabic answer: only the Arabic line is added, before it (Arabic first)
-    (f"{ARABIC}\n\n{CONTRACT_NOTICE}", f"{ARABIC}\n\n{UNVERIFIED_NOTICE_AR}\n{CONTRACT_NOTICE}"),
-    # Arabic-only notice already present: only the English line is added, after it
-    (f"{ARABIC}\n\n{UNVERIFIED_NOTICE_AR}", f"{ARABIC}\n\n{UNVERIFIED_NOTICE_AR}\n{CONTRACT_NOTICE}"),
-    # both already present: nothing added
-    (f"{ARABIC}\n\n{UNVERIFIED_NOTICE_AR}\n{CONTRACT_NOTICE}", f"{ARABIC}\n\n{UNVERIFIED_NOTICE_AR}\n{CONTRACT_NOTICE}"),
-], ids=["english-only/english-answer", "english-only/arabic-answer", "arabic-only", "both"])
-def test_each_language_of_the_notice_is_added_at_most_once(text, expected):
-    for body in (_envelope({**CHAT, "message": text}), {**_envelope(None), "message": text}):   # both reply paths
-        reply = _chat(body)
-        assert reply.message == expected
-        assert reply.message.count(CONTRACT_NOTICE) == 1
-        assert reply.message.count(UNVERIFIED_NOTICE_AR) == (UNVERIFIED_NOTICE_AR in expected)
-        v = reply.verification                                         # the outcome is still the fallback
-        assert (v.outcome, v.checked, v.rule_ids) == ("REVIEW_REQUIRED", False, ("QVL-SYS-003",))
-
-
-@pytest.mark.parametrize("text", [f"{ARABIC}\n\n{UNVERIFIED_NOTICE_AR}", f"DEV-1 ok.\n\n{CONTRACT_NOTICE}"])
-def test_a_valid_verification_never_gets_a_notice_whatever_the_text_holds(text):
-    reply = _chat(_envelope({**CHAT, "message": text, "verification": VERIFIED}))
-    assert reply.message == text and reply.verification.outcome == "PASS"
-
-
-def test_an_arabic_answer_gets_the_bilingual_notice():
-    arabic = "الجهاز DEV-004 نشط."
-    reply = _chat(_envelope({**CHAT, "message": arabic}))
-    assert reply.message == f"{arabic}\n\n{UNVERIFIED_NOTICE_AR}\n{CONTRACT_NOTICE}"
+    assert reply.message == "No such device."
 
 
 @pytest.mark.parametrize("bad", [
@@ -142,7 +93,7 @@ def test_an_arabic_answer_gets_the_bilingual_notice():
 def test_an_unreadable_verification_costs_only_the_verification_and_never_passes(bad, caplog):
     with caplog.at_level(logging.DEBUG, logger="app.services.ai_client"):
         reply = _chat(_envelope({**CHAT, "verification": bad}))
-    assert reply.message == f"{CHAT['message']}\n\n{CONTRACT_NOTICE}"   # still delivered, marked unverified
+    assert reply.message == CHAT["message"]                              # still delivered, marked by the outcome
     assert reply.verification.outcome == "REVIEW_REQUIRED" and reply.verification.rule_ids == ("QVL-SYS-003",)
     assert SECRET_TEXT not in caplog.text and "rm -rf" not in caplog.text
 
@@ -151,23 +102,25 @@ def test_the_backends_own_fixed_answer_passes_unchecked_without_a_notice():
     reply = _chat({"error_message": SECRET_TEXT}, status=403)
     v = reply.verification
     assert (v.outcome, v.checked, v.rule_ids) == ("PASS", False, ("QVL-SYS-001",))
-    assert UNVERIFIED_NOTICE not in reply.message and SECRET_TEXT not in reply.message
+    assert v.reason_code == "FIXED_SYSTEM_MESSAGE" and SECRET_TEXT not in reply.message
 
 
 def test_backend_contract_constants_match_the_approved_qvl_v1_contract():
     assert QVL_POLICY_VERSION == "qvl-1.1"
     assert VERIFICATION_MISSING.model_dump() == {
         "outcome": "REVIEW_REQUIRED", "checked": False, "rule_ids": ("QVL-SYS-003",), "checks_evaluated": 0,
+        "reason_code": "VERIFICATION_MISSING",
         "policy_version": "qvl-1.1", "verified_at": None}
     assert BACKEND_FIXED_MESSAGE.model_dump() == {
         "outcome": "PASS", "checked": False, "rule_ids": ("QVL-SYS-001",), "checks_evaluated": 0,
+        "reason_code": "FIXED_SYSTEM_MESSAGE",
         "policy_version": "qvl-1.1", "verified_at": None}
-    assert UNVERIFIED_NOTICE == CONTRACT_NOTICE
 
 
 def test_the_response_field_is_additive():
     fields = set(AiChatResponse.model_fields)
-    assert fields == {"text", "follow_ups", "source_type", "data_available", "verification"}
+    assert fields == {"text", "follow_ups", "source_type", "data_available", "verification", "answer_type", "references",
+                      "details"}
     schema = AiChatResponse.model_json_schema()
     assert set(schema["$defs"]["AiVerification"]["properties"]["outcome"]["enum"]) == {"PASS", "REVIEW_REQUIRED",
                                                                                         "BLOCK"}

@@ -255,10 +255,6 @@ class _MessageBubble extends StatelessWidget {
         : withheld
         ? scheme.onErrorContainer
         : scheme.onSurface;
-    // An answer's language may differ from the app's (an Arabic answer in
-    // the English app): lay each text out in its own direction.
-    TextDirection dirOf(String t) =>
-        Bidi.detectRtlDirectionality(t) ? TextDirection.rtl : TextDirection.ltr;
 
     return Semantics(
       label:
@@ -297,8 +293,10 @@ class _MessageBubble extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
+                        if (withheld)
+                          Icon(Icons.block_outlined, size: 14, color: fg),
                         Text(
-                          message.text,
+                          isolateDates(message.text),
                           textDirection: dirOf(message.text),
                           style: TextStyle(color: fg),
                         ),
@@ -308,11 +306,9 @@ class _MessageBubble extends StatelessWidget {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Icon(
-                                withheld
-                                    ? Icons.block_outlined
-                                    : Icons.info_outline,
+                                Icons.info_outline,
                                 size: 14,
-                                color: withheld ? fg : scheme.onSurfaceVariant,
+                                color: scheme.onSurfaceVariant,
                               ),
                               const SizedBox(width: AppSpacing.xs),
                               Expanded(
@@ -320,9 +316,7 @@ class _MessageBubble extends StatelessWidget {
                                   message.notice!,
                                   style: Theme.of(context).textTheme.bodySmall
                                       ?.copyWith(
-                                        color: withheld
-                                            ? fg
-                                            : scheme.onSurfaceVariant,
+                                        color: scheme.onSurfaceVariant,
                                         fontStyle: FontStyle.italic,
                                       ),
                                 ),
@@ -330,6 +324,8 @@ class _MessageBubble extends StatelessWidget {
                             ],
                           ),
                         ],
+                        if (message.details.isNotEmpty)
+                          _AnswerDetails(message.details),
                       ],
                     ),
                   ),
@@ -550,4 +546,47 @@ class _InputBar extends StatelessWidget {
       ),
     );
   }
+}
+
+/// An answer's language may differ from the app's (an Arabic answer in the
+/// English app): lay each text out in its own direction.
+TextDirection dirOf(String t) =>
+    Bidi.detectRtlDirectionality(t) ? TextDirection.rtl : TextDirection.ltr;
+
+/// Keeps 2026-12-20 in its order inside Arabic text, which would otherwise
+/// show it as 20-12-2026.
+String isolateDates(String t) => t.replaceAllMapped(
+  RegExp(r'\b\d{4}-\d{2}-\d{2}\b'),
+  (m) => '\u2066${m[0]}\u2069',
+);
+
+/// The technical reason of the notice, closed until asked for.
+class _AnswerDetails extends StatefulWidget {
+  const _AnswerDetails(this.details);
+  final List<String> details;
+
+  @override
+  State<_AnswerDetails> createState() => _AnswerDetailsState();
+}
+
+class _AnswerDetailsState extends State<_AnswerDetails> {
+  bool _open = false;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      TextButton(
+        onPressed: () => setState(() => _open = !_open),
+        child: Text(context.l10n.aiDetails),
+      ),
+      if (_open)
+        for (final line in widget.details)
+          Text(
+            line,
+            textDirection: dirOf(line),
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+    ],
+  );
 }

@@ -25,7 +25,8 @@ from sqlalchemy import text
 from app.api.endpoints.ai import get_ai_client
 from app.core.ai_context import CONTEXT_HEADER, AiContextSigner
 from app.core.database import get_db, get_session_factory
-from app.services.ai_client import UNVERIFIED_NOTICE, AiServiceClient
+from app.services.ai_notice import NOTICES
+from app.services.ai_client import AiServiceClient
 from tests.scope_scene import scene  # noqa: F401
 from tests.test_devices_flow import cat  # noqa: F401
 from tests.world import API
@@ -37,7 +38,7 @@ CHAT = {"message": "The ICU ventilator is active.", "source_type": "structured_d
 GOOD = {"correlation_id": "bk-1", "status": "SUCCESS", "agent_name": "chatbot", "message": CHAT["message"],
         "response": CHAT, "error_code": None, "error_message": None}       # the AI's OrchestrationResult.public_dict()
 # QVL v1: GOOD is a pre-QVL reply (no `verification`), so the backend reports it as REVIEW_REQUIRED, never PASS
-UNVERIFIED = {"outcome": "REVIEW_REQUIRED", "checked": False, "rule_ids": ["QVL-SYS-003"], "checks_evaluated": 0,
+UNVERIFIED = {"outcome": "REVIEW_REQUIRED", "reason_code": "VERIFICATION_MISSING", "checked": False, "rule_ids": ["QVL-SYS-003"], "checks_evaluated": 0,
               "policy_version": "qvl-1.1", "verified_at": None}
 
 
@@ -99,7 +100,8 @@ def test_every_role_may_ask_and_the_reply_is_mapped(client, scene, ai):
     for who in ("admin", "eng_h1", "tech_h1", "dept_icu", "dept_none"):
         r = _ask(client, h[who], "Which devices need service soon?")
         assert r.status_code == 200, (who, r.text)
-        assert r.json() == {"text": f"{CHAT['message']}\n\n{UNVERIFIED_NOTICE}", "follow_ups": [],  # QVL v1 fallback
+        assert r.json() == {"text": f"{CHAT['message']}\n\n{NOTICES['review'][1]}", "follow_ups": [],  # QVL v1 fallback
+                            "answer_type": "hospital_records", "references": [], "details": [],
                             "source_type": "structured_data", "data_available": True, "verification": UNVERIFIED}
     world = scene["world"]
     scopes = [sorted(h["hospital_id"] for h in _context(rq)["hospitals"]) for rq, _ in ai.requests]
@@ -180,7 +182,7 @@ def test_an_out_of_scope_denial_is_a_plain_answer(client, scene, ai):
     assert "AI-TEXT-SECRET" not in r.text
     v = r.json()["verification"]                                         # QVL v1: a fixed text written by the backend
     assert (v["outcome"], v["checked"], v["rule_ids"]) == ("PASS", False, ["QVL-SYS-001"])
-    assert UNVERIFIED_NOTICE not in r.json()["text"]
+    assert v["reason_code"] == "FIXED_SYSTEM_MESSAGE"
 
 
 def test_an_ai_error_is_an_error_body_not_an_answer(client, scene, ai):
@@ -200,9 +202,12 @@ def test_the_ai_verification_is_forwarded_additively(client, scene, ai, caplog, 
         r = _ask(client, scene["h"]["tech_h1"], "Which devices need service soon?")
     assert r.status_code == 200, r.text
     body = r.json()
+    notice = {"PASS": f"\n\n{NOTICES['verified'][1]}", "REVIEW_REQUIRED": f"\n\n{NOTICES['review'][1]}", "BLOCK": ""}[outcome]
     assert (body["text"], body["follow_ups"], body["source_type"], body["data_available"]) == (
-        CHAT["message"], [], "structured_data", True)                    # existing fields unchanged
-    assert UNVERIFIED_NOTICE not in body["text"]                         # a readable verification: no backend notice
+        CHAT["message"] + notice, [], "structured_data", True)           # one notice, for an app that shows only text
+    r = client.post(URL, json={"question": "Which devices need service soon?", "structured_notice": True},
+                    headers=scene["h"]["tech_h1"])
+    assert r.json()["text"] == CHAT["message"] and r.json()["verification"]["outcome"] == outcome   # this app shows it
     assert body["verification"]["outcome"] == outcome and body["verification"]["rule_ids"] == rules
     assert body["verification"]["checks_evaluated"] == 3 and body["verification"]["verified_at"].startswith("2026-12-08")
     line = [rec.getMessage() for rec in caplog.records if "AI chat user_id=" in rec.getMessage()][-1]

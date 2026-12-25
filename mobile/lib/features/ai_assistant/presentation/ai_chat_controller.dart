@@ -144,11 +144,12 @@ class AiChatController extends ChangeNotifier {
         ChatMessage(
           id: 'm${++_counter}',
           role: ChatRole.assistant,
-          text: reply.text,
+          text: reply.blocked ? _blockedText() : reply.text,
           createdAt: DateTime.now(),
           followUps: reply.followUps,
           notice: _noticeFor(reply),
           withheld: reply.blocked,
+          details: [...reply.details, ?reply.reasonCode],
         ),
       );
     } on RateLimitedFailure catch (f) {
@@ -179,32 +180,39 @@ class AiChatController extends ChangeNotifier {
     _notify();
   }
 
+  String _blockedText() =>
+      l10n?.aiNoticeBlocked ??
+      'Answer withheld: the automatic check could not confirm it. Ask '
+          'again, or check the manual or a colleague.';
+
+  /// One notice, in the language of the app, with the sources of the answer.
   String? _noticeFor(AiReply r) {
     final l = l10n;
-    if (r.blocked) {
-      return l?.aiNoticeBlocked ??
-          'Answer withheld: the automatic check could not confirm it. Ask '
-              'again, or check the manual or a colleague.';
-    }
-    if (r.needsReview) {
-      return l?.aiNoticeReview ??
-          'Not verified automatically: confirm with a colleague before '
-              'acting on it.';
-    }
-    if (!r.dataAvailable || r.source == AiSource.unavailable) {
-      return l?.aiNoticeNoData ??
-          'The needed data is not available in IMedora.';
-    }
-    if (r.source == AiSource.generalKnowledge) {
-      return l?.aiNoticeGeneral ??
-          'General information, not from your hospital records.';
-    }
-    if (r.source == AiSource.ragDocument) {
-      // The server does not send document titles yet: say where it is from.
-      return l?.aiNoticeDocuments ??
-          'From the reference documents (manuals and procedures).';
-    }
-    return null;
+    final text = switch (r.notice) {
+      AiNotice.blocked => null, // the message itself says so
+      AiNotice.verified =>
+        l?.aiNoticeVerified ?? 'Verified against IMedora records',
+      AiNotice.review =>
+        l?.aiNoticeReview ??
+            'This answer has not been verified. Check the record before '
+                'relying on it',
+      AiNotice.documents => l?.aiNoticeDocuments ?? 'From the reference documents',
+      AiNotice.documentsReview =>
+        l?.aiNoticeDocumentsReview ??
+            'This answer has not been verified. Check the document before '
+                'relying on it',
+      AiNotice.general =>
+        l?.aiNoticeGeneral ??
+            "General information, not from the hospital's records",
+    };
+    // Record areas are codes: only documents have a name to show.
+    final documents = [
+      for (final d in r.references)
+        if (d.kind != 'records')
+          d.pages.isEmpty ? d.name : '${d.name} (${d.pages.join(', ')})',
+    ];
+    if (text == null || documents.isEmpty) return text;
+    return '$text\n${l?.aiSources ?? 'Sources'}: ${documents.join(' · ')}';
   }
 
   /// "New chat".

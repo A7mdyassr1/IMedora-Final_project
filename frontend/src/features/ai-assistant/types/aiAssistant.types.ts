@@ -6,6 +6,16 @@ export type AssistantSource = 'structured_data' | 'general_knowledge' | 'rag_doc
 /** Result of the automatic answer check (QVL). BLOCK: `text` is the server's fixed "withheld" answer. */
 export type AssistantVerificationOutcome = 'PASS' | 'REVIEW_REQUIRED' | 'BLOCK'
 
+/** Which notice an answer gets. */
+export type AssistantAnswerType = 'hospital_records' | 'documents' | 'general_knowledge'
+
+/** A source: a record area, a document, or a manual to read beside the answer (`see_also`). */
+export interface AssistantReference {
+  kind: 'records' | 'document' | 'see_also'
+  name: string
+  pages: number[]
+}
+
 export interface AssistantCallerContext {
   user_id: string
   full_name: string
@@ -16,13 +26,17 @@ export interface AssistantCallerContext {
   role: UserRole
 }
 
-/** What the backend says about an answer; shown with it, never hidden. */
+/** What the backend says about an answer; shown with it, never hidden. Optional fields: answers kept from before them. */
 export interface AssistantAnswerInfo {
   source: AssistantSource
   data_available: boolean
   outcome: AssistantVerificationOutcome
   checked: boolean
   follow_ups: string[]
+  reason_code?: string | null
+  answer_type?: AssistantAnswerType
+  references?: AssistantReference[]
+  details?: string[]
 }
 
 export interface AssistantMessage {

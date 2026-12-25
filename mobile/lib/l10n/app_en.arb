@@ -945,10 +945,14 @@
       }
     }
   },
-  "aiNoticeReview": "Not verified automatically: confirm with a colleague before acting on it.",
+  "aiNoticeVerified": "Verified against IMedora records",
+  "aiNoticeDocumentsReview": "This answer has not been verified. Check the document before relying on it",
+  "aiSources": "Sources",
+  "aiDetails": "Details",
+  "aiNoticeReview": "This answer has not been verified. Check the record before relying on it",
   "aiNoticeNoData": "The needed data is not available in IMedora.",
-  "aiNoticeGeneral": "General information, not from your hospital records.",
+  "aiNoticeGeneral": "General information, not from the hospital's records",
   "aiNoticeBlocked": "Answer withheld: the automatic check could not confirm it. Ask again, or check the manual or a colleague.",
-  "aiNoticeDocuments": "From the reference documents (manuals and procedures).",
+  "aiNoticeDocuments": "From the reference documents",
   "msgDepartmentRequired": "An administrator must assign you to a department before you can access devices."
 }

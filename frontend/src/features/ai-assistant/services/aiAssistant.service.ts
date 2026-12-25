@@ -4,7 +4,8 @@ import { ApiError, apiSend } from '../../../services/apiClient'
 import { getAccessToken } from '../../../services/session'
 import { canReadMaintenance } from '../../../utils/maintenancePermissions'
 import type {
-  AiAssistantService, AssistantConversation, AssistantMessage, AssistantSource, AssistantVerificationOutcome,
+  AiAssistantService, AssistantAnswerType, AssistantConversation, AssistantMessage, AssistantReference, AssistantSource,
+  AssistantVerificationOutcome,
 } from '../types/aiAssistant.types'
 import { loadConversations, saveConversations } from './aiAssistantPersistence'
 
@@ -18,7 +19,10 @@ interface ChatResponse {
   follow_ups: string[]
   source_type: AssistantSource
   data_available: boolean
-  verification: { outcome: AssistantVerificationOutcome; checked: boolean }
+  verification?: { outcome: AssistantVerificationOutcome; checked: boolean; reason_code?: string | null }
+  answer_type?: AssistantAnswerType
+  references?: AssistantReference[]
+  details?: string[]
 }
 
 export function canUseAiAssistant(role: UserRole | undefined): boolean {
@@ -86,6 +90,7 @@ export const aiAssistantService: AiAssistantService = {
     try {
       response = await apiSend<ChatResponse>('POST', '/ai/chat', {
         question,
+        structured_notice: true, // this app shows the one notice itself (answerNotice.ts)
         ...(deviceId ? { device_id: deviceId } : {}),
         history: conversation.messages.slice(-MAX_HISTORY_MESSAGES)
           .map((message) => ({ role: message.role, text: message.content.slice(0, MAX_HISTORY_CHARS) })),
@@ -102,8 +107,13 @@ export const aiAssistantService: AiAssistantService = {
       info: {
         source: response.source_type,
         data_available: response.data_available,
-        outcome: response.verification.outcome,
-        checked: response.verification.checked,
+        // No status is never a verified answer.
+        outcome: response.verification?.outcome ?? 'REVIEW_REQUIRED',
+        checked: response.verification?.checked ?? false,
+        reason_code: response.verification?.reason_code ?? null,
+        answer_type: response.answer_type,
+        references: response.references ?? [],
+        details: response.details ?? [],
         follow_ups: response.follow_ups,
       },
     }

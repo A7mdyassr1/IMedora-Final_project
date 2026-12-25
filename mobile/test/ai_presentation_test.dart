@@ -59,6 +59,53 @@ void main() {
     });
   });
 
+  test('only a checked PASS from hospital records is called verified', () {
+    for (final outcome in ['PASS', 'REVIEW_REQUIRED', 'BLOCK', null]) {
+      for (final checked in [true, false]) {
+        for (final type in [
+          'hospital_records',
+          'documents',
+          'general_knowledge',
+          null,
+        ]) {
+          for (final source in ['structured_data', 'mixed']) {
+            for (final reason in [null, 'NO_CHECKABLE_CLAIMS']) {
+              final r = aiReplyFromJson({
+                'text': 'x',
+                'source_type': source,
+                'answer_type': type,
+                if (outcome != null)
+                  'verification': {
+                    'outcome': outcome,
+                    'checked': checked,
+                    'reason_code': reason,
+                  },
+              });
+              final expected =
+                  outcome == 'PASS' &&
+                  checked &&
+                  (type == 'hospital_records' || type == null) &&
+                  source != 'mixed' &&
+                  reason == null;
+              expect(
+                r.notice == AiNotice.verified,
+                expected,
+                reason: '$outcome $checked $type $source $reason',
+              );
+            }
+          }
+        }
+      }
+    }
+  });
+
+  test('a date keeps its order inside Arabic text', () {
+    expect(
+      isolateDates('الموعد 2026-12-20 للجهاز NKH-002'),
+      'الموعد \u20662026-12-20\u2069 للجهاز NKH-002',
+    );
+  });
+
   group('chat notes', () {
     test('a BLOCK reply is marked withheld, whatever its source', () async {
       final c = AiChatController(
@@ -67,7 +114,8 @@ void main() {
       await c.ask('q');
       final a = _answers(c).single;
       expect(a.withheld, isTrue);
-      expect(a.notice, contains('Answer withheld'));
+      expect(a.text, contains('Answer withheld'));
+      expect(a.notice, isNull); // the message is the notice
       c.dispose();
     });
 
@@ -85,8 +133,8 @@ void main() {
       }
       final notes = _answers(c).map((m) => m.notice).toList();
       expect(notes[0], contains('reference documents'));
-      expect(notes[1], contains('Not verified')); // review wins over source
-      expect(notes[2], isNull);
+      expect(notes[1], contains('has not been verified'));
+      expect(notes[2], contains('Verified against'));
       expect(_answers(c).any((m) => m.withheld), isFalse);
       c.dispose();
     });

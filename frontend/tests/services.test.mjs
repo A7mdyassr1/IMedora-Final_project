@@ -140,7 +140,7 @@ test('the assistant sends only question and history, and keeps the check result 
   const assistant = services.aiAssistantService
   const { id } = await assistant.createConversation(caller, undefined, 'en')
   const first = await assistant.sendMessage(id, 'one', caller, 'en')
-  assert.deepEqual(JSON.parse(calls[0].body), { question: 'one', history: [] })
+  assert.deepEqual(JSON.parse(calls[0].body), { question: 'one', structured_notice: true, history: [] })
   assert.equal(first.reply.info.outcome, 'REVIEW_REQUIRED')
   respond = () => answer('BLOCK')
   const second = await assistant.sendMessage(id, 'two', caller, 'en')
@@ -148,6 +148,13 @@ test('the assistant sends only question and history, and keeps the check result 
   assert.equal(second.reply.info.outcome, 'BLOCK')
   assert.equal((await assistant.listConversations(caller))[0].messages.length, 4)
   assert.deepEqual(await assistant.listConversations({ ...caller, user_id: 'someone-else' }), [])
+})
+
+test('an answer without a verification is kept as not verified', async () => {
+  respond = () => json({ text: 'x', follow_ups: [], source_type: 'structured_data', data_available: true })
+  const { reply } = await services.aiAssistantService.sendMessage('new', 'one', caller, 'en')
+  assert.equal(reply.info.outcome, 'REVIEW_REQUIRED')
+  assert.equal(reply.info.checked, false)
 })
 
 test('a question asked on a device page names that device, and only then', async () => {

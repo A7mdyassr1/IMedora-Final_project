@@ -1471,21 +1471,34 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
+  String get aiNoticeVerified => 'تم التحقق من سجلات IMedora';
+
+  @override
+  String get aiNoticeDocumentsReview =>
+      'لم يتم التحقق من هذا الرد، راجع الوثيقة قبل الاعتماد عليه';
+
+  @override
+  String get aiSources => 'المصادر';
+
+  @override
+  String get aiDetails => 'التفاصيل';
+
+  @override
   String get aiNoticeReview =>
-      'لم يتم التحقق تلقائيًا: تأكد مع زميل قبل التصرف بناءً عليه.';
+      'لم يتم التحقق من هذا الرد، راجع السجل قبل الاعتماد عليه';
 
   @override
   String get aiNoticeNoData => 'البيانات المطلوبة غير متاحة في IMedora.';
 
   @override
-  String get aiNoticeGeneral => 'معلومات عامة، وليست من سجلات مستشفاك.';
+  String get aiNoticeGeneral => 'معلومات عامة، وليست من سجلات المستشفى';
 
   @override
   String get aiNoticeBlocked =>
       'تم حجب الإجابة: لم يتمكن الفحص التلقائي من تأكيدها. أعد السؤال، أو راجع الدليل أو زميلًا.';
 
   @override
-  String get aiNoticeDocuments => 'من الوثائق المرجعية (الأدلة والإجراءات).';
+  String get aiNoticeDocuments => 'من الوثائق المرجعية';
 
   @override
   String get msgDepartmentRequired =>

@@ -157,15 +157,18 @@ Also returned, for showing how far to trust the answer (all always present):
 - `source_type` (string): `structured_data` (hospital records), `general_knowledge`, `rag_document` (retrieved
   manuals / SOPs), `mixed` or `unavailable`;
 - `data_available` (bool): `false` when the answer says the data does not exist or could not be read;
-- `verification` (object, QVL v1): `outcome` `PASS`, `REVIEW_REQUIRED` (the text already ends with a "has not been
-  verified" notice, English and/or Arabic) or `BLOCK` (the generated answer was withheld; the text is a fixed
+- `verification` (object, QVL v1): `outcome` `PASS`, `REVIEW_REQUIRED` (not verified: the app must say so) or `BLOCK` (the generated answer was withheld; the text is a fixed
   message), plus `checked` (bool), `rule_ids` (list of `QVL-XXX-000` strings), `checks_evaluated` (int),
   `policy_version` (string) and `verified_at` (ISO time or `null`). `PASS` means the automatic checks found nothing
   wrong, not that a person verified the answer. A missing or unreadable verification is reported as
   `REVIEW_REQUIRED`, never `PASS`. Details: [`ai-service-contract.md`](ai-service-contract.md) §4.2.
 
-Not returned: the titles of the retrieved documents. `source_type: rag_document` is the only sign that manuals or SOPs
-were used. The request id is in the `X-Request-ID` header (§1).
+- `verification.reason_code`: the name of the deciding rule;
+- `answer_type`, `references` (`{kind, name, pages}`) and `details` (list of strings): the one notice as fields. The app
+  sends `"structured_notice": true` and shows exactly one notice itself (`AiReply.notice`); without it the backend appends
+  the single notice to `text`. Rule and texts: [`ai-service-contract.md`](ai-service-contract.md) §4.3.
+
+The request id is in the `X-Request-ID` header (§1).
 
 Example (200, synthetic):
 

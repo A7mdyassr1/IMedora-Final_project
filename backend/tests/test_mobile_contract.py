@@ -117,7 +117,12 @@ MOBILE_MODELS = {
                 "source": ("AiChatResponse", "source_type", False), "dataAvailable": ("AiChatResponse", "data_available", False),
                 # QVL v1: REVIEW_REQUIRED -> needsReview, BLOCK -> blocked (the text is then the fixed withheld message)
                 "needsReview": ("AiChatResponse", "verification.outcome", False),
-                "blocked": ("AiChatResponse", "verification.outcome", False)},
+                "blocked": ("AiChatResponse", "verification.outcome", False),
+                "checked": ("AiChatResponse", "verification.checked", False),
+                "reasonCode": ("AiChatResponse", "verification.reason_code", False),
+                # The one notice as fields. The app also accepts a backend without them (null / []):
+                "answerType": ("AiChatResponse", "answer_type", True), "references": ("AiChatResponse", "references", True),
+                "details": ("AiChatResponse", "details", True)},
 }
 
 # Not "required" in OpenAPI (pydantic default_factory=list) but always serialized, at worst as []:
@@ -250,11 +255,13 @@ def test_enums_match_the_dart_enums(app):
 
 
 def test_the_ai_request_matches_the_dart_request(app):
-    """B9: `AiRequest{question, deviceId, history}` -> `AiChatRequest{question, device_id, history}`; each
+    """B9: `AiRequest{question, deviceId, history}` -> `AiChatRequest{question, device_id, history}`, plus the
+    constant `structured_notice` of an app that shows the notice itself; each
     history item is the app's ChatMessage, of which the API reads `role` (user / assistant) and `text`."""
     schemas = app.openapi()["components"]["schemas"]
     request, message = schemas["AiChatRequest"], schemas["AiChatMessage"]
-    assert {_snake(f) for f in _dart_fields(_dart("ai"), "AiRequest")} == set(request["properties"])
+    assert {_snake(f) for f in _dart_fields(_dart("ai"), "AiRequest")} == set(request["properties"]) - {"structured_notice"}
+    assert "'structured_notice': true" in (MOBILE_FEATURES / "ai_assistant/data/api_ai_assistant_service.dart").read_text("utf-8")
     assert request["required"] == ["question"]
     assert {"role", "text"} <= _dart_fields(_dart("chat"), "ChatMessage")
     assert set(message["properties"]) == {"role", "text"}

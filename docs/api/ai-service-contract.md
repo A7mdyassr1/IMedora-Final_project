@@ -134,16 +134,17 @@ counts only, never answer text or record values:
 
 | Field | Meaning |
 |---|---|
-| `outcome` | `PASS` - every claim the deterministic checks can evaluate passed (not a guarantee that every statement is correct). `REVIEW_REQUIRED` - the answer is shown with an "has not been verified" notice appended to `message`; a person must confirm it. `BLOCK` - the generated answer was withheld: `message` is a fixed text, `sources` and `issues` are empty, `source_type: "unavailable"`, `data_available: false`. |
+| `outcome` | `PASS` - every claim the deterministic checks can evaluate passed (not a guarantee that every statement is correct). `REVIEW_REQUIRED` - the answer is shown marked as not verified (section 4.3); a person must confirm it. `BLOCK` - the generated answer was withheld: `message` is a fixed text, `sources` and `issues` are empty, `source_type: "unavailable"`, `data_available: false`. |
 | `checked` | `true` when the claim-by-claim check ran on the model's reply and completed. A fixed message is `PASS` with `checked: false` (`QVL-SYS-001`); an Arabic or mixed reply is `REVIEW_REQUIRED` with `checked: false` (`QVL-GRD-010`). |
 | `rule_ids` | The rules that applied (`QVL-SCP-*` scope, `QVL-GRD-*` grounding, `QVL-DAT-*` data, `QVL-OUT-*` output, `QVL-SYS-*` system). |
+| `reason_code` | Name of the rule that decided the outcome, for example `CLAIM_UNSUPPORTED`; `null` when no rule applied. |
 | `checks_evaluated` | Number of claim checks evaluated. |
 | `policy_version` | `qvl-1.1`. |
 | `verified_at` | UTC time of the decision (the backend's own fallbacks have none). |
 
 Compatibility: the field is optional in the AI's schema and additive in the app's (`AiChatResponse.verification`);
-every other field keeps its meaning, so clients that ignore it behave as before (a `REVIEW_REQUIRED` notice and a
-`BLOCK` text are inside `message`).
+every other field keeps its meaning. A client of the app that ignores it still sees one notice at the end of `text`
+(section 4.3).
 
 **Which responses carry `verification`.**
 
@@ -163,23 +164,38 @@ only the chatbot, as it never sends `agent`.
 service older than QVL v1, a `200` with only `message`, or a verification the backend cannot read (unknown outcome
 such as the reserved `CORRECT`, non-strict types such as `"checked": "yes"`, malformed rule ids, a policy version
 over 32 characters, an invalid time) - is reported as `REVIEW_REQUIRED` / `QVL-SYS-003`, never `PASS`. The answer
-is still delivered, and the backend appends this fixed notice to `text` (`ai_client.py` `UNVERIFIED_NOTICE`, the same
-wording as the AI's own notice; Arabic first, then English, when the answer contains Arabic script):
+is still delivered, with `reason_code: "VERIFICATION_MISSING"`. All other fields keep their values.
 
-> Verification (added automatically): REVIEW REQUIRED - this answer has not been verified: it could not be fully
-> checked against IMedora's records and sources. Confirm the details in IMedora before acting on them.
-
-It is added once (not when `text` already contains it) and only on this fallback: an answer with a readable
-verification - `PASS`, `REVIEW_REQUIRED` (which already ends with the AI's notice) or `BLOCK` (already a fixed text)
-- is forwarded with `text` exactly as the AI sent it. All other fields keep their values.
-
-**Error body vs. `REVIEW_REQUIRED` answer.** A `REVIEW_REQUIRED` answer is a `200` with `text` (ending with the notice)
+**Error body vs. `REVIEW_REQUIRED` answer.** A `REVIEW_REQUIRED` answer is a `200` with `text`
 and `verification.outcome: "REVIEW_REQUIRED"`: show it, marked unverified. An error body is a non-`200` with
 `error.code` and `error.message` and no `text`: there is no answer to show. A client must not treat a missing
 `verification` on a `200` as `PASS` (the backend never sends one), nor an error as an answer.
 
 The backend logs only the outcome (`verification=<OUTCOME>` on the `AI chat` line) and, for an unreadable
 verification, which fields were invalid - never their values or the answer.
+
+### 4.3 One notice (additive)
+
+No warning is part of the AI's `message`. The answer carries these fields, in the AI's reply and in `AiChatResponse`:
+
+| Field | Meaning |
+|---|---|
+| `answer_type` | `hospital_records`, `documents` or `general_knowledge`. |
+| `references` | The sources: `{kind, name, pages}`; `kind` is `records` (a record area), `document`, or `see_also` (a manual to read, not used for the answer). |
+| `details` | What the data, fact and document checks found, for a "Details" button. Empty for a withheld answer. |
+
+A client that shows the notice itself sends `"structured_notice": true` in `POST /ai/chat`. Without it the backend appends
+one notice to `text`, in the language of the question. The rule (backend `ai_notice.py`, web `answerNotice.ts`, mobile
+`AiReply.notice`; a web test compares the texts):
+
+| Case | Notice |
+|---|---|
+| `BLOCK` | none: the fixed text is the notice |
+| `general_knowledge` | General information, not from the hospital's records |
+| `documents`, passed the check | From the reference documents |
+| `documents`, anything else | This answer has not been verified. Check the document before relying on it |
+| `hospital_records`, `PASS`, `checked`, not `NO_CHECKABLE_CLAIMS`, not `mixed` | Verified against IMedora records |
+| `hospital_records`, anything else, or no status | This answer has not been verified. Check the record before relying on it |
 
 ### 4.1 AI side only: the Arabic Proofreading Agent (not used by the backend)
 

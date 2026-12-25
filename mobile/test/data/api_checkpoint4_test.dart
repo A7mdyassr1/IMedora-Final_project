@@ -161,6 +161,7 @@ void main() {
       final body = jsonDecode(requests.single.body) as Map;
       expect(requests.single.url.path, '/api/v1/ai/chat');
       expect(body['question'], 'status?');
+      expect(body['structured_notice'], isTrue);
       expect(body['device_id'], 'd-1');
       expect(body['history'], [
         {'role': 'user', 'text': 'hi'},
@@ -178,7 +179,7 @@ void main() {
         'source_type': 'unavailable',
         'data_available': false,
       });
-      expect(r.needsReview, isFalse);
+      expect(r.needsReview, isTrue); // no status is never a verified answer
       expect(r.dataAvailable, isFalse);
       expect(r.source, AiSource.unavailable);
     });
