@@ -31,3 +31,24 @@ If the work stops, read this file and continue from the first step that is not "
 | 6. Reports | done | Five reports, PDF and Excel, Arabic and English; every PDF looked at |
 | Demo data | done | `python -m scripts.demo.seed_inventory` (shows the plan unless `--apply`); run twice on a test database. Not run on the main database |
 | Verification and report | in progress | [INVENTORY_REPORT.md](INVENTORY_REPORT.md) |
+
+## Landing page
+
+Branch `feature/landing-page`, created from `b86b7a2`. Only `frontend/` and this file change; the backend, the database and the sign-in code do not.
+
+| Part | Status | Notes |
+|---|---|---|
+| Integration | done | The original landing page is in `frontend/src/pages/Landing/`, with its texts, order, layout and colours. Its unused parts (3D scene, hero animation) were not taken |
+| Routes | done | `/` is public and loaded on demand; signed-in users see it too. `/login`, `/dashboard` and every protected address are unchanged; an unknown address still goes to `/dashboard` |
+| Navigation | done | Both Login links open `/login`. Sign Up is not shown: there is no self-registration. Section links stop 100 px below the top, also while the images are still loading |
+| Language | done | The application's own setting: a choice made on the landing page or on the login page holds on the other, and after a reload |
+| Styles | done | Every rule is limited to `.imedora-landing`; `html`, `body` and `#root` are changed only while the page is shown, because the application does not let the document scroll. Always light, also with the dark theme |
+| Images | done | Seven images as WebP in their original dimensions: 10.91 MB to 0.98 MB. The two logos stay PNG |
+| Checks | done | 42 web tests (6 new), type check, lint and build. In a browser, Arabic and English: compared with the original at 390, 820, 1050 and 1440 px; 99 checks of links, menu, language, login, logout and protected pages; login, dashboard, inventory, settings and a dialog compared before and after: no difference |
+
+Limits:
+
+- Six icons are 1 px smaller or larger than in the original (17 to 16, 21 to 20, 23 to 24), to keep the application's standard icon sizes.
+- "Contact Us" in the footer goes to the footer itself, as in the original: there are no contact details yet.
+- Cairo and Inter come from Google Fonts, as in the rest of the application: a slow connection to it delays the first view of any page.
+- Checked in a desktop browser at phone width, not on a real phone.
