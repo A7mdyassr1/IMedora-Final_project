@@ -30,7 +30,19 @@ If the work stops, read this file and continue from the first step that is not "
 | 5. Pages | done | Arabic and English at 1440 and 390 px, dark theme, every role |
 | 6. Reports | done | Five reports, PDF and Excel, Arabic and English; every PDF looked at |
 | Demo data | done | `python -m scripts.demo.seed_inventory` (shows the plan unless `--apply`); run twice on a test database. Not run on the main database |
-| Verification and report | in progress | [INVENTORY_REPORT.md](INVENTORY_REPORT.md) |
+| Verification and report | done | [INVENTORY_REPORT.md](INVENTORY_REPORT.md) |
+
+## Graduation release
+
+Branch `release/graduation`, created from `0ee3562`. All testing used throwaway databases; the main database is still at migration `0006`.
+
+| Part | Status | Notes |
+|---|---|---|
+| Web and inventory fixes | done | Password reset, page guard, return to the requested page, ticket message, unknown statuses |
+| AI answers | done | One notice, better Arabic, answers per role: [AI_ANSWERS.md](AI_ANSWERS.md) |
+| 14 workflows, two-hospital isolation | done | Web, API and Flutter; no phone |
+| Upgrade rehearsal and restricted database role | done | On a copy of the main database, with rollback |
+| Upgrade of the main database, demo records | waits for approval | Not done |
 
 ## Landing page
 
