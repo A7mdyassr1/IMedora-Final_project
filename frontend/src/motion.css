@@ -18,6 +18,7 @@
 @keyframes motion-rise { from { opacity: 0; translate: 0 8px; } }
 @keyframes motion-drop { from { opacity: 0; translate: 0 -6px; } }
 @keyframes motion-dialog { from { opacity: 0; translate: 0 12px; scale: 0.98; } }
+@keyframes motion-pop { from { opacity: 0; scale: 0.96; } }
 @keyframes motion-shimmer { to { background-position-x: -200%; } }
 @keyframes motion-breathe { 50% { opacity: 0.55; } }
 
@@ -41,6 +42,7 @@
 [role="dialog"][aria-modal="true"] { animation: motion-dialog var(--motion-base) var(--ease-enter) backwards; }
 [role="menu"],
 .notification-panel { animation: motion-drop var(--motion-fast) var(--ease-enter) backwards; }
+.dropdown-menu[role="menu"] { transform-origin: var(--radix-dropdown-menu-content-transform-origin); animation: motion-pop 0.15s ease-out backwards; }
 
 /* Loading placeholders. They appear after a moment, so a fast answer shows no flicker. */
 .loading-state { animation: motion-fade var(--motion-base) ease-out 0.12s backwards; }

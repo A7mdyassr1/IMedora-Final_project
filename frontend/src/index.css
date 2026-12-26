@@ -101,6 +101,10 @@ html[data-language="en"] select {
   --font-heading: "Inter", Arial, sans-serif;
 }
 
+/* The language selector (components/LanguageSwitcher.tsx). light-dark(): the landing page is light in both themes, and the
+   menu is shown in `body`, outside the page it belongs to. */
+.language-control { flex: 0 0 auto; }
+
 .language-switcher {
   display: inline-flex;
   align-items: center;
@@ -108,45 +112,72 @@ html[data-language="en"] select {
   border: 1px solid var(--line);
   border-radius: 999px;
   padding: 7px 12px;
-  background: var(--surface);
-  color: var(--brand-blue);
+  background: light-dark(#fff, var(--surface));
+  color: light-dark(#173b50, #e6eff2);
   font: inherit;
   font-size: 12px;
   font-weight: 700;
+  white-space: nowrap;
   cursor: pointer;
 }
+.language-control .language-switcher { font-family: "Cairo", Tahoma, Arial, sans-serif; } /* in English too */
+.language-switcher:hover,
+.language-switcher[data-state="open"] { box-shadow: 0 4px 14px rgba(23, 59, 80, 0.12); }
+.language-switcher:focus-visible { outline: 3px solid light-dark(#117d64, #5bd6c4); outline-offset: 2px; }
+.language-switcher svg { flex-shrink: 0; }
+.language-icon { color: light-dark(#117d64, #5bd6c4); }
+.language-chevron { transition: rotate 0.15s ease; }
+.language-switcher[data-state="open"] .language-chevron { rotate: 180deg; }
 
-.language-control {
-  position: relative;
+.dropdown-menu {
   z-index: 150;
-  flex: 0 0 auto;
+  max-width: calc(100vw - 24px);
+  padding: 6px;
+  border: 1px solid light-dark(#dfe9eb, rgba(255, 255, 255, 0.2));
+  border-radius: 14px;
+  background: light-dark(#fff, var(--surface));
+  box-shadow: 0 14px 36px rgba(23, 59, 80, 0.14);
+  outline: none;
 }
 
 .language-menu {
-  position: absolute;
-  inset-block-start: calc(100% + 7px);
-  inset-inline-end: 0;
-  z-index: 151;
-  min-width: 132px;
-  padding: 5px;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  background: var(--surface);
-  box-shadow: var(--shadow);
+  width: 180px;
+  font-family: "Cairo", Tahoma, Arial, sans-serif;
 }
 
-.language-menu button {
-  display: block;
-  width: 100%;
-  padding: 8px 10px;
-  border: 0;
-  border-radius: 8px;
-  background: transparent;
-  color: var(--text);
-  font: inherit;
-  text-align: start;
+.language-option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  color: light-dark(#173b50, #e6eff2);
+  font-size: 14px;
+  font-weight: 600;
+  outline: none;
   cursor: pointer;
+  user-select: none;
 }
+.language-option + .language-option { margin-top: 4px; }
+.language-option[data-highlighted] { background: light-dark(#f3fbf9, #21444e); }
+.language-option[data-state="checked"] { background: light-dark(#e8f8f6, #1f4c50); color: light-dark(#0e7560, #6fdcc9); }
+.language-option:focus-visible { outline: 2px solid light-dark(#117d64, #5bd6c4); outline-offset: -2px; }
+.language-option svg { display: block; }
+.language-name { flex: 1; }
+
+.language-badge {
+  display: grid;
+  place-items: center;
+  flex: 0 0 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: light-dark(#edf4f5, rgba(255, 255, 255, 0.12));
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+}
+.language-option[data-state="checked"] .language-badge { background: #117d64; color: #fff; }
 
 .language-menu button:hover,
 .language-menu button[aria-checked="true"] {

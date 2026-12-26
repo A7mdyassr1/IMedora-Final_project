@@ -16,86 +16,8 @@ import Reveal from "./Reveal";
 import { contactConfig as contact } from "../contact.config";
 import { contactFields, emptyMessage, maxLength, submitContact, validateContact } from "../contactForm";
 import type { ContactErrors, ContactField } from "../contactForm";
+import { landingText } from "../../../locales/landing";
 import type { Language } from "../../../locales/translations";
-
-const words = {
-  ar: {
-    eyebrow: "تواصل معنا",
-    title: "عندك سؤال عن IMedora؟",
-    intro: "اختر وسيلة التواصل المناسبة لك، أو اكتب رسالتك في النموذج.",
-    demoNotice: "نسخة تجريبية لمشروع تخرج: كل بيانات التواصل هنا أمثلة وليست حقيقية.",
-    demo: "بيانات تجريبية",
-    location: "الموقع",
-    email: "البريد الإلكتروني",
-    phone: "الهاتف",
-    whatsapp: "واتساب",
-    openMap: "افتح القاهرة في خرائط Google",
-    newTab: "(يفتح في تبويب جديد)",
-    phoneNote: "رقم توضيحي، غير قابل للاتصال",
-    emailNote: "عنوان توضيحي لا يستقبل رسائل",
-    whatsappAction: "ابدأ محادثة",
-    unavailable: "غير متاح حاليًا",
-    mapAlt: "رسم توضيحي لخريطة عليها علامة موقع، وليس مكانًا حقيقيًا",
-    mapNote: "رسم توضيحي – العنوان غير حقيقي",
-    social: "تابعنا",
-    soon: "قريبًا",
-    formTitle: "أرسل لنا رسالة",
-    formNotice: "النموذج تجريبي: لن يتم إرسال رسالتك أو حفظها.",
-    fields: { name: "الاسم بالكامل", email: "البريد الإلكتروني", subject: "الموضوع", message: "الرسالة" },
-    required: {
-      name: "اكتب اسمك بالكامل.",
-      email: "اكتب بريدك الإلكتروني.",
-      subject: "اكتب موضوع الرسالة.",
-      message: "اكتب رسالتك.",
-    },
-    invalidEmail: "اكتب بريدًا إلكترونيًا صحيحًا، مثل name@example.com.",
-    allRequired: "كل الحقول مطلوبة.",
-    submit: "إرسال (تجريبي)",
-    submitReal: "إرسال",
-    sending: "جارٍ المعالجة…",
-    demoDone: "بيانات النموذج صحيحة. هذه نسخة تجريبية، لذلك لم يتم إرسال رسالتك أو حفظها.",
-    delivered: "تم إرسال رسالتك.",
-    failed: "تعذر إتمام الطلب ولم يتم إرسال رسالتك. ما كتبته ما زال موجودًا، حاول مرة أخرى.",
-  },
-  en: {
-    eyebrow: "Contact Us",
-    title: "Have a question about IMedora?",
-    intro: "Choose the contact option that suits you, or write your message in the form.",
-    demoNotice: "Graduation-project demo: all contact details here are examples, not real ones.",
-    demo: "Demo",
-    location: "Location",
-    email: "Email",
-    phone: "Phone",
-    whatsapp: "WhatsApp",
-    openMap: "Open Cairo in Google Maps",
-    newTab: "(opens in a new tab)",
-    phoneNote: "Placeholder number, cannot be called",
-    emailNote: "Placeholder address, receives no mail",
-    whatsappAction: "Start a chat",
-    unavailable: "Not available yet",
-    mapAlt: "Illustration of a map with a location pin, not a real place",
-    mapNote: "Illustration – fictional address",
-    social: "Follow us",
-    soon: "Coming soon",
-    formTitle: "Send us a message",
-    formNotice: "This form is a demo: your message will not be sent or saved.",
-    fields: { name: "Full name", email: "Email address", subject: "Subject", message: "Message" },
-    required: {
-      name: "Enter your full name.",
-      email: "Enter your email address.",
-      subject: "Enter a subject.",
-      message: "Enter your message.",
-    },
-    invalidEmail: "Enter a valid email address, such as name@example.com.",
-    allRequired: "All fields are required.",
-    submit: "Submit (demo)",
-    submitReal: "Send message",
-    sending: "Processing…",
-    demoDone: "The form is filled in correctly. This is a demo, so your message was not sent or saved.",
-    delivered: "Your message was sent.",
-    failed: "The request could not be completed and your message was not sent. Your text is still here, so you can try again.",
-  },
-};
 
 const autoComplete: Partial<Record<ContactField, string>> = { name: "name", email: "email" };
 
@@ -143,7 +65,7 @@ function MapIllustration({ label }: { label: string }) {
 }
 
 function ContactForm({ language }: { language: Language }) {
-  const t = words[language];
+  const t = landingText[language].contact;
   const form = useRef<HTMLFormElement>(null);
   const [message, setMessage] = useState(emptyMessage);
   const [errors, setErrors] = useState<ContactErrors>({});
@@ -253,7 +175,7 @@ function ContactForm({ language }: { language: Language }) {
 
 export default function ContactSection({ language }: { language: Language }) {
   const ar = language === "ar";
-  const t = words[language];
+  const t = landingText[language].contact;
 
   return (
     <section className="im-contact" id="contact" dir={ar ? "rtl" : "ltr"} aria-labelledby="im-contact-title">

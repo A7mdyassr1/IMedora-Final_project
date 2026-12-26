@@ -26,7 +26,6 @@
 .login-page .language-switcher {
   min-height: 40px;
   padding: 8px 15px;
-  color: var(--login-link);
   font-size: 13px;
 }
 

@@ -1272,7 +1272,7 @@ html:has(.imedora-landing) body { background: #f9fcfd; }
 
 .imedora-landing .im-footer-links h3::after {
   position: absolute;
-  right: 0;
+  inset-inline-start: 0;
   bottom: 0;
   width: 24px;
   height: 2px;
@@ -1684,36 +1684,12 @@ html:has(.imedora-landing) body { background: #f9fcfd; }
   flex-shrink: 0;
 }
 
-.imedora-landing .landing-language {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
+.imedora-landing .language-control .language-switcher {
   min-height: 40px;
   padding: 0 11px;
-  color: var(--brand-blue);
-  background: #fff;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  cursor: pointer;
-}
-
-.imedora-landing .landing-language svg {
-  color: var(--brand);
-  flex-shrink: 0;
-}
-
-.imedora-landing .landing-language select {
-  width: auto;
-  max-width: 95px;
-  border: 0;
-  outline: 0;
-  color: var(--brand-blue);
-  background: transparent;
-  font: inherit;
+  font-family: "Cairo", Tahoma, Arial, sans-serif;
   font-size: 11px;
   font-weight: 800;
-  cursor: pointer;
 }
 
 .imedora-landing .login-button {
@@ -1811,7 +1787,6 @@ html:has(.imedora-landing) body { background: #f9fcfd; }
 }
 
 .imedora-landing .lang-en .nav-link::after {
-  right: auto;
   left: 0;
   transform-origin: left;
 }
@@ -1856,7 +1831,7 @@ html:has(.imedora-landing) body { background: #f9fcfd; }
     gap: 6px;
   }
 
-  .imedora-landing .landing-language {
+  .imedora-landing .language-control .language-switcher {
     padding-inline: 8px;
   }
 }
@@ -1881,12 +1856,9 @@ html:has(.imedora-landing) body { background: #f9fcfd; }
 }
 
 @media (max-width: 560px) {
-  .imedora-landing .landing-language {
+  .imedora-landing .language-control .language-switcher {
     min-height: 36px;
     padding-inline: 7px;
-  }
-
-  .imedora-landing .landing-language select {
     font-size: 10px;
   }
 }
@@ -1992,7 +1964,7 @@ html:has(.imedora-landing) body { background: #f9fcfd; }
   content: "";
   position: absolute;
   bottom: 0;
-  right: 0;
+  inset-inline-start: 0;
   width: 34px;
   height: 3px;
   border-radius: 10px;
@@ -2025,7 +1997,7 @@ html:has(.imedora-landing) body { background: #f9fcfd; }
   border-radius: 10px;
   position: absolute;
   top: -1px;
-  right: 0;
+  inset-inline-start: 0;
 }
 
 .imedora-landing .im-footer-bottom {
@@ -2318,17 +2290,6 @@ html:has(.imedora-landing) body { background: #f9fcfd; }
   height: 100% !important;
   object-fit: contain !important;
   transform: scale(1.5) !important;
-}
-
-/* The application gives every select its own arrow and padding (index.css); this one keeps the browser's. */
-.imedora-landing .navbar .navbar-actions .landing-language select {
-  padding: 0;
-  appearance: auto;
-  background: transparent;
-}
-.imedora-landing .landing-language select option {
-  color: var(--brand-blue);
-  background: #fff;
 }
 
 /* =========================================================

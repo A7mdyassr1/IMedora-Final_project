@@ -1,10 +1,12 @@
 import { useState } from "react";
+import { landingText } from "../../../locales/landing";
 import type { Language } from "../../../locales/translations";
 import imedoraSymbol from "../assets/imedora-symbol.png";
 
 export default function Footer({ language }: { language: Language }) {
   const [year] = useState(() => new Date().getFullYear());
   const ar = language === "ar";
+  const t = landingText[language].footer;
 
   return (
     <footer className="im-footer" dir={ar ? "rtl" : "ltr"}>
@@ -25,11 +27,7 @@ export default function Footer({ language }: { language: Language }) {
   <span className="im-footer-logo-text">IMedora</span>
 </a>
 
-            <p>
-              {ar
-                ? "إدارة أكثر تنظيمًا للأجهزة الطبية، والصيانة، والجودة داخل مؤسستك."
-                : "A more organized approach to medical equipment, maintenance, and quality management within your organization."}
-            </p>
+            <p>{t.intro}</p>
 
             <span className="im-footer-tagline">
               Where Technology Meets Healthcare
@@ -38,17 +36,17 @@ export default function Footer({ language }: { language: Language }) {
 
           {/* Explore */}
           <div className="im-footer-links">
-            <h3>{ar ? "استكشف النظام" : "Explore"}</h3>
-            <a href="#home">{ar ? "الرئيسية" : "Home"}</a>
-            <a href="#about">{ar ? "عن IMedora" : "About IMedora"}</a>
-            <a href="#features">{ar ? "إمكانيات النظام" : "Features"}</a>
+            <h3>{t.explore}</h3>
+            <a href="#home">{t.home}</a>
+            <a href="#about">{t.about}</a>
+            <a href="#features">{t.features}</a>
           </div>
 
           {/* Quick links */}
           <div className="im-footer-links">
-            <h3>{ar ? "روابط مهمة" : "Quick Links"}</h3>
-            <a href="#faq">{ar ? "الأسئلة الشائعة" : "FAQ"}</a>
-            <a href="#contact">{ar ? "تواصل معنا" : "Contact Us"}</a>
+            <h3>{t.quickLinks}</h3>
+            <a href="#faq">{t.faq}</a>
+            <a href="#contact">{t.contact}</a>
           </div>
 
         </div>
@@ -60,11 +58,11 @@ export default function Footer({ language }: { language: Language }) {
         <div className="im-footer-bottom">
           <p>
             © {year} IMedora.{" "}
-            {ar ? "جميع الحقوق محفوظة." : "All rights reserved."}
+            {t.rights}
           </p>
 
           <a href="#home" className="im-footer-back-top">
-            {ar ? "العودة للأعلى" : "Back to top"}
+            {t.backToTop}
             <span aria-hidden="true">↑</span>
           </a>
         </div>

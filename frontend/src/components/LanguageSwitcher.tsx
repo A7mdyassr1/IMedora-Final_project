@@ -1,48 +1,45 @@
-import { useEffect, useRef, useState } from 'react'
-import { ChevronDown, Globe } from 'lucide-react'
+import { Check, ChevronDown, Languages } from 'lucide-react'
+import { getLanguageDirection } from '../locales/direction.utils'
 import { useLanguage } from '../locales/languageStore'
+import type { Language } from '../locales/translations'
+import {
+  DropdownMenu, DropdownMenuContent, DropdownMenuItemIndicator, DropdownMenuRadioGroup, DropdownMenuRadioItem,
+  DropdownMenuTrigger,
+} from './ui/dropdown-menu'
 
+const options: { value: Language; name: string; badge: string }[] = [
+  { value: 'ar', name: 'العربية', badge: 'ع' },
+  { value: 'en', name: 'English', badge: 'EN' },
+]
+
+/** The one language selector: landing page, sign-in page and dashboard. Its sizes there are set by their own styles. */
 export default function LanguageSwitcher() {
-  const { language, setLanguage } = useLanguage()
-  const [open, setOpen] = useState(false)
-  const rootRef = useRef<HTMLDivElement>(null)
-
-  useEffect(() => {
-    if (!open) return
-    const closeOnOutsideClick = (event: MouseEvent) => {
-      if (!rootRef.current?.contains(event.target as Node)) setOpen(false)
-    }
-    const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setOpen(false)
-    }
-    document.addEventListener('mousedown', closeOnOutsideClick)
-    document.addEventListener('keydown', closeOnEscape)
-    return () => {
-      document.removeEventListener('mousedown', closeOnOutsideClick)
-      document.removeEventListener('keydown', closeOnEscape)
-    }
-  }, [open])
+  const { language, setLanguage, text } = useLanguage()
 
   return (
-    <div className="language-control" ref={rootRef}>
-      <button
-        type="button"
-        className="language-switcher"
-        onClick={() => setOpen((value) => !value)}
-        aria-label={language === 'ar' ? 'اختيار اللغة، الحالية العربية' : 'Choose language, currently English'}
-        aria-haspopup="menu"
-        aria-expanded={open}
-      >
-        <Globe size={16} aria-hidden="true" />
-        <span>{language === 'ar' ? 'العربية' : 'English'}</span>
-        <ChevronDown size={16} className="language-chevron" aria-hidden="true" />
-      </button>
-      {open && (
-        <div className="language-menu" role="menu" aria-label={language === 'ar' ? 'اختيار اللغة' : 'Choose language'}>
-          <button type="button" role="menuitemradio" aria-checked={language === 'ar'} onClick={() => { setLanguage('ar'); setOpen(false) }}>العربية</button>
-          <button type="button" role="menuitemradio" aria-checked={language === 'en'} onClick={() => { setLanguage('en'); setOpen(false) }}>English</button>
-        </div>
-      )}
+    <div className="language-control">
+      {/* Not modal: a modal menu locks the page's scrolling, which moves the layout. */}
+      <DropdownMenu modal={false} dir={getLanguageDirection(language)}>
+        <DropdownMenuTrigger
+          className="language-switcher"
+          aria-label={text('اختيار اللغة، الحالية العربية', 'Choose language, currently English')}
+        >
+          <Languages size={16} className="language-icon" aria-hidden="true" />
+          <span>{options.find((option) => option.value === language)?.name}</span>
+          <ChevronDown size={16} className="language-chevron" aria-hidden="true" />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent className="language-menu" align="end">
+          <DropdownMenuRadioGroup value={language} onValueChange={(value) => setLanguage(value as Language)}>
+            {options.map(({ value, name, badge }) => (
+              <DropdownMenuRadioItem key={value} value={value} lang={value} textValue={name} className="language-option">
+                <span className="language-badge" aria-hidden="true">{badge}</span>
+                <span className="language-name">{name}</span>
+                <DropdownMenuItemIndicator><Check size={16} aria-hidden="true" /></DropdownMenuItemIndicator>
+              </DropdownMenuRadioItem>
+            ))}
+          </DropdownMenuRadioGroup>
+        </DropdownMenuContent>
+      </DropdownMenu>
     </div>
   )
 }

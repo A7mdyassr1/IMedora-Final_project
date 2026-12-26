@@ -1257,13 +1257,13 @@ html[data-language="en"] .sidebar-sub-link.active {
     height: 42px;
   }
 
-  .language-switcher {
+  /* Not on the landing page, which shows the name on phones too. */
+  :is(.dashboard-header, .login-page) .language-switcher {
     height: 42px;
     padding: 0 12px;
   }
 
-  .language-switcher span,
-  .language-chevron {
+  :is(.dashboard-header, .login-page) .language-switcher :is(span, .language-chevron) {
     display: none;
   }
 

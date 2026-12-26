@@ -1,4 +1,5 @@
 import Reveal from "./Reveal";
+import { landingText } from "../../../locales/landing";
 import type { Language } from "../../../locales/translations";
 
 function DeviceStoryIllustration() {
@@ -33,57 +34,35 @@ function DeviceStoryIllustration() {
 
 export default function AboutSection({ language }: { language: Language }) {
   const ar = language === "ar";
+  const t = landingText[language].about;
 
   return (
     <section className="about-section" id="about" dir={ar ? "rtl" : "ltr"}>
       <div className="about-container">
         <Reveal className="about-copy">
-          <span className="about-eyebrow">
-            {ar ? "حكاية IMedora" : "The IMedora Story"}
-          </span>
+          <span className="about-eyebrow">{t.eyebrow}</span>
 
           <h2 className="about-title">
-            {ar ? (
-              <>
-                الجهاز الطبي مش مجرد رقم في سجل.
-                <span>دي رحلة لازم تفاصيلها تفضل مترابطة.</span>
-              </>
-            ) : (
-              <>
-                A medical device is more than a record number.
-                <span>It's a journey that deserves connected details.</span>
-              </>
-            )}
+            {t.title}
+            <span>{t.titleAccent}</span>
           </h2>
 
-          <p className="about-description">
-            {ar
-              ? "من أول ما الجهاز يدخل المستشفى، لحد التشغيل والصيانة والفحص، كل مرحلة بتضيف معلومة مهمة. IMedora بتجمع الرحلة دي في مكان واحد، علشان فريق الهندسة الطبية يشوف الصورة كاملة، ويتابع التفاصيل، وياخد قراراته بثقة أكبر."
-              : "From the moment a device enters the hospital through operation, maintenance, and inspection, every stage adds important information. IMedora brings this journey together in one place, helping biomedical engineering teams see the full picture, track details, and make more informed decisions."}
-          </p>
+          <p className="about-description">{t.description}</p>
 
           <div className="about-points">
             <Reveal className="about-point" delay={100}>
               <span className="about-point-mark">01</span>
               <div>
-                <h3>{ar ? "كل تفصيلة ليها قيمة" : "Every Detail Matters"}</h3>
-                <p>
-                  {ar
-                    ? "سجل أوضح لتاريخ الجهاز وصيانته والفحوصات اللي مرّ بيها."
-                    : "A clearer record of the device history, maintenance, and inspections."}
-                </p>
+                <h3>{t.pointOne}</h3>
+                <p>{t.pointOneNote}</p>
               </div>
             </Reveal>
 
             <Reveal className="about-point" delay={220}>
               <span className="about-point-mark">02</span>
               <div>
-                <h3>{ar ? "كل المعلومة في مكانها" : "All Information, Connected"}</h3>
-                <p>
-                  {ar
-                    ? "ربط بيانات الأجهزة بالصيانة والتذاكر وقطع الغيار بدل تشتتها."
-                    : "Connect device data with maintenance, tickets, and spare parts instead of scattered records."}
-                </p>
+                <h3>{t.pointTwo}</h3>
+                <p>{t.pointTwoNote}</p>
               </div>
             </Reveal>
           </div>
@@ -93,11 +72,7 @@ export default function AboutSection({ language }: { language: Language }) {
           <DeviceStoryIllustration />
           <div className="about-visual-note">
             <span className="about-note-dot" />
-            <span>
-              {ar
-                ? "كل جهاز له رحلة. خلّي تفاصيلها مترابطة."
-                : "Every device has a journey. Keep its details connected."}
-            </span>
+            <span>{t.note}</span>
           </div>
         </Reveal>
       </div>

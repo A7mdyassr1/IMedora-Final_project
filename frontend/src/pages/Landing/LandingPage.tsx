@@ -9,30 +9,31 @@ import {
   ShieldCheck,
   Wrench,
   ClipboardCheck,
-  Languages,
   LogIn,
 } from "lucide-react";
 
 import logo from "./assets/imedora-logo-horizontal.png";
 import heroImage from "./assets/imedora-hero-new.webp";
+import LanguageSwitcher from "../../components/LanguageSwitcher";
 import Reveal from "./components/Reveal";
 import AboutSection from "./components/AboutSection";
 import FeaturesSection from "./components/FeaturesSection";
 import FAQSection from "./components/FAQSection";
 import ContactSection from "./components/ContactSection";
 import Footer from "./components/Footer";
+import { landingText } from "../../locales/landing";
 import { useLanguage } from "../../locales/languageStore";
-import type { Language } from "../../locales/translations";
 import "./LandingPage.css";
 
 /** The public page at `/`. Its styles are limited to `.imedora-landing`; the language is the application's own. */
 export default function LandingPage() {
-  const { language, setLanguage } = useLanguage();
+  const { language } = useLanguage();
 
   const [activeLink, setActiveLink] = useState("#home");
   const [menuOpen, setMenuOpen] = useState(false);
 
   const isArabic = language === "ar";
+  const t = landingText[language];
   const DirectionArrow = isArabic ? ArrowUpLeft : ArrowUpRight;
 
   useEffect(() => {
@@ -43,23 +44,14 @@ export default function LandingPage() {
     return () => window.scrollTo({ top: 0, behavior: "instant" });
   }, []);
 
-  const navItems = isArabic
-    ? [
-        { label: "الرئيسية", href: "#home" },
-        { label: "من نحن", href: "#about" },
-        { label: "إمكانيات النظام", href: "#features" },
-        { label: "كيف تستفيد من IMedora؟", href: "#features" },
-        { label: "الأسئلة الشائعة", href: "#faq" },
-        { label: "تواصل معنا", href: "#contact" },
-      ]
-    : [
-        { label: "Home", href: "#home" },
-        { label: "About Us", href: "#about" },
-        { label: "Features", href: "#features" },
-        { label: "Why IMedora?", href: "#features" },
-        { label: "FAQ", href: "#faq" },
-        { label: "Contact Us", href: "#contact" },
-      ];
+  const navItems = [
+    { label: t.nav.home, href: "#home" },
+    { label: t.nav.about, href: "#about" },
+    { label: t.nav.features, href: "#features" },
+    { label: t.nav.why, href: "#features" },
+    { label: t.nav.faq, href: "#faq" },
+    { label: t.nav.contact, href: "#contact" },
+  ];
 
   const navigate = (href: string) => {
     setActiveLink(href);
@@ -88,7 +80,7 @@ export default function LandingPage() {
 
           <nav
             className={`nav-links ${menuOpen ? "nav-links-open" : ""}`}
-            aria-label={isArabic ? "القائمة الرئيسية" : "Main navigation"}
+            aria-label={t.nav.label}
           >
             {navItems.map((item) => (
               <a
@@ -104,40 +96,24 @@ export default function LandingPage() {
             ))}
 
             <Link className="mobile-login-link" to="/login">
-              {isArabic ? "تسجيل الدخول" : "Login"}
+              {t.nav.login}
               <DirectionArrow size={16} />
             </Link>
           </nav>
 
           <div className="navbar-actions">
-            <label className="landing-language">
-              <Languages size={16} />
-              <select
-                aria-label={isArabic ? "اختيار اللغة" : "Choose language"}
-                value={language}
-                onChange={(event) =>
-                  setLanguage(event.target.value as Language)
-                }
-              >
-                <option value="ar">العربية</option>
-                <option value="en">English</option>
-              </select>
-            </label>
+            <LanguageSwitcher />
 
             <Link className="login-button" to="/login">
               <LogIn size={16} />
-              <span>{isArabic ? "تسجيل الدخول" : "Login"}</span>
+              <span>{t.nav.login}</span>
             </Link>
           </div>
 
           <button
             className="menu-toggle"
             type="button"
-            aria-label={
-              menuOpen
-                ? isArabic ? "إغلاق القائمة" : "Close menu"
-                : isArabic ? "فتح القائمة" : "Open menu"
-            }
+            aria-label={menuOpen ? t.nav.closeMenu : t.nav.openMenu}
             aria-expanded={menuOpen}
             onClick={() => setMenuOpen((previous) => !previous)}
           >
@@ -149,46 +125,25 @@ export default function LandingPage() {
       <main className="hero-section">
         <Reveal className="hero-copy">
           <div dir={isArabic ? "rtl" : "ltr"}>
-            <span className="hero-eyebrow">
-              {isArabic
-                ? "من أول يوم للجهاز… لكل مرحلة في رحلته"
-                : "From day one… through every stage of a device's journey"}
-            </span>
+            <span className="hero-eyebrow">{t.hero.eyebrow}</span>
 
             <h1>
-              {isArabic ? (
-                <>
-                  كل جهاز طبي له قصة.
-                  <span>وكل تفصيلة فيها بتفرق.</span>
-                </>
-              ) : (
-                <>
-                  Every medical device has a story.
-                  <span>Every detail makes a difference.</span>
-                </>
-              )}
+              {t.hero.title}
+              <span>{t.hero.titleAccent}</span>
             </h1>
 
-            <p className="hero-intro">
-              {isArabic
-                ? "من لحظة دخول الجهاز للمستشفى، مرورًا بالتشغيل والصيانة والأعطال، لحد ما نحتاج نراجع تاريخه بالكامل… كل معلومة جزء من الصورة الكبيرة."
-                : "From the moment a device enters the hospital, through operation, maintenance, and breakdowns, to reviewing its complete history… every detail is part of the bigger picture."}
-            </p>
+            <p className="hero-intro">{t.hero.intro}</p>
 
-            <p className="hero-description">
-              {isArabic
-                ? "هنا بييجي دور IMedora؛ نظام بيربط بيانات الأجهزة بسجلات الصيانة والتذاكر الفنية وقطع الغيار والجودة والمخاطر، علشان كل التفاصيل تبقى واضحة ومترابطة في مكان واحد."
-                : "That's where IMedora comes in. It connects device data with maintenance records, technical tickets, spare parts, quality, and risk assessments, bringing every detail together in one organized place."}
-            </p>
+            <p className="hero-description">{t.hero.description}</p>
 
             <div className="hero-actions">
               <a className="btn hero-primary-button" href="#features">
-                {isArabic ? "اكتشف إمكانيات النظام" : "Explore Features"}
+                {t.hero.explore}
                 <DirectionArrow size={18} />
               </a>
 
               <a className="btn hero-secondary-button" href="#features">
-                {isArabic ? "شاهد كيف يعمل IMedora" : "See How IMedora Works"}
+                {t.hero.howItWorks}
                 <DirectionArrow size={18} />
               </a>
             </div>
@@ -210,14 +165,8 @@ export default function LandingPage() {
               <ShieldCheck size={20} />
             </span>
             <span className="floating-card-content">
-              <strong>
-                {isArabic ? "سجل الجهاز الطبي" : "Medical Device Records"}
-              </strong>
-              <small>
-                {isArabic
-                  ? "كل بيانات الجهاز في مكان واحد"
-                  : "All device data in one place"}
-              </small>
+              <strong>{t.hero.cards.records}</strong>
+              <small>{t.hero.cards.recordsNote}</small>
             </span>
           </a>
 
@@ -226,12 +175,8 @@ export default function LandingPage() {
               <Wrench size={20} />
             </span>
             <span className="floating-card-content">
-              <strong>{isArabic ? "الصيانة والأعطال" : "Maintenance & Repairs"}</strong>
-              <small>
-                {isArabic
-                  ? "متابعة حالة الأجهزة"
-                  : "Track device status"}
-              </small>
+              <strong>{t.hero.cards.maintenance}</strong>
+              <small>{t.hero.cards.maintenanceNote}</small>
             </span>
           </a>
 
@@ -240,12 +185,8 @@ export default function LandingPage() {
               <ClipboardCheck size={20} />
             </span>
             <span className="floating-card-content">
-              <strong>{isArabic ? "الجودة والمخاطر" : "Quality & Risk"}</strong>
-              <small>
-                {isArabic
-                  ? "متابعة وتوثيق الإجراءات"
-                  : "Track and document procedures"}
-              </small>
+              <strong>{t.hero.cards.quality}</strong>
+              <small>{t.hero.cards.qualityNote}</small>
             </span>
           </a>
         </div>
@@ -259,11 +200,7 @@ export default function LandingPage() {
 
       <footer className="demo-footer">
         <span>IMedora</span>
-        <span>
-          {isArabic
-            ? "إدارة الأجهزة الطبية والهندسة الطبية"
-            : "Medical Equipment & Biomedical Engineering Management"}
-        </span>
+        <span>{t.bottomLine}</span>
       </footer>
     </div>
     </div>
