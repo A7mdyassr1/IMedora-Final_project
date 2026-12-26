@@ -410,5 +410,5 @@ It is built on the open-source projects named in the [technology stack](#technol
 
 ## License and project status
 
-This project is currently private and under development. The repository has no license file, so no permission to use, copy
+The repository is public and the project is under development. The repository has no license file, so no permission to use, copy
 or distribute the code is granted.
