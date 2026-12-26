@@ -1,4 +1,6 @@
-![Uploading banner.png…]()
+<p align="center">
+  <img src="banner.png" alt="IMedora Banner" width="100%">
+</p>
 
 # IMedora
 
