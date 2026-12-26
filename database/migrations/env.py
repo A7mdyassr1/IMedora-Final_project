@@ -9,11 +9,17 @@ purpose - that's what disables autogenerate and forces every migration to
 be written explicitly.
 """
 import os
+import sys
 from logging.config import fileConfig
+from pathlib import Path
 
 from alembic import context
+from alembic.util import CommandError
 from dotenv import load_dotenv
 from sqlalchemy import engine_from_config, pool
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from target_guard import refusal  # noqa: E402
 
 load_dotenv()
 
@@ -25,6 +31,13 @@ if not db_url:
         "DATABASE_URL is not set. Copy .env.example to .env and fill in your "
         "local Postgres connection string before running Alembic."
     )
+
+# Before anything connects or writes SQL, for every command that loads this file (upgrade, downgrade, stamp, current, --sql).
+command = getattr(config.cmd_opts, "cmd", None)     # None when Alembic is called from Python: the demo is then refused
+reason = refusal(db_url, command[0].__name__ if command else None, context.get_x_argument(as_dictionary=True))
+if reason:
+    raise CommandError(f"Refusing: {reason} Nothing was changed.")
+
 config.set_main_option("sqlalchemy.url", db_url.replace("%", "%%"))
 
 if config.config_file_name is not None:
