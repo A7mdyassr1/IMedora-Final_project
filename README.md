@@ -1,3 +1,5 @@
+![Uploading banner.png…]()
+
 # IMedora
 
 IMedora is a medical device management platform for hospitals. It covers device records, maintenance, tickets,
