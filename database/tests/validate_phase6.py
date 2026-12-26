@@ -3,12 +3,18 @@ Phase 6 validation - raw psycopg2, no ORM. Run with:
     python database/tests/validate_phase6.py
 """
 import os
+import sys
 import uuid
+from pathlib import Path
 
 import psycopg2
 from dotenv import load_dotenv
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "seeds"))
+from protected import refuse_protected_database  # noqa: E402
+
 load_dotenv()
+refuse_protected_database()  # before any connection: these checks write rows
 DATABASE_URL = os.environ["DATABASE_URL"].replace("postgresql+psycopg2://", "postgresql://")
 
 

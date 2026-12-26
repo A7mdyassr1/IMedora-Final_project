@@ -19,10 +19,10 @@ def test_protected_databases_are_refused(script, url):
         pytest.fail(f"{script} has no guard")
     run = subprocess.run([sys.executable, str(SEEDS / script)], env={**os.environ, "DATABASE_URL": url}, input="",
                          capture_output=True, text=True, timeout=60)
-    assert run.returncode != 0 and "protected demo database" in run.stderr
+    assert run.returncode != 0 and "is a protected database" in run.stderr
 
 
-@pytest.mark.parametrize("database", ["imedora_demo", "imedora_integration_test"])
+@pytest.mark.parametrize("database", ["imedora_demo", "imedora_integration_test", "imedora_test"])
 @pytest.mark.parametrize("name", ["contracts", "devices", "inventory"])
 def test_demo_commands_never_connect_to_them(name, database, monkeypatch, capsys):
     from importlib import import_module
@@ -37,4 +37,4 @@ def test_demo_commands_never_connect_to_them(name, database, monkeypatch, capsys
     finally:
         monkeypatch.undo()
         get_settings.cache_clear()
-    assert "protected demo database" in capsys.readouterr().err
+    assert "is a protected database" in capsys.readouterr().err

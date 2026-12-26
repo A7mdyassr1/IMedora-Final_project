@@ -1,11 +1,10 @@
-from sqlalchemy.engine import make_url
+import runpy
+from pathlib import Path
 
 from app.core.config import get_settings
 
-PROTECTED = frozenset({"imedora_demo", "imedora_integration_test"})
 
-
-def protected_database() -> str | None:
-    """The configured database when it is the running demo or its rollback copy: the seed commands never connect to them."""
-    name = make_url(get_settings().database_url.get_secret_value()).database
-    return name if name in PROTECTED else None
+def refusal() -> str | None:
+    """Why the configured database may not be used, None if it may: the same rule, from the same file, as database/seeds."""
+    rule = runpy.run_path(str(Path(__file__).resolve().parents[3] / "database" / "seeds" / "protected.py"))
+    return rule["refusal"](get_settings().database_url.get_secret_value())

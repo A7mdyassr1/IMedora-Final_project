@@ -8,13 +8,19 @@ Each check either passes or raises AssertionError with a clear message.
 Re-run after every migration change in this phase.
 """
 import os
+import sys
 import time
 import uuid
+from pathlib import Path
 
 import psycopg2
 from dotenv import load_dotenv
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "seeds"))
+from protected import refuse_protected_database  # noqa: E402
+
 load_dotenv()
+refuse_protected_database()  # before any connection: these checks write rows
 DATABASE_URL = os.environ["DATABASE_URL"]
 PSYCOPG2_DSN = DATABASE_URL.replace("postgresql+psycopg2://", "postgresql://")
 
