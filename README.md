@@ -1,45 +1,209 @@
 <p align="center">
-  <img src="banner.png" alt="IMedora Banner" width="100%">
+  <img src="banner.png" alt="IMedora banner" width="100%">
 </p>
 
-# IMedora
+<h1 align="center">IMedora</h1>
 
-IMedora is a medical device management platform for hospitals. It covers device records, maintenance, tickets,
-parts, risk and QA records, and an AI assistant that answers staff questions using the hospital's own data and
-reference documents.
+<p align="center">
+  <strong>Intelligent Medical Equipment Management, Built for Healthcare.</strong>
+</p>
 
-## Project status
+<p align="center">
+  One place for a hospital's medical devices: records, maintenance, tickets, spare parts, risk and quality,<br>
+  with an AI assistant that answers from the hospital's own records and reference documents.
+</p>
 
-**Works end to end on a local Windows development machine. Not deployed, and not validated for production.**
+<p align="center">
+  <img alt="FastAPI" src="https://img.shields.io/badge/FastAPI-009688?style=flat-square&logo=fastapi&logoColor=white">
+  <img alt="PostgreSQL" src="https://img.shields.io/badge/PostgreSQL-4169E1?style=flat-square&logo=postgresql&logoColor=white">
+  <img alt="React 19" src="https://img.shields.io/badge/React_19-20232A?style=flat-square&logo=react&logoColor=white">
+  <img alt="TypeScript" src="https://img.shields.io/badge/TypeScript-3178C6?style=flat-square&logo=typescript&logoColor=white">
+  <img alt="Tailwind CSS" src="https://img.shields.io/badge/Tailwind_CSS-0E7490?style=flat-square&logo=tailwindcss&logoColor=white">
+  <img alt="Flutter" src="https://img.shields.io/badge/Flutter-02569B?style=flat-square&logo=flutter&logoColor=white">
+  <img alt="Python 3.11+" src="https://img.shields.io/badge/Python_3.11+-3776AB?style=flat-square&logo=python&logoColor=white">
+  <img alt="Ollama" src="https://img.shields.io/badge/Ollama-333333?style=flat-square&logo=ollama&logoColor=white">
+</p>
+
+<p align="center">
+  <a href="#overview">Overview</a> ·
+  <a href="#core-modules">Modules</a> ·
+  <a href="#system-architecture">Architecture</a> ·
+  <a href="#ai-architecture">AI</a> ·
+  <a href="#run-locally">Run locally</a> ·
+  <a href="#testing-and-validation">Validation</a> ·
+  <a href="#documentation">Documentation</a>
+</p>
+
+---
+
+> [!IMPORTANT]
+> IMedora is a graduation project. It works end to end on a local Windows development machine. It is **not deployed and
+> not validated for production**: no Docker image has been built, and the mobile app has not been tested on a physical
+> phone. See [Known limitations](#known-limitations).
+
+## Table of contents
+
+1. [Overview](#overview)
+2. [Core modules](#core-modules)
+3. [System architecture](#system-architecture)
+4. [Technology stack](#technology-stack)
+5. [AI architecture](#ai-architecture)
+6. [Security and authorization](#security-and-authorization)
+7. [Demo material](#demo-material)
+8. [Run locally](#run-locally)
+9. [Deployment](#deployment)
+10. [Testing and validation](#testing-and-validation)
+11. [Known limitations](#known-limitations)
+12. [Documentation](#documentation)
+13. [Team](#team)
+14. [License and project status](#license-and-project-status)
+
+## Overview
+
+**The problem.** The history of a medical device is often spread over paper files, spreadsheets and people's memory. It is
+then hard to say where a device is, when its next maintenance is due, what was repaired, and which part was used.
+
+**The solution.** IMedora keeps the whole life of a device in one system, from installation to decommissioning. Engineers,
+technicians, department staff and administrators work on the same records, each within their own role and hospital. The
+interface is in Arabic and English, on the web and in a mobile app.
+
+## Core modules
+
+| Module | What it covers |
+|---|---|
+| **Equipment lifecycle** | Device catalog, records, status, location, warranty, documents and photos, QR codes, history, import from Excel |
+| **Preventive and corrective maintenance** | Maintenance records, schedules with due dates, parts used and their cost |
+| **Maintenance contracts** | Companies, contracts, covered devices, amendments, visits, and a bilingual protocol as PDF |
+| **Tickets and work orders** | From a reported fault to its resolution: priority, assignment, waiting for parts, resolved, closed |
+| **Spare parts and inventory** | Stock per hospital, append-only stock ledger, receipts, transfers, stock counts, low-stock and purchase lists |
+| **Risk and quality records** | Risk assessments with levels; inspection, calibration and compliance records with follow-up dates |
+| **Analytics, reports and audit trail** | Dashboards, PDF and Excel reports in Arabic and English, an audit log for administrators |
+| **AI Biomedical Assistant** | Answers questions about devices, maintenance, tickets, stock and reference documents ([details](#ai-architecture)) |
+
+### State of each part
 
 | Part | State |
 |---|---|
-| Backend API (`backend/`) | Implemented: FastAPI + SQLAlchemy on PostgreSQL. Covers organizations and hospitals, users, devices and catalog, tickets, maintenance, parts, notifications, attachments, risk and QA records, device history, analytics, imports, staff, audit logs, and the AI chat proxy. |
-| AI service (`ai/`) | Implemented as a standalone service: chatbot agent, tool calls into hospital data, document retrieval (RAG), grounding checks, and deterministic answer verification (QVL v1.0). |
-| Database (`database/`) | PostgreSQL schema owned by Alembic migrations (`database/migrations`, head `0012_stock_ledger`). The backend is the only component that connects to it. |
-| Web frontend (`frontend/`) | React and TypeScript application, Arabic and English, light and dark themes. Uses the backend API for all data and for the AI assistant; it has no mock data ([frontend/README.md](frontend/README.md)). Its container has not been built or run. |
-| Mobile app (`mobile/`, Flutter) | Connected to the backend API, including the AI assistant, for all four roles; Arabic and English. Mock data is an explicit option of debug builds only. **Not yet tested on a physical phone** ([mobile/README.md](mobile/README.md)). |
-| Deployment | Docker Compose files are prepared, but **no image has been built and no container has run** (see [Validation status](#validation-status)). |
+| Backend API (`backend/`) | Implemented: FastAPI and SQLAlchemy on PostgreSQL. |
+| AI service (`ai/`) | Implemented as a separate service: chatbot, tool calls, document retrieval (RAG), claim checks and answer verification (QVL). |
+| Database (`database/`) | PostgreSQL schema owned by Alembic migrations (`database/migrations`, head `0012_stock_ledger`). |
+| Web app (`frontend/`) | Implemented, Arabic and English, light and dark themes. It has no mock data ([frontend/README.md](frontend/README.md)). Its container has not been built or run. |
+| Mobile app (`mobile/`) | Connected to the backend, including the AI assistant, for all four roles; Arabic and English. Mock data is an explicit option of debug builds only. **Not yet tested on a physical phone** ([mobile/README.md](mobile/README.md)). |
+| Deployment | Docker Compose files are prepared, but **no image has been built and no container has run**. |
 
-## Architecture
+## System architecture
 
-```
-web app, mobile app ──HTTP (no TLS yet), user JWT──▶ backend (FastAPI, :8000) ──▶ PostgreSQL
-                                                     │   ▲
-                            signed context (Ed25519) │   │ read-only data callbacks (off by default)
-                                                     ▼   │
-                                             AI service (:8100, internal network only) ──▶ LLM server (external)
+```mermaid
+flowchart LR
+    web["Web app<br/>React"]
+    mobile["Mobile app<br/>Flutter"]
+    api["Backend API<br/>FastAPI :8000"]
+    db[("PostgreSQL")]
+    ai["AI service<br/>:8100, internal only"]
+    index[("Document index")]
+    llm["Language model server<br/>e.g. Ollama"]
+
+    web -->|"HTTP + user JWT"| api
+    mobile -->|"HTTP + user JWT"| api
+    api --> db
+    api -->|"signed context (Ed25519)"| ai
+    ai -.->|"read-only callbacks, off by default"| api
+    ai --> index
+    ai --> llm
 ```
 
 - **The backend** is the only public API and the only component that talks to PostgreSQL. It authenticates users
   (JWT), applies the organization and hospital scope rules, and proxies chat requests to the AI service
   (`POST /api/v1/ai/chat`).
-- **The AI service** is a separate process and container, with its own image and configuration. It is reachable
-  only from the backend over the internal `ai_internal` network: no port is published. It never connects to the
-  database and holds no database or JWT secrets. The language model runs outside it, either as a local
-  OpenAI-compatible server such as Ollama or as a hosted API.
+- **The AI service** is a separate process with its own configuration. In the Compose file it is reachable only from the
+  backend, over the internal `ai_internal` network: no port is published. It never connects to the database and holds no
+  database or JWT secrets.
+- **The language model** runs outside the AI service, either as a local OpenAI-compatible server such as Ollama or as a
+  hosted API.
+- There is **no TLS yet**: all traffic is plain HTTP.
 
-### How the backend and the AI service trust each other
+## Technology stack
+
+| Layer | Technology |
+|---|---|
+| Backend | Python 3.11+, FastAPI, SQLAlchemy 2, Pydantic 2, Alembic |
+| Database | PostgreSQL (tested on 17.11; the Compose file uses 16) |
+| Web | React 19, TypeScript, Vite, Tailwind CSS 4, Radix UI |
+| Mobile | Flutter 3.47+, Dart |
+| AI | OpenAI-compatible model server (Ollama locally), keyword or embedding search over an own document index |
+| Security | Argon2id password hashes, JWT, Ed25519 signatures |
+| Documents | fpdf2 (PDF), openpyxl (Excel) |
+| Tests | pytest, Node test runner, Flutter test |
+
+## AI architecture
+
+```mermaid
+sequenceDiagram
+    actor U as User
+    participant B as Backend
+    participant A as AI service
+    participant M as Language model
+    U->>B: Question + JWT
+    B->>A: Question + signed, single-use context
+    A->>M: Which lookups are needed?
+    M-->>A: Tool calls
+    A->>B: Read-only lookups as this user (only if enabled)
+    B-->>A: Records this user may see
+    A->>A: Search in reference documents
+    A->>M: Question + evidence
+    M-->>A: Draft answer
+    A->>A: Claim checks and QVL decision
+    A-->>B: Answer + verification
+    B-->>U: Answer, sources and notice
+```
+
+- **Tool calling.** The model can only ask for lookups from a fixed registry of 47 tools. The code checks the arguments
+  and permissions of every call and runs it. The tools only read: the assistant cannot change a record.
+- **Document retrieval (RAG).** Reference documents are split into passages and indexed. Answers name the documents and
+  pages they come from. The repository includes a small index for keyword search. Embedding search is optional, and no
+  embedding model is approved for production yet.
+- **Tenant isolation.** The AI service filters every record again by the hospitals in the signed context.
+- **Local first.** A local model server keeps questions and hospital data on your own network; a hosted API does not.
+
+### Answer verification (QVL)
+
+The Quality & Verification Layer (`ai/quality/`, policy `qvl-1.1`) gives every chatbot reply one deterministic
+outcome, decided in code without any extra model call. Of its **26 stable rules**, 7 force `BLOCK`, 17 force
+`REVIEW_REQUIRED` and 2 are `PASS` information rules. The worst rule that applies decides the outcome.
+
+| Outcome | Meaning | What the user sees |
+|---|---|---|
+| `PASS` | Every claim the deterministic checks can evaluate passed. | The reply, unchanged. |
+| `REVIEW_REQUIRED` | The reply could not be fully verified. This includes every Arabic reply written by the model. | The reply with one "not verified" notice: a person must check it. |
+| `BLOCK` | Unsafe to show: a contradicted or fabricated record or document claim, or data outside the caller's scope. | A fixed message; the generated text is withheld. |
+
+> [!NOTE]
+> **`PASS` does not guarantee that an answer is correct.** The checks cover what they can extract, such as dates, numbers,
+> codes, statuses and citations. A wrong statement without such a value can go unnoticed. The assistant supports staff;
+> it does not replace the record, the manual or a qualified engineer.
+
+- A missing or unreadable verification is never treated as `PASS`: the backend handles it as `REVIEW_REQUIRED`
+  (`QVL-SYS-003`). Errors inside the gate also fail closed.
+- The outcome is the `verification` field of `POST /api/v1/ai/chat`. The web and mobile apps show it with the answer; for
+  other clients the backend adds the notice to the text.
+- Chat replies only: reports and exports hold no AI text. No second model reviews an answer, and nothing is corrected
+  automatically.
+
+Details: [docs/ai/quality-verification-layer.md](docs/ai/quality-verification-layer.md).
+
+## Security and authorization
+
+| Role | Access |
+|---|---|
+| `admin` | All hospitals of the organization, users and the audit log |
+| `biomedical_engineer` | Equipment work in their own hospital, including contracts and stock prices |
+| `technician` | Maintenance and tickets in their own hospital; no prices |
+| `department_user` | Devices of their department and the tickets they reported; no inventory, and no hospital records through the assistant |
+
+The backend enforces roles and scopes on every request; hiding a button in an app is never the protection. Passwords are
+stored as Argon2id hashes.
+
+**How the backend and the AI service trust each other**
 
 - **Signed context.** Every backend → AI request carries a context signed with the backend's Ed25519 **private**
   key. The AI service holds only the **public** key. The context says who is asking (user, organization, hospitals,
@@ -57,30 +221,14 @@ web app, mobile app ──HTTP (no TLS yet), user JWT──▶ backend (FastAPI,
 
 Full contract: [docs/api/ai-service-contract.md](docs/api/ai-service-contract.md).
 
-### AI answer verification (QVL v1.0)
+## Demo material
 
-The Quality & Verification Layer (`ai/quality/`, policy `qvl-1.1`) gives every chatbot reply one deterministic
-outcome, decided in code without any extra model call. The approved catalogue has **24 stable rules**: 7 force
-`BLOCK`, 15 force `REVIEW_REQUIRED` and 2 force `PASS`. The worst rule that applies decides the outcome.
-
-| Outcome | Meaning | What the user sees |
-|---|---|---|
-| `PASS` | Every claim the deterministic checks can evaluate passed. This is not a guarantee that every statement is correct. | The reply, unchanged. |
-| `REVIEW_REQUIRED` | The reply could not be fully verified (this includes every Arabic reply). | The reply plus a fixed "not verified" notice. |
-| `BLOCK` | Unsafe to show: contradicted or fabricated record or document claims, or data outside the caller's scope. | A fixed message written by the code; the generated text is withheld. |
-
-**A missing or unreadable verification result is never treated as `PASS`.** The backend handles it as
-`REVIEW_REQUIRED` (`QVL-SYS-003`) and adds the "not verified" notice, once. Errors inside the gate also fail closed.
-
-Scope of v1:
-- Chat replies only. Reports and exports are not verified; a future contract for them is documented but not
-  implemented.
-- The backend returns the outcome as an additive `verification` field of `POST /api/v1/ai/chat`. The web and
-  Flutter apps show it with the answer. The reply text alone is also safe to show, because the notice
-  or the fixed `BLOCK` message is part of the text.
-- No second model reviews the answer, and nothing is corrected automatically.
-
-Details: [docs/ai/quality-verification-layer.md](docs/ai/quality-verification-layer.md).
+- **Sample reports** in Arabic and English, with fictional data only: [docs/samples/](docs/samples/). For example, a
+  [maintenance record](docs/samples/maintenance-record-en.pdf), a [device history](docs/samples/device-history-en.pdf)
+  and a [contract protocol draft](docs/samples/protocol-draft-en.pdf).
+- **Synthetic demo data** for development: see the seeds in [database/README.md](database/README.md).
+- The repository holds no application screenshots yet, so none are shown here.
+- The **Contact Us** form of the landing page is for demonstration only: it sends and stores nothing.
 
 ## Run locally
 
@@ -132,6 +280,9 @@ Check: `http://127.0.0.1:8000/health/db` and `http://127.0.0.1:8100/health/ready
 
 ## Deployment
 
+> [!WARNING]
+> The deployment files are prepared but have never been run. This section is not evidence of a working deployment.
+
 The Compose file defines these services:
 
 | Service | Purpose | Started by default |
@@ -180,38 +331,55 @@ file permissions, TLS):
 - [docs/deployment/ai-service.md](docs/deployment/ai-service.md): the AI service (configuration, health, logging,
   rollback).
 
-## Validation status
+## Testing and validation
 
-**Automated tests are not deployment validation.** What has been verified, on a Windows development machine
-(2026-12-08, final QA):
+**Automated tests are not deployment validation.** They ran on a Windows development machine:
 
-- The AI test suite passes.
-- The backend test suite passes, without a database and against a disposable PostgreSQL 17.11 test database.
-- A local end-to-end smoke test passes: backend + AI service, with a scripted model, including tenant isolation,
-  the read-only callbacks and QVL forwarding.
-- Static tests check the Compose and Dockerfile structure without Docker.
+| Suite | Result | Date |
+|---|---|---|
+| AI service | 3,487 passed, 23 skipped | 26&nbsp;Dec&nbsp;2026 |
+| Web | 89 passed; type check, lint and build without errors | 26&nbsp;Dec&nbsp;2026 |
+| Mobile (Flutter) | 331 passed | 26&nbsp;Dec&nbsp;2026 |
+| Backend with PostgreSQL 17.11 | 1,560 passed, 18 skipped | 8&nbsp;Dec&nbsp;2026 |
+| Backend without a database | 970 passed, 608 skipped (they need PostgreSQL) | 8&nbsp;Dec&nbsp;2026 |
+| End-to-end smoke test (backend, AI service, scripted model, PostgreSQL) | 21 checks passed | 8&nbsp;Dec&nbsp;2026 |
 
-On the same machine on 2026-12-24, with the web and mobile apps merged:
+The rows of 8 December are documented, with their commands, in
+[docs/release/FINAL_QA_REPORT.md](docs/release/FINAL_QA_REPORT.md). Later backend work has its own results:
+[contracts and reports](docs/CONTRACTS_REPORT.md), [inventory](docs/INVENTORY_REPORT.md). The rows of 26 December are local
+runs without a report in the repository.
 
-- The AI, backend (without a database), web and Flutter test suites pass, and the web app and the Android debug APK build.
-- Backend, AI service, a local model (Ollama), PostgreSQL 17.11 and the web app ran together. The web app was checked in
-  a browser for all four roles. The mobile app's code was checked against the running backend on the PC, not on a phone.
-- `docker-compose.yml` is valid against the official Compose schema.
+**Checked by hand on the same machine (2026-12-24).** Backend, AI service, a local model (Ollama), PostgreSQL 17.11 and the
+web app ran together, and the web app was checked in a browser for all four roles. The Android debug APK builds; the mobile
+app's code was checked against the running backend on the PC, not on a phone. `docker-compose.yml` is valid against the
+official Compose schema.
 
-Exact commands and counts: [docs/release/FINAL_QA_REPORT.md](docs/release/FINAL_QA_REPORT.md). Release status:
-[docs/release/RELEASE_CHECKLIST.md](docs/release/RELEASE_CHECKLIST.md). Earlier integration results:
+Release status: [docs/release/RELEASE_CHECKLIST.md](docs/release/RELEASE_CHECKLIST.md). Earlier integration results:
 [BACKEND_AI_INTEGRATION_REPORT.md](BACKEND_AI_INTEGRATION_REPORT.md).
 
-**Still pending:**
+## Known limitations
+
+**Not validated yet**
+
 - **Physical Android phone.** Installation, camera (QR and photos) and stored sessions are untested on a device.
-- **Docker runtime validation.** No image has been built and no container has run.
-- **PostgreSQL 16 migration validation.** The migration chain ran on PostgreSQL 17.11 (the local test server). It
-  has not run against `postgres:16`, the version the Compose file uses.
-- **Linux host permission validation.** The documented least-privilege ownership of secrets and keys is untested.
+- **Docker runtime.** No image has been built and no container has run.
+- **PostgreSQL 16.** The migrations ran on PostgreSQL 17.11, not on `postgres:16`, the version the Compose file uses.
+- **Linux host permissions.** The documented least-privilege ownership of secrets and keys is untested.
 - **Container-to-Ollama connectivity.** The AI container has not reached a model server.
-- **Other open items:**
-  - approval of an embedding model (the P18 evaluation is not closed);
-  - TLS or a reverse proxy.
+
+**Open before production**
+
+- TLS or a reverse proxy, with a rate limit for password-reset requests there.
+- Approval of an embedding model (the P18 evaluation is not closed).
+- The backend runs one worker: sign-outs and the AI data tokens are kept in its memory.
+- The document index is shared by all organizations, so only public reference documents may be indexed.
+- The clause texts of the contract protocol need a legal review.
+
+**AI assistant**
+
+- An answer can be wrong, also with `PASS`. Answers of small local models vary.
+- The claim-by-claim check reads English only.
+- The assistant cannot look up maintenance contracts.
 
 ## Documentation
 
@@ -219,7 +387,7 @@ Exact commands and counts: [docs/release/FINAL_QA_REPORT.md](docs/release/FINAL_
 |---|---|
 | Backend: setup, structure, tests | [backend/README.md](backend/README.md) |
 | AI service | [ai/README.md](ai/README.md), [docs/ai/](docs/ai/) |
-| AI answer verification (QVL v1.0) | [docs/ai/quality-verification-layer.md](docs/ai/quality-verification-layer.md) |
+| AI answer verification (QVL) | [docs/ai/quality-verification-layer.md](docs/ai/quality-verification-layer.md) |
 | Release status and final QA | [docs/release/](docs/release/) |
 | Backend ↔ AI contract | [docs/api/ai-service-contract.md](docs/api/ai-service-contract.md) |
 | Mobile API contract | [docs/api/mobile-contract.md](docs/api/mobile-contract.md) |
@@ -227,14 +395,20 @@ Exact commands and counts: [docs/release/FINAL_QA_REPORT.md](docs/release/FINAL_
 | Deployment | [docs/deployment/](docs/deployment/) |
 | Web app | [frontend/README.md](frontend/README.md) |
 | Mobile app | [mobile/README.md](mobile/README.md) |
+| Contracts, reports and inventory | [docs/CONTRACTS_REPORT.md](docs/CONTRACTS_REPORT.md), [docs/INVENTORY_REPORT.md](docs/INVENTORY_REPORT.md) |
 
 ## Team
 
-* Development Team
-* Hardware / Biomedical Engineering Team
-* AI Team
-* UI/UX Team
+IMedora is the joint work of four teams:
 
-## License
+- Development Team
+- Hardware / Biomedical Engineering Team
+- AI Team
+- UI/UX Team
 
-This project is currently private and under development.
+It is built on the open-source projects named in the [technology stack](#technology-stack).
+
+## License and project status
+
+This project is currently private and under development. The repository has no license file, so no permission to use, copy
+or distribute the code is granted.
