@@ -4,6 +4,8 @@ import { BadgeCheck, CalendarClock, ClipboardCheck, FileSearch, Plus, RotateCw, 
 import { Link } from 'react-router-dom'
 
 import PageHeader from '../../../components/layout/PageHeader'
+import { ArchivedBadge, IncludeArchivedSwitch } from '../../../components/ui/ArchivedDevices'
+import { onLiveDevices } from '../../../utils/liveDevices'
 import { getQAStatusLabel, getQATypeLabel, qaTypes } from '../data/qaLabels'
 import QAStatusBadge from '../components/QAStatusBadge'
 import { useQAData, useQACaller } from '../hooks/useQAData'
@@ -30,11 +32,15 @@ export default function QualityAssurancePage() {
   const { language, text } = useLanguage()
   const locale = getLanguageLocale(language)
   const { canRead, canWrite } = useQACaller()
-  const { records, summary, due, loading, error, retry } = useQAData()
+  const { records: allRecords, due, loading, error, retry } = useQAData()
   const [query, setQuery] = useState('')
   const [status, setStatus] = useState<QAStatus | ''>('')
   const [recordType, setRecordType] = useState<QARecordType | ''>('')
   const [page, setPage] = useState(1)
+  const [includeArchived, setIncludeArchived] = useState(false)
+  // The cards count the records of the list below, so the two always agree.
+  const records = useMemo(() => includeArchived ? allRecords : onLiveDevices(allRecords), [allRecords, includeArchived])
+  const withStatus = (value: QAStatus) => records.filter((record) => record.status === value).length
   const inputClass = 'h-10 w-full min-w-0 rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-700 outline-none transition focus:border-teal-600 focus:ring-2 focus:ring-teal-100'
   const filteredRecords = useMemo(() => {
     const term = query.trim().toLocaleLowerCase()
@@ -56,11 +62,13 @@ export default function QualityAssurancePage() {
       actions={canWrite ? <Link to="/quality-assurance/records/new" className="inline-flex min-h-10 items-center justify-center gap-2 rounded-lg bg-[#117d64] px-4 text-sm font-bold text-white transition hover:bg-[#0e7560]"><Plus size={18} aria-hidden="true" />{text('تسجيل فحص جديد', 'Record new check')}</Link> : undefined}
     />
 
+    <IncludeArchivedSwitch checked={includeArchived} onChange={(checked) => { setIncludeArchived(checked); setPage(1) }} />
+
     <section aria-label={text('ملخص سجلات ضمان الجودة', 'Quality assurance summary')} className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-      <SummaryCard label={text('إجمالي السجلات', 'Total records')} count={loading ? '—' : summary.total} icon={ClipboardCheck} tone="bg-sky-50 text-sky-700" />
-      <SummaryCard label={text('قيد الانتظار', 'Pending')} count={loading ? '—' : summary.by_status.pending} icon={CalendarClock} tone="bg-amber-50 text-amber-800" />
-      <SummaryCard label={text('نتيجة ناجحة', 'Passed')} count={loading ? '—' : summary.by_status.pass} icon={BadgeCheck} tone="bg-emerald-50 text-emerald-700" />
-      <SummaryCard label={text('نتيجة غير ناجحة', 'Failed')} count={loading ? '—' : summary.by_status.fail} icon={FileSearch} tone="bg-rose-50 text-rose-700" />
+      <SummaryCard label={text('إجمالي السجلات', 'Total records')} count={loading ? '—' : records.length} icon={ClipboardCheck} tone="bg-sky-50 text-sky-700" />
+      <SummaryCard label={text('قيد الانتظار', 'Pending')} count={loading ? '—' : withStatus('pending')} icon={CalendarClock} tone="bg-amber-50 text-amber-800" />
+      <SummaryCard label={text('نتيجة ناجحة', 'Passed')} count={loading ? '—' : withStatus('pass')} icon={BadgeCheck} tone="bg-emerald-50 text-emerald-700" />
+      <SummaryCard label={text('نتيجة غير ناجحة', 'Failed')} count={loading ? '—' : withStatus('fail')} icon={FileSearch} tone="bg-rose-50 text-rose-700" />
     </section>
 
     {due.length > 0 && <section className="overflow-hidden rounded-2xl border border-amber-200 bg-white shadow-sm" aria-labelledby="qa-due-heading">
@@ -82,11 +90,11 @@ export default function QualityAssurancePage() {
             : <>
               <div className="hidden overflow-x-auto xl:block"><table className="w-full min-w-[900px] table-fixed text-start text-sm"><thead className="bg-slate-50 text-xs font-bold text-slate-500"><tr><th className="w-[13%] px-4 py-3">{text('رقم السجل', 'Record ID')}</th><th className="w-[23%] px-4 py-3">{text('الجهاز', 'Device')}</th><th className="w-[12%] px-4 py-3">{text('النوع', 'Type')}</th><th className="w-[13%] px-4 py-3">{text('النتيجة', 'Result')}</th><th className="w-[15%] px-4 py-3">{text('تاريخ الفحص', 'Check date')}</th><th className="w-[13%] px-4 py-3">{text('موعد المتابعة', 'Next due')}</th><th className="px-4 py-3">{text('الإجراء', 'Action')}</th></tr></thead><tbody className="divide-y divide-slate-100">{pageRecords.map((record) => {
                 const devName = displayDeviceName(record.device.name, language)
-                return <tr key={record.id} className="transition-colors hover:bg-slate-50/70"><td dir="ltr" title={record.id} className="px-4 py-3 text-start font-mono text-xs text-slate-500">{record.id.slice(0, 8).toUpperCase()}</td><td className="px-4 py-3"><p className="truncate font-bold text-slate-800" title={devName}>{devName}</p><p dir="ltr" className="mt-0.5 text-start font-mono text-[11px] text-slate-400">{record.device.device_code}</p></td><td className="px-4 py-3 text-xs text-slate-600">{getQATypeLabel(record.record_type, language)}</td><td className="px-4 py-3"><QAStatusBadge status={record.status} /></td><td className="whitespace-nowrap px-4 py-3 text-xs text-slate-600">{formatDate(record.performed_at, locale)}</td><td className="whitespace-nowrap px-4 py-3 text-xs text-slate-600">{formatDate(record.next_due_date, locale)}</td><td className="px-4 py-3"><Link to={`/quality-assurance/records/${encodeURIComponent(record.id)}`} className="inline-flex min-h-8 items-center justify-center whitespace-nowrap rounded-md border border-slate-200 px-2.5 text-xs font-bold text-[#173b50] hover:bg-slate-50">{text('عرض التفاصيل', 'View details')}</Link></td></tr>
+                return <tr key={record.id} className="transition-colors hover:bg-slate-50/70"><td dir="ltr" title={record.id} className="px-4 py-3 text-start font-mono text-xs text-slate-500">{record.id.slice(0, 8).toUpperCase()}</td><td className="px-4 py-3"><p className="truncate font-bold text-slate-800" title={devName}>{devName}</p><p dir="ltr" className="mt-0.5 text-start font-mono text-[11px] text-slate-400">{record.device.device_code}</p>{record.device.is_archived && <ArchivedBadge />}</td><td className="px-4 py-3 text-xs text-slate-600">{getQATypeLabel(record.record_type, language)}</td><td className="px-4 py-3"><QAStatusBadge status={record.status} /></td><td className="whitespace-nowrap px-4 py-3 text-xs text-slate-600">{formatDate(record.performed_at, locale)}</td><td className="whitespace-nowrap px-4 py-3 text-xs text-slate-600">{formatDate(record.next_due_date, locale)}</td><td className="px-4 py-3"><Link to={`/quality-assurance/records/${encodeURIComponent(record.id)}`} className="inline-flex min-h-8 items-center justify-center whitespace-nowrap rounded-md border border-slate-200 px-2.5 text-xs font-bold text-[#173b50] hover:bg-slate-50">{text('عرض التفاصيل', 'View details')}</Link></td></tr>
               })}</tbody></table></div>
               <ul className="space-y-3 p-3 xl:hidden">{pageRecords.map((record) => {
                 const devName = displayDeviceName(record.device.name, language)
-                return <li key={record.id} className="rounded-xl border border-slate-200 p-4"><div className="flex flex-wrap items-start justify-between gap-3"><div className="min-w-0"><p dir="ltr" title={record.id} className="text-start font-mono text-[11px] text-slate-400">{record.id.slice(0, 8).toUpperCase()}</p><p className="mt-1 break-words text-sm font-bold text-slate-800">{devName}</p><p dir="ltr" className="mt-0.5 text-start font-mono text-[11px] text-slate-500">{record.device.device_code}</p></div><QAStatusBadge status={record.status} /></div><dl className="mt-3 grid grid-cols-2 gap-3 text-xs"><div><dt className="text-slate-400">{text('نوع السجل', 'Record type')}</dt><dd className="mt-1 text-slate-700">{getQATypeLabel(record.record_type, language)}</dd></div><div><dt className="text-slate-400">{text('تاريخ الفحص', 'Check date')}</dt><dd className="mt-1 text-slate-700">{formatDate(record.performed_at, locale)}</dd></div><div><dt className="text-slate-400">{text('موعد المتابعة', 'Next due')}</dt><dd className="mt-1 text-slate-700">{formatDate(record.next_due_date, locale)}</dd></div></dl><Link to={`/quality-assurance/records/${encodeURIComponent(record.id)}`} className="mt-3 inline-flex min-h-9 w-full items-center justify-center rounded-lg border border-slate-200 px-3 text-xs font-bold text-[#173b50]">{text('عرض التفاصيل', 'View details')}</Link></li>
+                return <li key={record.id} className="rounded-xl border border-slate-200 p-4"><div className="flex flex-wrap items-start justify-between gap-3"><div className="min-w-0"><p dir="ltr" title={record.id} className="text-start font-mono text-[11px] text-slate-400">{record.id.slice(0, 8).toUpperCase()}</p><p className="mt-1 break-words text-sm font-bold text-slate-800">{devName}</p><p dir="ltr" className="mt-0.5 text-start font-mono text-[11px] text-slate-500">{record.device.device_code}</p>{record.device.is_archived && <ArchivedBadge />}</div><QAStatusBadge status={record.status} /></div><dl className="mt-3 grid grid-cols-2 gap-3 text-xs"><div><dt className="text-slate-400">{text('نوع السجل', 'Record type')}</dt><dd className="mt-1 text-slate-700">{getQATypeLabel(record.record_type, language)}</dd></div><div><dt className="text-slate-400">{text('تاريخ الفحص', 'Check date')}</dt><dd className="mt-1 text-slate-700">{formatDate(record.performed_at, locale)}</dd></div><div><dt className="text-slate-400">{text('موعد المتابعة', 'Next due')}</dt><dd className="mt-1 text-slate-700">{formatDate(record.next_due_date, locale)}</dd></div></dl><Link to={`/quality-assurance/records/${encodeURIComponent(record.id)}`} className="mt-3 inline-flex min-h-9 w-full items-center justify-center rounded-lg border border-slate-200 px-3 text-xs font-bold text-[#173b50]">{text('عرض التفاصيل', 'View details')}</Link></li>
               })}</ul>
               <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 px-4 py-3 text-xs text-slate-500"><span>{text(`الصفحة ${page} من ${pageCount}`, `Page ${page} of ${pageCount}`)}</span><div className="flex gap-2"><button type="button" disabled={page <= 1} onClick={() => setPage((value) => Math.max(1, value - 1))} className="h-9 rounded-lg border border-slate-200 px-3 font-bold text-slate-700 disabled:opacity-70">{text('السابق', 'Previous')}</button><button type="button" disabled={page >= pageCount} onClick={() => setPage((value) => Math.min(pageCount, value + 1))} className="h-9 rounded-lg border border-slate-200 px-3 font-bold text-slate-700 disabled:opacity-70">{text('التالي', 'Next')}</button></div></div>
             </>}

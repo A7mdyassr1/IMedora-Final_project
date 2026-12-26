@@ -59,6 +59,7 @@ import {
   OPEN_TICKET_STATUSES,
   formatMaintenanceTypeLabel,
 } from '../utils/statusLabels'
+import { onLiveDevices } from '../utils/liveDevices'
 import { fetchAllPages } from './apiClient'
 import { deviceService } from './device.service'
 import { inventoryService } from './inventory.service'
@@ -454,8 +455,11 @@ export class AnalyticsAggregator implements AnalyticsService {
       (device) => !selectedDepartmentId || device.department_id === selectedDepartmentId,
     )
 
+    // A ticket does not say whether its device is archived: the devices in use are the ones listed above.
+    const liveDeviceIds = new Set(hospitalDevices.map((device) => device.id))
     const hospitalTickets = rawTickets.filter(
       (ticket) =>
+        liveDeviceIds.has(ticket.device.id) &&
         ticket.hospital_id === caller.hospital_id &&
         !ticket.is_deleted &&
         (!selectedDepartmentId || ticket.device.department_id === selectedDepartmentId) &&
@@ -472,10 +476,9 @@ export class AnalyticsAggregator implements AnalyticsService {
         isInDateRange(schedule.next_due_date, dateFrom, dateTo),
     )
 
-    const maintenanceRecords = rawMaintRecords.filter(
+    const maintenanceRecords = onLiveDevices(rawMaintRecords).filter(
       (record) =>
         record.hospital_id === caller.hospital_id &&
-        !record.device.is_archived &&
         (!selectedDepartmentId || record.device.department_id === selectedDepartmentId) &&
         isInDateRange(record.performed_at, dateFrom, dateTo),
     )
@@ -486,18 +489,16 @@ export class AnalyticsAggregator implements AnalyticsService {
         item.hospital_id === caller.hospital_id,
     )
 
-    const riskAssessments = rawRiskAssessments.filter(
+    const riskAssessments = onLiveDevices(rawRiskAssessments).filter(
       (assessment) =>
         assessment.hospital_id === caller.hospital_id &&
-        !assessment.device.is_archived &&
         (!selectedDepartmentId || assessment.device.department_id === selectedDepartmentId) &&
         isInDateRange(assessment.assessed_at, dateFrom, dateTo),
     )
 
-    const qaRecords = rawQARecords.filter(
+    const qaRecords = onLiveDevices(rawQARecords).filter(
       (record) =>
         record.hospital_id === caller.hospital_id &&
-        !record.device.is_archived &&
         (!selectedDepartmentId || record.device.department_id === selectedDepartmentId) &&
         isInDateRange(record.performed_at, dateFrom, dateTo),
     )

@@ -80,6 +80,7 @@ class TokenClaims:
     scope: Optional[str] = None  # None = a normal (full) token; READ_ONLY_SCOPE = the AI data token
     jti: Optional[str] = None
     cid: Optional[str] = None
+    expires_at: Optional[float] = None  # seconds since the epoch
 
     @property
     def read_only(self) -> bool:
@@ -104,7 +105,8 @@ def create_access_token(user_id: uuid.UUID, password_hash: Optional[str] = None)
     s = get_settings()
     now = datetime.now(timezone.utc)
     exp = now + timedelta(minutes=s.access_token_expire_minutes)
-    claims = {"sub": str(user_id), "iat": now, "exp": exp}
+    # `sid` makes every sign-in a token of its own: signing one out never ends another of the same second.
+    claims = {"sub": str(user_id), "iat": now, "exp": exp, "sid": uuid.uuid4().hex}
     if password_hash is not None:
         claims[STAMP_CLAIM] = password_stamp(password_hash)
     token = jwt.encode(claims, s.jwt_secret_key.get_secret_value(), algorithm=s.jwt_algorithm)
@@ -164,7 +166,7 @@ def decode_token(token: str) -> TokenClaims:
         else:
             raise ValueError("unknown token scope")
         return TokenClaims(user_id=uuid.UUID(payload["sub"]), password_stamp=stamp if isinstance(stamp, str) else None,
-                           scope=scope, jti=jti, cid=cid)
+                           scope=scope, jti=jti, cid=cid, expires_at=float(payload["exp"]))
     except (jwt.PyJWTError, ValueError, KeyError, TypeError, AttributeError):
         raise UnauthorizedError("Invalid or expired token.")
 

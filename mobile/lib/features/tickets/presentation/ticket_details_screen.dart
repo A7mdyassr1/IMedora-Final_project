@@ -21,6 +21,7 @@ import 'ticket_badges.dart';
 import 'tickets_controller.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../l10n/l10n.dart';
+import '../../../l10n/ticket_timeline.dart';
 
 /// Ticket details with the actions the signed-in user may take
 /// ([TicketActions], approved prompt §6.2). The server still decides: every
@@ -913,7 +914,8 @@ class _UpdateRow extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 2),
-                  Text(update.message, style: theme.textTheme.bodyMedium),
+                  Text(ticketTimelineText(context, update),
+                      style: theme.textTheme.bodyMedium),
                   const SizedBox(height: 2),
                   Text(
                     formatDateTime(update.at),

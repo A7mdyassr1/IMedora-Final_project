@@ -384,6 +384,8 @@ class ChatbotAgent:
         if clinical_question(question):  # patient care is never answered, whatever the model or the documents say
             return self._fixed_turn(CLINICAL_REFUSAL_AR if arabic_question else CLINICAL_REFUSAL)
         route = self._document_route(question)
+        if not route and lookups.contract_question(question):  # no lookup exists: the model would say "not found"
+            return self._fixed_turn(lookups.CONTRACTS_NOT_READ_AR if arabic_question else lookups.CONTRACTS_NOT_READ)
         wanted = lookups.ticket_question(question) if any(map(self.registry.has, lookups.TICKET_TOOLS)) else None
         records = None if route or wanted or cause_question(question) else lookups.records_question(question)
         if records and not (any(map(self.registry.has, records)) and records.isdisjoint(offered)):
@@ -403,6 +405,7 @@ class ChatbotAgent:
             else:
                 executed = self._gather(question, device_id, history, system, boundary, session, catalogue, initial=routed)
             executed += self._ticket_lookup(wanted, one_device, executed, offered, session)
+            executed += self._device_count(question, executed, offered, session)
             # "What causes this alarm on NKH-001, and does it have tickets?": both halves are known data, see _both_parts
             if wanted == lookups.OPEN_TICKETS and not route and cause_question(question) \
                     and self._tickets_of_named_device(question, executed) is not None:
@@ -728,7 +731,7 @@ class ChatbotAgent:
         if isinstance(code, str) and code.strip().lower() in PLACEHOLDER_IDS:
             return []  # the model had no device: there is no code to look up or to report
         if not self._is_device_code(code) or not self.registry.has(call.tool):
-            return [_Executed(call, session.execute(call.tool, call.arguments))]
+            return [_Executed(call, self._with_known_code(code, session.execute(call.tool, call.arguments), executed))]
         code = code.strip()
         find = ToolCall(tool="search_devices", arguments={"query": code, "limit": lookups.DEVICE_SEARCH_LIMIT})
         search = next((e for e in executed if self._call_key(e.call) == self._call_key(find)), None)
@@ -744,6 +747,18 @@ class ChatbotAgent:
             return made  # already looked up by its id
         result = lookups.with_device_code(session.execute(resolved.tool, resolved.arguments), device_id, found)
         return made + [_Executed(resolved, result)]
+
+    @staticmethod
+    def _with_known_code(device_id: Any, result: ToolResult, executed: Sequence[_Executed]) -> ToolResult:
+        """A lookup by the id that an earlier device search of this request returned: its records get the code that search
+        recorded for the id, exactly as when the model passes the code itself. Otherwise the fact check cannot tell that
+        records without a code belong to the device the reply names."""
+        for e in executed:
+            if e.call.tool == "search_devices" and e.result.success and any(
+                    isinstance(i, dict) and i.get("device_id") == device_id and i.get("device_code")
+                    for i in (e.result.data or {}).get("items") or []):
+                return lookups.with_device_code(result, device_id, e.result)
+        return result
 
     def _is_device_code(self, value: Any) -> bool:
         """Well formed, but not an id of this data source (only the source knows what its ids look like)."""
@@ -770,6 +785,16 @@ class ChatbotAgent:
         call = ToolCall(tool=wanted)
         if self._call_key(call) in {self._call_key(e.call) for e in executed}:
             return []  # it was made, and failed
+        return [_Executed(call, session.execute(call.tool, call.arguments))]
+
+    @staticmethod
+    def _device_count(question: str, executed: Sequence[_Executed], offered: Iterable[str],
+                      session: ToolSession) -> List[_Executed]:
+        """The device count "How many devices do we have?" needs, when the model looked nothing up that has data."""
+        if lookups.DEVICE_COUNT not in offered or not lookups.device_count_question(question) \
+                or any(has_data(e.result) or e.call.tool == lookups.DEVICE_COUNT for e in executed):
+            return []
+        call = ToolCall(tool=lookups.DEVICE_COUNT)
         return [_Executed(call, session.execute(call.tool, call.arguments))]
 
     def _no_answer_possible(self, question: str, wanted: Optional[str], executed: Sequence[_Executed],

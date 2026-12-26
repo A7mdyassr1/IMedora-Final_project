@@ -10,6 +10,13 @@ Two record lookups that are decided in code, not by the model.
    about ticket records, so that the lookup is made even when the model does not choose it. `denies_tickets` recognises a
    reply that says there are none, in English and Arabic: the fact check (ai/grounding/) reads English only.
 
+3. The number of devices. A small model sometimes makes no lookup for "How many devices do we have?" and then says that
+   the number is not available. `device_count_question` recognises that question, so that the count is always looked up.
+
+4. Maintenance contracts. The assistant has no contract lookup for any role. Asked about one, the model wrote "No contract
+   named ... was found", which is not what happened: `contract_question` recognises the question, and a fixed message
+   says that contracts cannot be looked up. It does not say whether the contract exists, and holds no price.
+
 This module only decides and words the fixed messages; every lookup goes through the ToolSession (permission, scope,
 validation, logging). The patterns are conservative wording checks, not language understanding.
 """
@@ -172,6 +179,61 @@ _EN_DEVICE_RECORD = re.compile(r"\b(?:maintenance|serviced?|calibrat\w+|warranty
 _AR_DEVICE_RECORD = re.compile(_ar("صيانه|صيانات|معايره|ضمان|حاله|موقع|مكان", suffix=""))
 
 
+# "How many devices do we have?": the whole question, so that a narrower one ("how many ventilators", "how many devices are
+# under maintenance") is left to the planner.
+DEVICE_COUNT = "get_device_status_distribution"
+_EN_DEVICES = r"(?:registered\s+)?(?:medical\s+)?(?:devices|equipment)"
+_EN_HERE = (r"(?:\s+(?:do we have|do i have|have we got|we have|are there|there are|is there|in total|in all|altogether|"
+            r"(?:are\s+)?(?:registered|recorded)|(?:are\s+)?(?:in|at) (?:the |our |this )?(?:hospital|system|imedora|inventory)))*")
+_EN_DEVICE_COUNT = re.compile(
+    rf"(?:^|[.!?,]\s*|\b(?:tell me|show me|know|please)\s+)(?:what(?:['’]s|\s+is)\s+)?(?:the\s+)?(?:how many|(?:total\s+)?(?:number|count) of)"
+    rf"\s+(?:all\s+|the\s+|our\s+|total\s+)*{_EN_DEVICES}{_EN_HERE}\s*[?.!]*\s*$")
+_AR_HERE = (r"(?:\s+(?:لدينا|عندنا|لدي|هناك|يوجد|توجد|الموجوده|المسجله|المتوفره|الكلي|الاجمالي|كلها|"
+            r"(?:في|ب)\s*(?:ال)?(?:مستشفي|نظام|منشاه)))*")
+_AR_DEVICE_COUNT = re.compile(
+    rf"^\s*(?:(?:ما|ماهو|هو|هل)\s+)*(?:كم(?:\s+(?:هو\s+)?(?:ال)?عدد)?|(?:ال)?(?:اجمالي\s+|مجموع\s+)?عدد)\s+(?:كل\s+|جميع\s+)?"
+    rf"(?:ال)?(?:اجهزه|جهازا?|معدات)(?:\s+(?:ال)?طبي(?:ه|ا)?)?{_AR_HERE}\s*[?؟.!]*\s*$")
+
+
+def device_count_question(question: str) -> bool:
+    """Asks how many devices there are in all."""
+    return _EN_DEVICE_COUNT.search(question.casefold()) is not None \
+        or _AR_DEVICE_COUNT.search(normalise_arabic(question)) is not None
+
+
+CONTRACTS_NOT_READ = (
+    "I can't look up maintenance contracts, so I can't say whether a contract exists or what it contains. Please check the "
+    "Contracts page in IMedora or ask the biomedical engineering team.")
+CONTRACTS_NOT_READ_AR = (
+    "لا يمكنني البحث في عقود الصيانة، لذلك لا أستطيع تأكيد وجود عقد أو ما يتضمنه. "
+    "يرجى مراجعة صفحة العقود في IMedora أو الرجوع إلى فريق الهندسة الطبية.")
+_CODE = r"[\"'“«]?(?=[\w/-]*\d)[a-z0-9]+(?:[-/][a-z0-9]+)+"
+_EN_CONTRACT = re.compile(r"\bcontracts?\b")
+_EN_THAT_CONTRACT = re.compile(rf"\bcontracts?\s+(?:(?:number|no\.?|code|named|called|is)\s+|#\s*)?{_CODE}|{_CODE}[\"'”»]?\s+contract\b"
+                               rf"|{_CODE}.{{0,30}}\bunder\b.{{0,20}}\bcontract\b")
+_EN_OUR_CONTRACTS = re.compile(
+    r"\b(?:our|we have|do we|have we|how many|number of|list|show|which|any|active|current|signed|expired|expiring|"
+    r"(?:the|this|that)\s+(?:\w+\s+){0,2}contracts?)\b")
+_EN_ANY_CONTRACT = re.compile(r"\b(?:an?|types? of|kinds? of|every|each)\s+(?:\w+\s+){0,3}contracts?\b")
+_AR_CONTRACT = re.compile(r"(?<!\w)[وفبلك]{0,2}(?:ال)?(?:عقد|عقود|عقدا|عقودنا|عقدنا)(?!\w)")
+_AR_THAT_CONTRACT = re.compile(rf"(?:ال)?عقد\s+(?:(?:رقم|ذي\s+الرقم|المسمي)\s+)?{_CODE}", re.I)
+_AR_OUR_CONTRACTS = re.compile(r"(?<!\w)[وفبل]?(?:كم|عدد|لدينا|عندنا|هل|اعرض|قائمه|اذكر|متي|عقودنا|عقدنا)(?!\w)"
+                               r"|(?:قيمه|سعر|تكلفه|مبلغ|تاريخ|شركه|حاله|مده)\s+(?:انتهاء\s+|بدايه\s+|نهايه\s+)?(?:هذا\s+)?(?:ال)?عقد|ساري|منتهي")
+
+
+def contract_question(question: str) -> bool:
+    """About the hospital's own maintenance contracts, not about contracts in general ("What is a service contract?")."""
+    text = question.casefold()
+    if _EN_CONTRACT.search(text):
+        return _EN_THAT_CONTRACT.search(text) is not None or (
+            _EN_OUR_CONTRACTS.search(text) is not None and not _EN_ANY_CONTRACT.search(text) and not _EN_HOW_TO.search(text))
+    text = normalise_arabic(question)
+    if _AR_CONTRACT.search(text):
+        return _AR_THAT_CONTRACT.search(text) is not None or (
+            _AR_OUR_CONTRACTS.search(text) is not None and not _AR_HOW_TO.search(text))
+    return False
+
+
 def records_question(question: str) -> Optional[frozenset]:
     """The kind of records a question asks for (a key of RECORDS_NOT_PERMITTED), or None. Tickets: ticket_question."""
     english, arabic = question.casefold(), normalise_arabic(question)
@@ -179,6 +241,8 @@ def records_question(question: str) -> Optional[frozenset]:
         return None
     if (_EN_STOCK.search(english) and _EN_RECORDS.search(english)) or (_AR_STOCK.search(arabic) and _AR_RECORDS.search(arabic)):
         return STOCK_TOOLS
+    if device_count_question(question):
+        return DEVICE_RECORD_TOOLS
     if _DEVICE_CODE.search(question) and (_EN_DEVICE_RECORD.search(english) or _AR_DEVICE_RECORD.search(arabic)):
         return DEVICE_RECORD_TOOLS
     return None

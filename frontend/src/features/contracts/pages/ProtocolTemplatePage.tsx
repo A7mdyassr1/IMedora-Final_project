@@ -17,7 +17,7 @@ export default function ProtocolTemplatePage() {
   const { language, text } = useLanguage()
   const allowed = Boolean(user && canManage(user.role))
   const { data, error } = useLoad(allowed ? 'template' : null, contractService.template)
-  if (!allowed) return <NoAccess />
+  if (!allowed) return <NoAccess managersOnly />
   return (
     <main dir={getLanguageDirection(language)} className="mx-auto min-h-full w-full max-w-[1000px] space-y-5 pb-24 text-slate-800">
       <PageHeader section={text('عقود الصيانة', 'Maintenance contracts')} current={text('قالب البروتوكول', 'Protocol template')} title={text('قالب بروتوكول الصيانة', 'Maintenance protocol template')} description={text('تبدأ كل مسودة بهذه البنود، ويمكن تغييرها داخل المسودة.', 'Every draft starts with these clauses. They can be changed inside the draft.')} />

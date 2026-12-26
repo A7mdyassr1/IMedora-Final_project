@@ -32,8 +32,8 @@ export default function SuggestedQuestionsPanel({
       </h2>
       <p className="mt-2 max-w-xl text-sm leading-6 text-slate-500">
         {text(
-          'اطرح سؤالًا عامًا عن الأجهزة الطبية وصيانتها أو عن الأدلة المرجعية. لا يقرأ المساعد حاليًا سجلات المستشفى.',
-          'Ask a general question about medical devices and their maintenance, or about the reference manuals. The assistant does not currently read hospital records.',
+          'اسأل عن الأجهزة الطبية وصيانتها أو عن الأدلة المرجعية. يمكن للمساعد أيضًا الإجابة من سجلات المستشفى التي يحق لحسابك الاطلاع عليها، عندما يكون هذا الوصول مفعّلًا.',
+          'Ask about medical devices and their maintenance, or about the reference manuals. The assistant can also answer from the hospital records your account may read, when that access is switched on.',
         )}
       </p>
 

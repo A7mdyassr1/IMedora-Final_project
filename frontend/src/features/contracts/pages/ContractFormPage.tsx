@@ -30,7 +30,7 @@ export default function ContractFormPage() {
   const { language, text } = useLanguage()
   const allowed = Boolean(user && canManage(user.role))
   const contract = useLoad(allowed && contractId ? contractId : null, () => contractService.get(contractId!))
-  if (!allowed) return <NoAccess />
+  if (!allowed) return <NoAccess managersOnly />
   const title = contractId ? text('تعديل مسودة العقد', 'Edit draft contract') : text('عقد صيانة جديد', 'New maintenance contract')
   return (
     <main dir={getLanguageDirection(language)} className="mx-auto min-h-full w-full max-w-[1000px] space-y-5 pb-24 text-slate-800">

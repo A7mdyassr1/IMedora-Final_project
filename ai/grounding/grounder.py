@@ -18,7 +18,7 @@ from typing import Any, Callable, Iterable, List, Optional, Sequence, Tuple
 
 from ai.grounding.evidence import EvidenceCollector, ExecutedCall, conflicts_from_issues
 from ai.grounding.extraction import extract_all
-from ai.grounding.models import ClaimCheck, ClaimStatus, EvidenceKind, GroundingResult
+from ai.grounding.models import AtomKind, ClaimCheck, ClaimStatus, EvidenceKind, GroundingResult
 from ai.grounding.verification import Verifier, _safe
 
 logger = logging.getLogger("imedora.ai.grounding")
@@ -140,21 +140,24 @@ def whole_reply_checks(result: GroundingResult, message: str) -> None:
     """D7 (AI-10.1) - checks that need the whole reply, not one sentence:
     1. a conflict is "reported" when the reply states every conflicting value anywhere (not only in one sentence);
     2. the reply contradicts itself: the same record and the same field given different values in different
-       sentences - unless that is a conflict between sources being reported."""
+       sentences - unless that is a conflict between sources being reported, or a list of separate maintenance visits."""
     for check in result.checks(ClaimStatus.CONFLICTING):
         if check.reason in ("EVIDENCE_CONFLICT", "DOCUMENT_CONFLICT") and check.conflict_values:
             if all(_stated(message, value) for value in check.conflict_values):
                 check.reason, check.flagged = "CONFLICT_REPORTED", False
 
     seen: dict = {}
+    one_visit = any(ONE_VISIT.search(line) for line in message.splitlines() if line.rstrip().endswith(":"))
     for claim in result.claims:
         for check in list(claim.checks):
             if not (check.subject and check.field_kind):
                 continue
             key = (check.subject, check.field_kind)
             value = tuple(sorted(check.value)) if isinstance(check.value, list) else str(check.value).lower()
-            earlier = seen.setdefault(key, (value, check))
+            earlier = seen.setdefault(key, (value, check, claim.text))
             if earlier[0] == value or ClaimStatus.CONFLICTING in (check.status, earlier[1].status):
+                continue
+            if not one_visit and _separate_visits(earlier[1], earlier[2], check, claim.text):
                 continue
             first = earlier[1]
             claim.checks.append(ClaimCheck(
@@ -163,6 +166,23 @@ def whole_reply_checks(result: GroundingResult, message: str) -> None:
                 explanation=(f"the reply gives two different values for the {check.field_kind} of "
                              f"{_safe(check.subject, 40)}: “{_safe(first.text, 40)}” and “{_safe(check.text, 40)}”")))
             claim.status = ClaimStatus.CONTRADICTED
+
+
+# Words that name ONE visit: two dates for "the last maintenance" are a contradiction, whatever the records hold.
+ONE_VISIT = re.compile(r"\b(?:last|latest|most recent|newest|previous|next|first|earliest|only|final)\b", re.I)
+
+
+def _separate_visits(a: ClaimCheck, a_text: str, b: ClaimCheck, b_text: str) -> bool:
+    """Two dates that are two entries of a maintenance history, not two values of one fact: each was found, as the date of
+    that kind, only in maintenance records that do not have the other date. A device has many visits."""
+    def visits(check: ClaimCheck) -> set:
+        ids = {r.record_id if r.record_type == "maintenance_record" else None for r in check.refs}
+        found = check.atom == AtomKind.DATE and check.status == ClaimStatus.SUPPORTED and None not in ids
+        return ids if found else set()
+
+    first, second = visits(a), visits(b)
+    return bool(first and second) and first.isdisjoint(second) \
+        and not (ONE_VISIT.search(a_text) or ONE_VISIT.search(b_text))
 
 
 def _stated(message: str, value: str) -> bool:

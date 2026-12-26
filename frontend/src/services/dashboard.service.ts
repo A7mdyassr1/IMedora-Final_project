@@ -14,6 +14,7 @@ import type { RiskCallerContext, RiskSummary } from '../types/risk.types'
 import type { PaginatedTicketResponse, Ticket, TicketCallerContext } from '../types/ticket.types'
 import { getLocalDateString, toLocalDateKey } from '../features/maintenance/dashboard/utils/maintenanceDate'
 import { lookup, unknownText } from '../utils/lookup'
+import { firstOnLiveDevices } from '../utils/liveDevices'
 import { canReadMaintenance } from '../utils/maintenancePermissions'
 import {
   OPEN_TICKET_STATUSES,
@@ -96,7 +97,7 @@ export function createDashboardService(
         role: caller.role,
       }
 
-      const [rawDevices, rawTickets, rawSchedules, recentRecordsPage, riskSummary] =
+      const [rawDevices, rawTickets, rawSchedules, recentRecords, riskSummary] =
         await Promise.all([
           fetchAllPages<DeviceResponse>((page, page_size) =>
             deps.listDevices({
@@ -122,16 +123,12 @@ export function createDashboardService(
               )
             : Promise.resolve<MaintenanceScheduleResponse[]>([]),
           isStaff
-            ? deps.listRecords(
-                { page: 1, page_size: 5, hospital_id: caller.hospital_id, sort: 'performed_at', order: 'desc' },
-                maintCaller,
-              )
-            : Promise.resolve<Page<MaintenanceRecordResponse>>({
-                items: [],
-                total: 0,
-                page: 1,
-                page_size: 5,
-              }),
+            ? firstOnLiveDevices((page, page_size) =>
+                deps.listRecords(
+                  { page, page_size, hospital_id: caller.hospital_id, sort: 'performed_at', order: 'desc' },
+                  maintCaller,
+                ), 5)
+            : Promise.resolve<MaintenanceRecordResponse[]>([]),
           isStaff
             ? deps.getRiskSummary(caller.hospital_id, false, maintCaller)
             : Promise.resolve<RiskSummary>({
@@ -149,8 +146,11 @@ export function createDashboardService(
           !device.is_archived,
       )
 
+      // Department users see their own tickets, which may be on a device outside their department's list.
+      const liveDeviceIds = new Set(hospitalDevices.map((device) => device.id))
       const hospitalTickets = rawTickets.filter(
-        (ticket) => ticket.hospital_id === caller.hospital_id && !ticket.is_deleted,
+        (ticket) => ticket.hospital_id === caller.hospital_id && !ticket.is_deleted
+          && (!isStaff || liveDeviceIds.has(ticket.device.id)),
       )
 
       const pendingMaintenance = rawSchedules.filter(
@@ -171,7 +171,7 @@ export function createDashboardService(
           openTickets: hospitalTickets.filter((t) => OPEN_TICKET_STATUSES.has(t.status)).length,
           criticalRisks: riskSummary.by_level.critical,
         },
-        recentMaintenance: recentRecordsPage.items.map((record) => ({
+        recentMaintenance: recentRecords.map((record) => ({
           id: record.id,
           deviceName: record.device.name,
           deviceCode: record.device.device_code,

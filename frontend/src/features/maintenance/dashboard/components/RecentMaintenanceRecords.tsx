@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { ClipboardList } from 'lucide-react'
 
 import { useAuth } from '../../../auth/context/AuthContext'
+import { firstOnLiveDevices } from '../../../../utils/liveDevices'
 import { maintenanceService } from '../../../../services/maintenance.service'
 import type {
   MaintenanceCallerContext,
@@ -55,18 +56,13 @@ function RecentMaintenanceRecords({ reloadKey, onRetry }: RecentMaintenanceRecor
           role: user!.role,
         }
 
-        const result = await maintenanceService.listRecords(
-          {
-            page: 1,
-            page_size: 5,
-            sort: 'performed_at',
-            order: 'desc',
-          },
+        const records = await firstOnLiveDevices((page, page_size) => maintenanceService.listRecords(
+          { page, page_size, sort: 'performed_at', order: 'desc' },
           caller,
-        )
+        ), 5)
 
         if (isMounted) {
-          setRecordResult({ key: requestKey, records: result.items, error: null })
+          setRecordResult({ key: requestKey, records, error: null })
         }
       } catch (err) {
         if (isMounted) {

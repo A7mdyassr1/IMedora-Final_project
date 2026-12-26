@@ -64,3 +64,20 @@ Limits:
 - "Contact Us" in the footer goes to the footer itself, as in the original: there are no contact details yet.
 - Cairo and Inter come from Google Fonts, as in the rest of the application: a slow connection to it delays the first view of any page.
 - Checked in a desktop browser at phone width, not on a real phone.
+
+## Confirmed issues of 2026-12-26
+
+Branch `fix/confirmed-issues`, created from `7cc1423`. No migration and no change to roles, permissions or the assistant's data access.
+
+| Part | Notes |
+|---|---|
+| Assistant | The device count is always looked up; the maintenance history of a device is no longer withheld because it lists several visits; questions about a specific contract get a fixed answer: the assistant cannot look contracts up |
+| Archived devices | Figures cover devices in use. Quality assurance and Maintenance records have an "Include archived devices" switch, and archived rows are labelled |
+| Texts | The assistant's introduction, who may open the contract form and template pages, and the ticket history in Arabic (web and mobile) |
+| Sign-out | `POST /auth/logout` ends the sign-in on the server; the web app calls it |
+
+Limits:
+
+- Sign-outs are kept in the server's memory: a restart of the backend forgets them, and the backend must run with one worker.
+- The mobile app does not call `POST /auth/logout` yet.
+- The maintenance records report (PDF, Excel) and the Tickets page still include archived devices.

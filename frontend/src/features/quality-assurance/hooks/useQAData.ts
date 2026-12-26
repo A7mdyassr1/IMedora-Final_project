@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useAuth } from '../../auth/context/AuthContext'
 import { qualityAssuranceService } from '../../../services/qualityAssurance.service'
 import { subscribeDomainEvents } from '../../../services/domainEvents'
-import type { QACallerContext, QADueItem, QARecord, QASummary } from '../../../types/qualityAssurance.types'
+import type { QACallerContext, QADueItem, QARecord } from '../../../types/qualityAssurance.types'
 import { useLanguage } from '../../../locales/languageStore'
 
 export function useQACaller() {
@@ -25,17 +25,8 @@ export function useQACaller() {
 interface QADataState {
   key: string
   records: QARecord[]
-  summary: QASummary
   due: QADueItem[]
   hasError: boolean
-}
-
-const emptySummary: QASummary = {
-  total: 0,
-  by_status: { pending: 0, pass: 0, fail: 0 },
-  by_type: { inspection: 0, calibration: 0, compliance: 0 },
-  hospital_id: null,
-  include_archived: false,
 }
 
 export function useQAData() {
@@ -65,7 +56,7 @@ useEffect(() => {
         activeCaller,
       )
 
-      const [remainingPages, summary, duePage] = await Promise.all([
+      const [remainingPages, duePage] = await Promise.all([
         Promise.all(
           Array.from(
             { length: Math.ceil(firstPage.total / pageSize) - 1 },
@@ -76,7 +67,6 @@ useEffect(() => {
               ),
           ),
         ),
-        qualityAssuranceService.getSummary(null, false, activeCaller),
         qualityAssuranceService.listDue(
           { page: 1, page_size: pageSize },
           activeCaller,
@@ -90,13 +80,12 @@ useEffect(() => {
             ...firstPage.items,
             ...remainingPages.flatMap((page) => page.items),
           ],
-          summary,
           due: duePage.items,
           hasError: false,
         })
       }
       } catch {
-        if (active) setState({ key: requestKey, records: [], summary: emptySummary, due: [], hasError: true })
+        if (active) setState({ key: requestKey, records: [], due: [], hasError: true })
       }
     }
     void load()
@@ -106,7 +95,6 @@ useEffect(() => {
   const matches = state?.key === requestKey
   return {
     records: matches ? state.records : [],
-    summary: matches ? state.summary : emptySummary,
     due: matches ? state.due : [],
     loading: Boolean(caller && canRead) && !matches,
     error: matches && state.hasError ? text('تعذر تحميل سجلات ضمان الجودة ضمن نطاق صلاحيتك.', 'Could not load quality assurance records within your scope.') : null,

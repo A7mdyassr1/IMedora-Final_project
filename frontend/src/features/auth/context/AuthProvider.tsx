@@ -49,8 +49,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(current)
   }, [])
 
-  // The API has no logout endpoint or refresh token: signing out discards the token.
   const logout = useCallback(() => {
+    authService.logout() // the server stops accepting this token
     clearSession()
     setSessionExpired(false)
     setSignedOut(true)

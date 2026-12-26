@@ -394,9 +394,38 @@ export function displayInventoryStatus(status: InventoryStockStatus, language: L
   return unknownValue(status, 'stock status', language)
 }
 
+/** The backend's status and priority labels ("In Progress") name the codes the translations use ("in_progress"). */
+const labelCode = (label: string) => label.toLowerCase().replaceAll(' ', '_')
+const assigneeAr = (name: string) => name === 'a staff member' ? 'أحد الموظفين' : displayDemoPersonName(name, 'ar')
+
+/** The sentences of backend/app/services/ticket_timeline.py in Arabic. What staff wrote is kept as they wrote it. */
+function timelineMessageAr(message: string, kind?: TicketTimelineKind): string | null {
+  let match: RegExpMatchArray | null
+  switch (kind) {
+    case 'deleted': return message === 'Ticket deleted.' ? 'تم حذف البلاغ.' : null
+    case 'status_changed':
+      match = message.match(/^Status changed to (.+)\.$/)
+      return match && `تم تغيير حالة البلاغ إلى «${displayTicketStatus(labelCode(match[1]), 'ar')}».`
+    case 'priority_changed':
+      match = message.match(/^Priority changed (?:from (.+) )?to (.+)\.$/)
+      return match && `تم تغيير الأولوية ${match[1] ? `من «${displayTicketPriority(labelCode(match[1]), 'ar')}» ` : ''}إلى «${displayTicketPriority(labelCode(match[2]), 'ar')}».`
+    case 'assigned':
+      match = message.match(/^Assigned to (.+)\.$/)
+      return match && `تم إسناد البلاغ إلى ${assigneeAr(match[1])}.`
+    case 'unassigned':
+      match = message.match(/^(.+) unassigned\.$/)
+      return match && match[1] !== 'Ticket' ? `تم إلغاء إسناد البلاغ إلى ${assigneeAr(match[1])}.` : null
+    case 'work_performed':
+      match = message.match(/^Work performed: ([\s\S]*)$/)
+      return match && `العمل المنفذ: ${displayDemoMaintenanceText(match[1], 'ar')}`
+    default: return null
+  }
+}
+
 export function displayTicketTimelineMessage(message: string, language: Language, kind?: TicketTimelineKind): string {
-  void kind
   if (language === 'ar') {
+    const translated = timelineMessageAr(message, kind)
+    if (translated) return translated
     if (message === 'Ticket created.') return 'تم إنشاء البلاغ.'
     if (message === 'Ticket assigned.') return 'تم إسناد البلاغ إلى الفريق المختص.'
     if (message === 'Ticket unassigned.') return 'تم إلغاء إسناد البلاغ.'

@@ -1,7 +1,8 @@
 from fastapi import APIRouter, BackgroundTasks, Depends, File, Request, Response, UploadFile
+from fastapi.security import HTTPAuthorizationCredentials
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_current_user
+from app.api.deps import bearer_scheme, get_current_user
 from app.core.config import get_settings
 from app.core.database import get_db
 from app.models.user import User
@@ -50,6 +51,19 @@ def login(body: LoginRequest, db: Session = Depends(get_db)):
 def forgot_password(body: ForgotPasswordRequest, background: BackgroundTasks):
     background.add_task(process_password_reset_request, body.identifier)
     return ForgotPasswordResponse()
+
+
+@router.post(
+    "/logout", status_code=204, summary="Sign out",
+    description="The access token of this request stops working at once; other sign-ins of the same user are not "
+                "affected. Kept in the server's memory: after a restart of the backend, a token that was signed out "
+                "before works again until it expires (ACCESS_TOKEN_EXPIRE_MINUTES) or the password changes. "
+                "`401` when the token was already invalid: the client is signed out either way.",
+)
+def logout(user: User = Depends(get_current_user), credentials: HTTPAuthorizationCredentials = Depends(bearer_scheme),
+           db: Session = Depends(get_db)):
+    AuthService(db).logout(user, credentials.credentials)
+    return Response(status_code=204)
 
 
 @router.get("/me", response_model=CurrentUserResponse, summary="Current user",

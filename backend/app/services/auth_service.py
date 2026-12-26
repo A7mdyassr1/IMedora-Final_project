@@ -8,6 +8,7 @@ from app.core.database import get_session_factory
 from app.core.db_errors import log_stack, log_summary
 from app.core.demo_login import login_email
 from app.core.exceptions import BadRequestError, UnauthorizedError
+from app.core.revoked_tokens import get_revoked_tokens
 from app.core.security import (
     TokenClaims, create_access_token, decode_token, dummy_hash, hash_password, stamp_matches, verify_password,
 )
@@ -88,10 +89,13 @@ class AuthService:
 
     def authenticate(self, token: str) -> Tuple[User, TokenClaims]:
         """Every authenticated request: valid signature and expiry, the user still exists, the
-        account is usable (user, organization, hospital active) and the password is unchanged
+        account is usable (user, organization, hospital active), the token was not signed out and the password is unchanged
         since the token was issued (password stamp). Any failure is the same 401. Also returns the
         claims, so the caller can apply the read-only rule of the AI token (Decision 7)."""
         claims = decode_token(token)
+        if token in get_revoked_tokens():
+            logger.info("Token rejected (signed out) user_id=%s", claims.user_id)
+            raise UnauthorizedError(_BAD_TOKEN)
         # Re-read on every request so deactivation / role changes take effect immediately.
         user = self.users.get_by_id(claims.user_id)
         if user is None:
@@ -103,6 +107,11 @@ class AuthService:
             logger.info("Token rejected (%s) user_id=%s", reason, user.id)
             raise UnauthorizedError(_BAD_TOKEN)
         return user, claims
+
+    def logout(self, user: User, token: str) -> None:
+        """Ends THIS sign-in only: the token is refused from now on (app/core/revoked_tokens.py)."""
+        get_revoked_tokens().add(token, decode_token(token).expires_at)
+        logger.info("User signed out user_id=%s", user.id)
 
     def change_password(self, user: User, current_password: str, new_password: str) -> None:
         if not verify_password(current_password, user.password_hash):

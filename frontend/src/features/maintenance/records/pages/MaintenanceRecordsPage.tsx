@@ -4,6 +4,8 @@ import { Plus } from 'lucide-react'
 import { ApiError } from '../../../../services/apiClient'
 import { apiErrorText } from '../../../../locales/apiErrors'
 import type { Language } from '../../../../locales/translations'
+import { IncludeArchivedSwitch } from '../../../../components/ui/ArchivedDevices'
+import { onLiveDevices } from '../../../../utils/liveDevices'
 import PageHeader from '../../../../components/layout/PageHeader'
 import ReportButton from '../../../../components/ui/ReportButton'
 import { useAuth } from '../../../auth/context/AuthContext'
@@ -93,7 +95,9 @@ function MaintenanceRecordsPage() {
     reorder_threshold: item.reorder_threshold,
   })), [inventoryItems])
 
-  const [records, setRecords] = useState<MaintenanceRecordResponse[]>([])
+  const [allRecords, setRecords] = useState<MaintenanceRecordResponse[]>([])
+  const [includeArchived, setIncludeArchived] = useState(false)
+  const records = useMemo(() => includeArchived ? allRecords : onLiveDevices(allRecords), [allRecords, includeArchived])
   const [devices, setDevices] = useState<DeviceResponse[]>([])
   const [schedules, setSchedules] = useState<MaintenanceScheduleResponse[]>([])
   const [types, setTypes] = useState<MaintenanceTypeResponse[]>([])
@@ -333,6 +337,11 @@ function MaintenanceRecordsPage() {
 
       {successMessage && <p role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800">{successMessage}</p>}
 
+      <IncludeArchivedSwitch
+        checked={includeArchived}
+        onChange={(checked) => { setIncludeArchived(checked); updateFilters({ ...filters, deviceId: '', performerId: '' }) }}
+        note={includeArchived ? undefined : text('تقرير أعمال الصيانة يشمل الأجهزة المؤرشفة أيضًا.', 'The maintenance records report also covers archived devices.')}
+      />
       <MaintenanceRecordFilters value={filters} devices={filterDevices} types={types} records={records} onChange={updateFilters} onReset={resetFilters} />
       <MaintenanceRecordTable
         records={pageRecords}

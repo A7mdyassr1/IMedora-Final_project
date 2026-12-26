@@ -1,4 +1,5 @@
 import LoadingState from '../../../../components/ui/loading-state'
+import { ArchivedBadge } from '../../../../components/ui/ArchivedDevices'
 import { ChevronLeft, ChevronRight, Eye, Wrench } from 'lucide-react'
 
 import type { MaintenanceRecordResponse } from '../../../../types/maintenance.types'
@@ -81,7 +82,7 @@ function MaintenanceRecordTable({ records, totalRecords, totalPages, page, pageS
                   const workText = displayDemoMaintenanceText(record.description, language)
                   return (
                     <tr key={record.id} className="transition-colors hover:bg-[#e8f8f6]/50">
-                      <td className="px-4 py-3"><p className="font-semibold text-slate-800">{displayDeviceName(record.device.name, language)}</p><p dir="ltr" className="mt-0.5 text-end text-xs text-slate-400">{record.device.device_code}</p></td>
+                      <td className="px-4 py-3"><p className="font-semibold text-slate-800">{displayDeviceName(record.device.name, language)}</p><p dir="ltr" className="mt-0.5 text-end text-xs text-slate-400">{record.device.device_code}</p>{record.device.is_archived && <ArchivedBadge />}</td>
                       <td className="px-4 py-3 text-sm text-slate-700">{displayMaintenanceType(record.maintenance_type.name, language)}</td>
                       <td className="px-4 py-3 text-sm text-slate-700">{displayDemoPersonName(record.performed_by.name, language)}</td>
                       <td className="px-4 py-3 text-sm text-slate-600">{formatDate(record.performed_at)}</td>

@@ -31,8 +31,10 @@ export function DaysRemaining({ days }: { days: number | null }) {
   return <span className={days <= 30 ? 'font-bold text-amber-800' : ''}>{days === 0 ? text('ينتهي اليوم', 'Ends today') : text(`${formatNumber(days, language)} يوم`, `${days} days`)}</span>
 }
 
-/** Department users have no access to contracts: said plainly instead of an error. */
-export function NoAccess() {
+/** Said plainly instead of an error. `managersOnly`: technicians read contracts, but this page only managers can open. */
+export function NoAccess({ managersOnly = false }: { managersOnly?: boolean }) {
   const { language, text } = useLanguage()
-  return <main dir={getLanguageDirection(language)} className="rounded-xl border border-amber-200 bg-amber-50 p-5 text-sm text-amber-900">{text('عقود الصيانة وشركاتها متاحة للفنيين والمهندسين ومسؤولي النظام فقط.', 'Maintenance contracts and companies are available to technicians, engineers and administrators only.')}</main>
+  return <main dir={getLanguageDirection(language)} className="rounded-xl border border-amber-200 bg-amber-50 p-5 text-sm text-amber-900">{managersOnly
+    ? text('هذه الصفحة متاحة لمهندسي الأجهزة الطبية ومسؤولي النظام فقط.', 'This page is available to biomedical engineers and administrators only.')
+    : text('عقود الصيانة وشركاتها متاحة للفنيين والمهندسين ومسؤولي النظام فقط.', 'Maintenance contracts and companies are available to technicians, engineers and administrators only.')}</main>
 }
