@@ -56,7 +56,7 @@ from ai.agents.chatbot import lookups
 from ai.agents.chatbot.prompt_budget import HISTORY_SHARE, MIN_RESULT_TOKENS, allocate, bound_payload, dumps
 from ai.agents.chatbot.routing import (
     CLINICAL_REFUSAL, CLINICAL_REFUSAL_AR, cause_question, claims_document_silence, clinical_question, concept_question,
-    document_intent, english_terms,
+    definition_question, document_intent, english_terms,
     fault_question, normalise_arabic, search_query,
 )
 from ai.agents.chatbot.wording import has_foreign_script, tidy, without_foreign_script
@@ -234,6 +234,13 @@ def without_internal_ids(data: Any, keep: str = "") -> Any:
         return {k: without_internal_ids(v, keep) for k, v in data.items()
                 if not (k.endswith("_id") and isinstance(v, str) and _UUID.fullmatch(v) and v.lower() not in keep.lower())}
     return [without_internal_ids(v, keep) for v in data] if isinstance(data, list) else data
+
+
+# In place of "TOOL RESULTS: none - no tool was called." for a question about the meaning of a general term: a small model
+# read that as "the information is missing" and answered "A maintenance contract is not available in the current records."
+GENERAL_TERM = ("TOOL RESULTS: none are needed. The user asks for the meaning of a general term, not for hospital records. Explain "
+                "it in one to three plain sentences from general knowledge. Do not mention records, results, IMedora data, "
+                "documents or standards, and do not say that anything is unavailable.")
 
 
 def has_data(result: ToolResult) -> bool:
@@ -1102,6 +1109,10 @@ class ChatbotAgent:
     def _answer_prompt(self, question: str, device_id: Optional[str], history: Sequence[ChatMessage], boundary: str,
                        system: str, issues: Sequence[ResponseIssue], executed: Sequence[_Executed]) -> str:
         answer, checks = load_prompt("chatbot", "answer"), self._data_checks_block(issues)
+        # "What is a maintenance contract?": no lookup can answer it, so none is reported as empty (GENERAL_TERM).
+        general = not any(e.routed or has_data(e.result) for e in executed) and definition_question(question)
+        if general:
+            executed = []
         headings = ""
         if any(e.routed and e.call.tool == "get_device_knowledge" for e in executed):
             answer += "\n\n" + load_prompt("chatbot", "troubleshooting")
@@ -1112,7 +1123,7 @@ class ChatbotAgent:
 
         def build(history_tokens: int, results: str, ask: str = question) -> str:
             return "\n\n".join([answer, self._context_block(ask, device_id, history, boundary, history_tokens),
-                                 checks, results or self._results_block([], boundary)]) + language
+                                 checks, results or (GENERAL_TERM if general else self._results_block([], boundary))]) + language
 
         return self._fit(build, history, executed, boundary, system, for_planner=False, question=question,
                          measure=lambda p: self.budget.measure(p + SHORTER_REPLY_INSTRUCTION, system))

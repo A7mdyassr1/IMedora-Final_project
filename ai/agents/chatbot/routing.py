@@ -192,6 +192,39 @@ def concept_question(question: str) -> bool:
     return bool(_CONCEPT.search(text)) and not (_EN_RECORDS.search(text) or _AR_RECORDS.search(text))
 
 
+# "What is a maintenance contract?": the meaning of a general term is asked for. Only the whole question counts, and nothing
+# that points at this hospital's own data ("our stock", "the risk level", "overdue devices", a code or a number).
+_EN_TERM = r"[a-z][a-z' -]{2,50}?"
+_EN_DEFINITION = re.compile(
+    rf"^(?:hi,?\s+|hello,?\s+|please\s+|(?:can|could) you (?:please )?(?:tell me )?)*(?:"
+    rf"what(?:['’]s| is| are)\s+(?:meant by\s+)?(?:an?\s+)?{_EN_TERM}|what (?:does|do)\s+(?:an?\s+)?{_EN_TERM}\s+means?"
+    rf"|(?:what(?:['’]s| is)\s+)?the (?:meaning|definition|purpose) of\s+(?:an?\s+)?{_EN_TERM}"
+    rf"|(?:what(?:['’]s| is)|explain)\s+the difference between\s+{_EN_TERM}"
+    rf"|(?:define|explain|describe)\s+(?:what\s+)?(?:an?\s+)?{_EN_TERM}(?:\s+(?:is|are|means?))?)\s*(?:please\s*)?[?.!]*$")
+_EN_OWN_DATA = re.compile(
+    r"\b(?:my|this|that|these|those|its?|us|we|(?<!can )(?<!could )you|your|here|there|imedora|wrong|happening|next|available|missing|new|left|open|"
+    r"closed|pending|overdue|current|active|archived|broken|assigned|expir\w+|costs?|prices?|worth|results?|records?|reports?|today|"
+    r"tomorrow|yesterday|week|month|year)\b|\b(?:what(?:['’]s| is| are)|explain|describe|of|between|and)\s+the\s+"
+    r"(?!meaning of|definition of|purpose of|difference between)")
+_AR_DEFINITION = re.compile(
+    r"^(?:من فضلك\s+|لو سمحت\s+)?(?:ما\s*(?:هو|هي)\s+(?:المقصود\s+)?|ما\s+(?:معني|تعريف|المقصود|مفهوم)\s+|ما\s+الفرق\s+بين\s+|"
+    r"(?:ما\s+)?(?:معني|تعريف|الفرق\s+بين)\s+|(?:اشرح|وضح|عرف)\s+(?:لي\s+)?|ما\s+(?=(?:ال)?(?:صيانه|معايره|فحص|عقد)(?!\w)))"
+    r"[^\d\W][^\dA-Za-z]{2,60}$")
+_AR_OWN_DATA = re.compile(
+    r"(?<!\w)[وفبلك]{0,2}(?:ال)?(?:هذا|هذه|تلك|ذلك|قادم|تالي|اخير|سابق|مستحق|متاخر|حالي|مفتوح|مغلق|معلق|متاح|متوفر|معطل|مؤرشف|مسجل|"
+    r"مجدول|جديد|منتهي|ساري|نشط|نتيجه|نتائج|سعر|تكلفه|قيمه|تقرير|تقارير|تاريخ|اليوم|غدا|امس|اسبوع|شهر|سنه)(?:ه|ين|ون|ات)?(?!\w)|"
+    r"\w+(?:نا|كم)\s*[؟?.!]*$")
+
+
+def definition_question(question: str) -> bool:
+    """The meaning of a general term is asked for ("What is calibration?", "ما هو عقد الصيانة؟"), not a record of this
+    hospital and not a document. It decides no lookup: only what the model is told when there was nothing to look up."""
+    text, arabic = question.strip().casefold(), normalise_arabic(question.strip())
+    return bool(_EN_DEFINITION.search(text) and not (_EN_RECORDS.search(text) or _EN_OWN_DATA.search(text))
+                or _AR_DEFINITION.search(arabic) and not (_AR_RECORDS.search(arabic) or _AR_OWN_DATA.search(arabic))) \
+        and document_intent(question) is None
+
+
 def fault_question(question: str) -> bool:
     """A general "what causes / what do I check" question, not one about this hospital's records."""
     text, arabic = question.casefold(), normalise_arabic(question)
