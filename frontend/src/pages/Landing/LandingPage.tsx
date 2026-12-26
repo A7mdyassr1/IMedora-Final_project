@@ -19,6 +19,7 @@ import Reveal from "./components/Reveal";
 import AboutSection from "./components/AboutSection";
 import FeaturesSection from "./components/FeaturesSection";
 import FAQSection from "./components/FAQSection";
+import ContactSection from "./components/ContactSection";
 import Footer from "./components/Footer";
 import { useLanguage } from "../../locales/languageStore";
 import type { Language } from "../../locales/translations";
@@ -49,6 +50,7 @@ export default function LandingPage() {
         { label: "إمكانيات النظام", href: "#features" },
         { label: "كيف تستفيد من IMedora؟", href: "#features" },
         { label: "الأسئلة الشائعة", href: "#faq" },
+        { label: "تواصل معنا", href: "#contact" },
       ]
     : [
         { label: "Home", href: "#home" },
@@ -56,6 +58,7 @@ export default function LandingPage() {
         { label: "Features", href: "#features" },
         { label: "Why IMedora?", href: "#features" },
         { label: "FAQ", href: "#faq" },
+        { label: "Contact Us", href: "#contact" },
       ];
 
   const navigate = (href: string) => {
@@ -251,6 +254,7 @@ export default function LandingPage() {
       <AboutSection language={language} />
       <FeaturesSection language={language} />
       <FAQSection language={language} />
+      <ContactSection language={language} />
       <Footer language={language} />
 
       <footer className="demo-footer">

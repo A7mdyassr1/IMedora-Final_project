@@ -2330,3 +2330,180 @@ html:has(.imedora-landing) body { background: #f9fcfd; }
   color: var(--brand-blue);
   background: #fff;
 }
+
+/* =========================================================
+   Contact Us (components/ContactSection.tsx)
+========================================================= */
+.imedora-landing .im-contact {
+  position: relative;
+  padding: 76px 24px 88px;
+  background:
+    radial-gradient(ellipse at 8% 20%, rgba(91, 214, 196, .1), transparent 34%),
+    radial-gradient(ellipse at 94% 80%, rgba(199, 125, 145, .08), transparent 32%),
+    #f7fbfc;
+}
+.imedora-landing .im-contact h2,
+.imedora-landing .im-contact h3,
+.imedora-landing .im-contact p,
+.imedora-landing .im-contact ul { margin: 0; padding: 0; }
+.imedora-landing .im-contact-container { width: 100%; max-width: 1180px; margin-inline: auto; }
+.imedora-landing .im-contact-heading { max-width: 640px; margin: 0 auto 38px; text-align: center; }
+.imedora-landing .im-contact-eyebrow {
+  display: inline-block;
+  padding: 7px 13px;
+  color: #a04a65;
+  font-size: 12px;
+  font-weight: 800;
+  background: var(--brand-pink-soft);
+  border: 1px solid rgba(199, 125, 145, .24);
+  border-radius: 100px;
+}
+.imedora-landing .im-contact .im-contact-heading h2 {
+  margin: 16px 0 10px;
+  font-size: clamp(26px, 3.4vw, 38px);
+  font-weight: 800;
+  line-height: 1.35;
+}
+.imedora-landing .im-contact-heading p { color: #566b76; font-size: 15px; line-height: 1.8; }
+.imedora-landing .im-contact .im-contact-heading .im-contact-demo { margin-top: 6px; color: #a04a65; font-size: 13px; font-weight: 700; }
+
+.imedora-landing .im-contact-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 24px;
+}
+.imedora-landing .im-contact-cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  list-style: none;
+}
+.imedora-landing .im-contact-card,
+.imedora-landing .im-contact-map,
+.imedora-landing .im-contact-form {
+  background: rgba(255, 255, 255, .92);
+  border: 1px solid rgba(28, 65, 57, .1);
+  border-radius: var(--radius-md);
+  box-shadow: 0 10px 30px rgba(28, 73, 94, .05);
+}
+.imedora-landing .im-contact-card { display: flex; gap: 12px; padding: 18px 16px; }
+.imedora-landing .im-contact-icon {
+  display: grid;
+  flex: 0 0 42px;
+  height: 42px;
+  color: var(--brand-hover);
+  background: var(--brand-soft);
+  border-radius: var(--radius-sm);
+  place-items: center;
+}
+.imedora-landing .im-contact-card-body { display: grid; flex: 1; align-content: start; justify-items: start; min-width: 0; gap: 5px; }
+.imedora-landing .im-contact-card h3 { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 14px; font-weight: 800; }
+.imedora-landing .im-contact-card p,
+.imedora-landing .im-contact-link { font-size: 13.5px; line-height: 1.8; overflow-wrap: anywhere; }
+.imedora-landing .im-contact-card small { color: #566b76; font-size: 12px; line-height: 1.6; }
+.imedora-landing .im-contact-badge {
+  padding: 1px 8px;
+  color: #a04a65;
+  font-size: 11px;
+  font-weight: 700;
+  background: var(--brand-pink-soft);
+  border-radius: 100px;
+}
+.imedora-landing .im-contact .im-contact-link { color: var(--brand-hover); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+.imedora-landing .im-contact .im-contact-link:hover { color: var(--brand-blue); }
+.imedora-landing .im-contact .im-contact-off,
+.imedora-landing .im-contact .im-contact-chip {
+  padding: 5px 12px;
+  color: #566b76;
+  font-size: 12px;
+  font-weight: 700;
+  background: #f0f4f5;
+  border: 1px dashed #b6c5cb;
+  border-radius: 100px;
+}
+.imedora-landing .im-contact .im-contact-off { cursor: not-allowed; }
+.imedora-landing .im-contact .im-contact-chip { color: var(--brand-hover); background: #fff; border-style: solid; }
+
+.imedora-landing .im-contact-map { margin-top: 14px; overflow: hidden; }
+.imedora-landing .im-contact-map svg[role="img"] { display: block; width: 100%; height: 190px; }
+.imedora-landing .im-contact-map-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; padding: 12px 16px; gap: 6px 14px; }
+.imedora-landing .im-contact-map-bar > span { color: #566b76; font-size: 12px; }
+.imedora-landing .im-contact-map-bar .im-contact-link { display: inline-flex; align-items: center; gap: 6px; }
+.imedora-landing .im-contact-social { display: flex; flex-wrap: wrap; align-items: center; margin-top: 18px; gap: 8px 10px; }
+.imedora-landing .im-contact-social h3 { margin-inline-end: 4px; font-size: 14px; font-weight: 800; }
+
+.imedora-landing .im-contact-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 26px 24px; gap: 16px; }
+.imedora-landing .im-contact-form > * { grid-column: 1 / -1; min-width: 0; }
+.imedora-landing .im-contact-form > .im-contact-field-name { grid-column: 1; }
+.imedora-landing .im-contact-form > .im-contact-field-email { grid-column: 2; }
+.imedora-landing .im-contact-form > div:empty { display: none; }
+.imedora-landing .im-contact-form h3 { font-size: 20px; font-weight: 800; }
+.imedora-landing .im-contact .im-contact-notice,
+.imedora-landing .im-contact .im-contact-result {
+  display: flex;
+  align-items: flex-start;
+  padding: 10px 13px;
+  font-size: 13px;
+  line-height: 1.7;
+  border: 1px solid;
+  border-radius: var(--radius-sm);
+  gap: 9px;
+}
+.imedora-landing .im-contact .im-contact-notice { color: #8a3f57; background: #fcf4f6; border-color: rgba(199, 125, 145, .35); }
+.imedora-landing .im-contact-notice svg,
+.imedora-landing .im-contact-result svg { flex: 0 0 auto; margin-top: 3px; }
+.imedora-landing .im-contact .is-success { color: #0b5f4e; background: #eaf8f4; border-color: rgba(20, 153, 120, .4); }
+.imedora-landing .im-contact .is-error { color: #a32626; background: #fdf1f1; border-color: rgba(190, 50, 50, .4); }
+.imedora-landing .im-contact-hint { color: #566b76; font-size: 12.5px; }
+.imedora-landing .im-contact-field { display: grid; align-content: start; gap: 6px; }
+.imedora-landing .im-contact-field label { font-size: 13px; font-weight: 700; }
+.imedora-landing .im-contact-field input,
+.imedora-landing .im-contact-field textarea {
+  width: 100%;
+  min-height: 46px;
+  padding: 10px 13px;
+  color: var(--text);
+  font-family: inherit;
+  font-size: 16px; /* smaller text makes iPhones zoom into the field */
+  background: #fff;
+  border: 1px solid #8fa3ac;
+  border-radius: var(--radius-sm);
+}
+.imedora-landing .im-contact-field textarea { min-height: 130px; line-height: 1.7; resize: vertical; }
+.imedora-landing .lang-ar .im-contact-field input[type="email"] { text-align: right; }
+.imedora-landing .im-contact-field [aria-invalid="true"] { border-color: #b83232; }
+.imedora-landing .im-contact .im-contact-error { display: flex; align-items: center; color: #a32626; font-size: 12.5px; font-weight: 600; gap: 6px; }
+.imedora-landing .im-contact-error svg { flex: 0 0 auto; }
+.imedora-landing .im-contact :is(a, input, textarea, button):focus-visible { outline: 3px solid var(--brand-hover); outline-offset: 2px; }
+.imedora-landing .im-contact .im-contact-submit { width: 100%; min-height: 50px; color: #fff; background: var(--brand-hover); }
+.imedora-landing .im-contact .im-contact-submit[aria-disabled="true"] { cursor: progress; opacity: .75; transform: none; }
+.imedora-landing .im-contact-spinner { animation: im-contact-spin 900ms linear infinite; }
+@keyframes im-contact-spin { to { transform: rotate(360deg); } }
+.imedora-landing .im-contact-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+@media (max-width: 960px) {
+  .imedora-landing .im-contact-grid { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 560px) {
+  .imedora-landing .im-contact { padding: 56px 16px 64px; }
+  .imedora-landing .im-contact-cards { grid-template-columns: minmax(0, 1fr); }
+  .imedora-landing .im-contact-form { padding: 22px 16px; }
+  .imedora-landing .im-contact-form > .im-contact-field-name,
+  .imedora-landing .im-contact-form > .im-contact-field-email { grid-column: 1 / -1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .imedora-landing .im-contact-spinner { animation: none; }
+}
+
+/* The menu has six links since "Contact Us": before it folds (820px) they do not fit beside Login in Arabic. Two of them
+   open the same section, so the second of those waits until there is room. */
+@media (min-width: 821px) and (max-width: 1240px) {
+  .imedora-landing .nav-links > .nav-link[href="#features"] + .nav-link[href="#features"] { display: none; }
+}
+/* Just before the menu folds, the Arabic links and Login need up to 90px more (most with the fallback font). The logo's
+   box is twice as wide as the logo, its empty half on the outer side in Arabic: that half moves into the margin. */
+@media (min-width: 821px) and (max-width: 940px) {
+  .imedora-landing .lang-ar .navbar { gap: 12px; }
+  .imedora-landing .lang-ar .brand { margin-right: -104px; }
+}

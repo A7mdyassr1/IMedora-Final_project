@@ -7,7 +7,7 @@ export default function Footer({ language }: { language: Language }) {
   const ar = language === "ar";
 
   return (
-    <footer className="im-footer" id="contact" dir={ar ? "rtl" : "ltr"}>
+    <footer className="im-footer" dir={ar ? "rtl" : "ltr"}>
       <div className="im-footer-container">
 
         <div className="im-footer-main">

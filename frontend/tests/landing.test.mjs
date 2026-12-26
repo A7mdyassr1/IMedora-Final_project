@@ -70,8 +70,11 @@ test('both Login links open /login, there is no Sign Up, and every section link 
     const html = await render('/', { language })
     assert.equal(count(html, 'href="/login"'), 2)
     assert.doesNotMatch(html, /sign ?up|إنشاء حساب|register/i)
-    for (const [, href] of html.matchAll(/<a[^>]* href="([^"]*)"/g)) {
-      if (href !== '/login') assert.ok(href.startsWith('#') && html.includes(`id="${href.slice(1)}"`), href)
+    const { contactConfig } = await loader.load('/src/pages/Landing/contact.config.ts')
+    const outside = [contactConfig.mapUrl, `mailto:${contactConfig.email}`] // the only links that leave the page
+    for (const [, address] of html.matchAll(/<a[^>]* href="([^"]*)"/g)) {
+      const href = address.replaceAll('&amp;', '&')
+      if (href !== '/login' && !outside.includes(href)) assert.ok(href.startsWith('#') && html.includes(`id="${href.slice(1)}"`), href)
     }
   }
 })
