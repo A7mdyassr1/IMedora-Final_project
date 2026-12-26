@@ -26,6 +26,8 @@ class ApiAiAssistantService implements AiAssistantService {
       '/ai/chat',
       body: {
         'question': request.question.trim(),
+        // This app shows the one notice itself (AiReply.notice).
+        'structured_notice': true,
         if (request.deviceId != null) 'device_id': request.deviceId,
         'history': historyToApi(request.history),
       },
@@ -58,6 +60,7 @@ List<Map<String, String>> historyToApi(List<ChatMessage> history) {
 
 AiReply aiReplyFromJson(Map<String, dynamic> j) {
   final verification = j['verification'];
+  final outcome = verification is Map ? verification['outcome'] : null;
   return AiReply(
     text: j['text'] as String? ?? '',
     followUps: [
@@ -66,7 +69,29 @@ AiReply aiReplyFromJson(Map<String, dynamic> j) {
     ],
     source: AiSource.fromApi(j['source_type'] as String?),
     dataAvailable: j['data_available'] as bool? ?? true,
-    needsReview: verification is Map &&
-        verification['outcome'] == 'REVIEW_REQUIRED',
+    // No (or an unknown) status is never a verified answer.
+    needsReview: outcome != 'PASS' && outcome != 'BLOCK',
+    checked: verification is Map && verification['checked'] == true,
+    reasonCode: verification is Map
+        ? verification['reason_code'] as String?
+        : null,
+    details: [
+      for (final d in (j['details'] as List? ?? const []))
+        if (d is String) d,
+    ],
+    answerType: j['answer_type'] as String?,
+    references: [
+      for (final r in (j['references'] as List? ?? const []))
+        if (r is Map && r['name'] is String)
+          AiReference(
+            kind: r['kind'] as String? ?? 'document',
+            name: r['name'] as String,
+            pages: [
+              for (final p in (r['pages'] as List? ?? const []))
+                if (p is int) p,
+            ],
+          ),
+    ],
+    blocked: outcome == 'BLOCK',
   );
 }

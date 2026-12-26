@@ -3,3 +3,41 @@ __pycache__/
 *.pyc
 .venv/
 *.egg-info/
+# Uploaded attachments (backend STORAGE_DIR default): private files, never committed
+/storage/
+
+# Key material (AI-11.2): the AI deployment key directory and private keys are never committed.
+# Public keys elsewhere are not ignored. (deploy/ai/.env is already covered by the .env rule above.)
+deploy/ai/keys/
+deploy/backend/keys/
+# Deployment secrets (docker compose `secrets:`: JWT secret, database URL / password) are never committed.
+deploy/secrets/
+# The AI embedding model cache mounted into the ai container (Hugging Face layout).
+deploy/ai/models/
+*.key
+*private*.pem
+*.p12
+*.pfx
+
+# AI-10.1 cross-lingual evaluation: evaluation artifacts, private review data (judge alias-to-person rosters,
+# filled judgments) and model caches / weights never enter Git. Approved synthetic fixtures under
+# ai/evaluation/xling/fixtures/ are not matched. Tracked files are unaffected by ignore rules.
+/evaluation-artifacts/
+/evaluation-private/
+/imedora-model-cache/
+**/models--*/
+*.safetensors
+*.onnx
+*.gguf
+*.ckpt
+*.pt
+*.pth
+pytorch_model*.bin
+*roster*.csv
+*roster*.json
+*roster*.xlsx
+.env.*
+!.env.example
+.pytest_cache/
+/.claude/
+/integration_staging/

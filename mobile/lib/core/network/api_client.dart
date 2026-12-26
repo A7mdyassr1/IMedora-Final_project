@@ -88,18 +88,22 @@ class ApiClient {
     );
   }
 
+  /// [retries] overrides [maxGetRetries] for this call (0: one attempt only,
+  /// e.g. the startup session check, which must stay short).
   Future<dynamic> get(
     String path, {
     Map<String, Object?>? query,
     Duration? timeout,
     String? token,
     bool signalSessionEnd = true,
+    int? retries,
   }) =>
       _send('GET', path,
           query: query,
           timeout: timeout,
           token: token,
-          signalSessionEnd: signalSessionEnd);
+          signalSessionEnd: signalSessionEnd,
+          getRetries: retries);
 
   Future<dynamic> post(
     String path, {
@@ -162,6 +166,7 @@ class ApiClient {
     String? token,
     bool authenticated = true,
     bool signalSessionEnd = true,
+    int? getRetries,
   }) async {
     final url = uri(path, query);
     final headers = <String, String>{'Accept': 'application/json'};
@@ -171,7 +176,7 @@ class ApiClient {
     final encoded = body == null ? null : jsonEncode(body);
     final limit = timeout ?? AppConfig.requestTimeout;
 
-    final retries = method == 'GET' ? maxGetRetries : 0;
+    final retries = method == 'GET' ? (getRetries ?? maxGetRetries) : 0;
     for (var attempt = 0;; attempt++) {
       http.Response response;
       try {

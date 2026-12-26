@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:intl/intl.dart' show Bidi;
 import 'package:provider/provider.dart';
 
 import '../../devices/domain/device.dart';
 import '../../devices/domain/device_repository.dart';
+import '../data/mock_ai_assistant_service.dart';
 import '../domain/ai_assistant_service.dart';
 import '../domain/chat_message.dart';
 import 'ai_chat_controller.dart';
@@ -38,10 +40,12 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    final service = context.read<AiAssistantService>();
     _chatOrNull ??= AiChatController(
-      context.read<AiAssistantService>(),
+      service,
       deviceId: widget.deviceId,
       l10n: context.l10n,
+      demo: service is MockAiAssistantService,
     )..addListener(_scrollToBottom);
   }
 
@@ -133,11 +137,15 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
                         if (_chat.isLoading) const _TypingBubble(),
                         if (_chat.error != null)
                           _ErrorBubble(
-                            title: _chat.unavailable
+                            title: _chat.dataAccessOff
+                                ? context.l10n.aiDataAccessOffTitle
+                                : _chat.unavailable
                                 ? context.l10n.aiUnavailable
                                 : null,
                             message: context.l10n.msg(_chat.error!),
-                            onRetry: _chat.canSend ? _chat.retry : null,
+                            onRetry: _chat.canSend && !_chat.dataAccessOff
+                                ? _chat.retry
+                                : null,
                           ),
                       ],
                     ),
@@ -236,8 +244,17 @@ class _MessageBubble extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final isUser = message.role == ChatRole.user;
-    final bg = isUser ? scheme.primary : scheme.surfaceContainerHigh;
-    final fg = isUser ? scheme.onPrimary : scheme.onSurface;
+    final withheld = message.withheld;
+    final bg = isUser
+        ? scheme.primary
+        : withheld
+        ? scheme.errorContainer
+        : scheme.surfaceContainerHigh;
+    final fg = isUser
+        ? scheme.onPrimary
+        : withheld
+        ? scheme.onErrorContainer
+        : scheme.onSurface;
 
     return Semantics(
       label:
@@ -276,7 +293,13 @@ class _MessageBubble extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(message.text, style: TextStyle(color: fg)),
+                        if (withheld)
+                          Icon(Icons.block_outlined, size: 14, color: fg),
+                        Text(
+                          isolateDates(message.text),
+                          textDirection: dirOf(message.text),
+                          style: TextStyle(color: fg),
+                        ),
                         if (message.notice != null) ...[
                           const SizedBox(height: AppSpacing.sm),
                           Row(
@@ -301,6 +324,8 @@ class _MessageBubble extends StatelessWidget {
                             ],
                           ),
                         ],
+                        if (message.details.isNotEmpty)
+                          _AnswerDetails(message.details),
                       ],
                     ),
                   ),
@@ -521,4 +546,47 @@ class _InputBar extends StatelessWidget {
       ),
     );
   }
+}
+
+/// An answer's language may differ from the app's (an Arabic answer in the
+/// English app): lay each text out in its own direction.
+TextDirection dirOf(String t) =>
+    Bidi.detectRtlDirectionality(t) ? TextDirection.rtl : TextDirection.ltr;
+
+/// Keeps 2026-12-20 in its order inside Arabic text, which would otherwise
+/// show it as 20-12-2026.
+String isolateDates(String t) => t.replaceAllMapped(
+  RegExp(r'\b\d{4}-\d{2}-\d{2}\b'),
+  (m) => '\u2066${m[0]}\u2069',
+);
+
+/// The technical reason of the notice, closed until asked for.
+class _AnswerDetails extends StatefulWidget {
+  const _AnswerDetails(this.details);
+  final List<String> details;
+
+  @override
+  State<_AnswerDetails> createState() => _AnswerDetailsState();
+}
+
+class _AnswerDetailsState extends State<_AnswerDetails> {
+  bool _open = false;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      TextButton(
+        onPressed: () => setState(() => _open = !_open),
+        child: Text(context.l10n.aiDetails),
+      ),
+      if (_open)
+        for (final line in widget.details)
+          Text(
+            line,
+            textDirection: dirOf(line),
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+    ],
+  );
 }

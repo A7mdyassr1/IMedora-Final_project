@@ -178,6 +178,28 @@ void _checkpoint4Tests() {
       c.dispose();
     });
 
+    test('503 ai_data_access_disabled -> its own state, no retry', () async {
+      final s = _ScriptedService(
+        (_) async => throw const Failure(
+          'The assistant has no access to live hospital records.',
+          statusCode: 503,
+          code: 'ai_data_access_disabled',
+        ),
+      );
+      final c = AiChatController(s);
+      await c.ask('How many devices are active?');
+      expect(c.dataAccessOff, isTrue);
+      expect(c.unavailable, isFalse);
+      expect(c.error, contains('no access to live hospital records'));
+      await c.retry(); // nothing to retry
+      expect(s.requests.length, 1);
+      s.answer = (_) async => const AiReply(text: 'general answer');
+      await c.ask('What is calibration?'); // general questions still work
+      expect(c.dataAccessOff, isFalse);
+      expect(c.error, isNull);
+      c.dispose();
+    });
+
     test('429 pauses sending until Retry-After', () async {
       final s = _ScriptedService(
         (_) async => throw const RateLimitedFailure(
@@ -204,7 +226,11 @@ void _checkpoint4Tests() {
           source: AiSource.structuredData,
           needsReview: true,
         ),
-        const AiReply(text: 'd', source: AiSource.structuredData),
+        const AiReply(
+          text: 'd',
+          source: AiSource.structuredData,
+          checked: true,
+        ),
       ];
       var i = 0;
       final c = AiChatController(_ScriptedService((_) async => replies[i++]));
@@ -217,9 +243,9 @@ void _checkpoint4Tests() {
           .map((m) => m.notice)
           .toList();
       expect(notes[0], contains('General information'));
-      expect(notes[1], contains('not available'));
-      expect(notes[2], contains('Not verified'));
-      expect(notes[3], isNull);
+      expect(notes[1], contains('has not been verified'));
+      expect(notes[2], contains('has not been verified'));
+      expect(notes[3], contains('Verified against'));
       c.dispose();
     });
   });

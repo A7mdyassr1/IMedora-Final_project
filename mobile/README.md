@@ -16,8 +16,8 @@ The full handover (features per role, limits, tests, contract notes) is in
 ## Requirements
 
 - Flutter 3.47 or newer (Dart `^3.13.4`), Android SDK with `minSdk` 23+.
-- For the real backend: the IMedora backend running (branch
-  `feature/backend-final-jana`), reachable from the phone or emulator.
+- For the real backend: the IMedora backend of this repository running (see
+  "Run locally" in the root `README.md`), reachable from the phone or emulator.
 
 ## Run
 
@@ -25,18 +25,22 @@ The full handover (features per role, limits, tests, contract notes) is in
 cd mobile
 flutter pub get
 
-# Demo mode (default): mock data, no backend needed.
+# Real backend on the Android emulator (default; host machine = 10.0.2.2).
 flutter run
 
-# Real backend on the Android emulator (host machine = 10.0.2.2).
-flutter run --dart-define=USE_MOCK=false
+# Demo mode: mock data, no backend needed. Must be asked for explicitly,
+# and works in debug builds only.
+flutter run --dart-define=USE_MOCK=true
 
 # Real backend from a phone on the same Wi-Fi as the PC.
-flutter run --dart-define=USE_MOCK=false \
-  --dart-define=API_BASE_URL=http://192.168.1.10:8000/api/v1
+flutter run --dart-define=API_BASE_URL=http://192.168.1.10:8000/api/v1
+
+# Real backend from a phone connected by USB (first: adb reverse tcp:8000 tcp:8000).
+flutter run --dart-define=API_BASE_URL=http://127.0.0.1:8000/api/v1
 
 # Real backend, but the demo AI assistant (while /ai/chat answers 503).
-flutter run --dart-define=USE_MOCK=false --dart-define=AI_MOCK=true
+# Debug builds only.
+flutter run --dart-define=AI_MOCK=true
 ```
 
 ### Demo accounts (demo mode only)
@@ -63,15 +67,56 @@ All settings are compile-time `--dart-define` values (`lib/core/constants/app_co
 
 | Setting | Default | Meaning |
 |---|---|---|
-| `USE_MOCK` | `true` | `true`: demo data. `false`: everything goes through the REST API |
-| `API_BASE_URL` | `http://10.0.2.2:8000/api/v1` | Base URL **including `/api/v1`**. Emulator `10.0.2.2`; phone `http://<pc-ip>:8000/api/v1`; production `https://<server>/api/v1` |
-| `AI_MOCK` | `false` | `true` keeps the demo AI assistant even with `USE_MOCK=false` |
+| `USE_MOCK` | `false` | `false`: everything goes through the REST API. `true`: demo data (debug builds only) |
+| `API_BASE_URL` | `http://10.0.2.2:8000/api/v1` | Base URL **including `/api/v1`**. Emulator `10.0.2.2`; phone `http://<pc-ip>:8000/api/v1`; staging / production `https://<server>/api/v1` |
+| `AI_MOCK` | `false` | `true` keeps the demo AI assistant even with `USE_MOCK=false` (debug builds only) |
 
-- Plain `http://` is allowed in **debug builds only**
-  (`android/app/src/debug/AndroidManifest.xml`). Release builds are HTTPS only.
+- **Profile and release builds fail closed.** At startup
+  `AppConfig.problems()` is checked before anything else is created. A
+  profile or release build does not start when it has `USE_MOCK=true`,
+  `AI_MOCK=true`, no `API_BASE_URL` (the emulator default), or a
+  non-`https://` `API_BASE_URL`. It shows a "cannot start" screen that
+  lists the problems. No sign-in screen, demo account or demo data is ever
+  created.
+- In every build `API_BASE_URL` must be an absolute `http(s)://` URL. Its
+  host must be a host name or IP address, and it must have no query,
+  fragment, user name or password. An unedited `<server>` placeholder is
+  refused.
+- Plain `http://` and demo mode are for **debug builds only**. The network
+  permission for HTTP is in `android/app/src/debug/AndroidManifest.xml`.
+- **No secrets in dart-defines.** They are compiled into the app and can be
+  read from it. The app needs none: it holds no AI or provider key, and the
+  backend issues the session token at sign-in.
 - Timeouts: connect 10 s, requests 30 s, uploads 60 s, AI 90 s.
+- Startup: the first screen is drawn at once, and the stored session is
+  checked in the background. That check is one `GET /auth/me` attempt, with
+  no retries, limited to 8 s, and 10 s in all. Until it ends only a start
+  screen is shown. Then Home opens (valid session) or the sign-in screen
+  (no session; an invalid token is deleted). If the server cannot be
+  reached or is too slow, the sign-in screen offers "Try again" and the
+  token is kept.
 - The session token is kept only in `flutter_secure_storage`. Tokens,
   passwords and AI questions / answers are never logged.
+
+### Environments
+
+Each environment is one define file passed with `--dart-define-from-file`.
+The real files stay out of Git: `env/*.json` is ignored, and only the
+`env/*.example.json` templates are tracked. Those templates contain
+placeholders only.
+
+```bash
+cp env/staging.example.json env/staging.json   # then edit API_BASE_URL
+flutter build apk --release --dart-define-from-file=env/staging.json
+```
+
+| Environment | Template | Build | `API_BASE_URL` | `USE_MOCK` / `AI_MOCK` |
+|---|---|---|---|---|
+| Local development | `env/dev.example.json` | debug | `http://10.0.2.2:8000/api/v1` (emulator) or `http://<pc-ip>:8000/api/v1` | `false` (or `true` for a demo) |
+| Staging | `env/staging.example.json` | profile / release | `https://<staging-server>/api/v1` | `false` (enforced) |
+| Production | `env/production.example.json` | release | `https://<production-server>/api/v1` | `false` (enforced) |
+
+An unedited template still holds `<...>` and is refused at startup.
 
 ## Test
 
@@ -80,7 +125,7 @@ flutter analyze
 flutter test
 ```
 
-254 tests: API repositories against JSON shaped like the backend's responses
+323 tests: API repositories against JSON shaped like the backend's responses
 (`package:http/testing`), mock workflows per role, widget tests for role-based
 navigation and ticket actions, and a smoke test that opens every screen for
 every role at normal and 200 % text size and checks the accessibility
@@ -89,12 +134,13 @@ guidelines (touch targets, labels, contrast).
 ## Build
 
 ```bash
-# Android APK against a production backend (HTTPS).
-flutter build apk --release --dart-define=USE_MOCK=false \
+# Android APK against a production backend (HTTPS is required; without
+# API_BASE_URL the release app refuses to start).
+flutter build apk --release \
   --dart-define=API_BASE_URL=https://<server>/api/v1
 
 # Android App Bundle for the Play Store.
-flutter build appbundle --release --dart-define=USE_MOCK=false \
+flutter build appbundle --release \
   --dart-define=API_BASE_URL=https://<server>/api/v1
 ```
 

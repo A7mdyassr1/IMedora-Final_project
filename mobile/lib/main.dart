@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import 'app.dart';
@@ -5,6 +7,7 @@ import 'core/constants/app_config.dart';
 import 'core/network/api_client.dart';
 import 'core/storage/draft_store.dart';
 import 'core/storage/token_storage.dart';
+import 'core/widgets/config_error_app.dart';
 import 'features/ai_assistant/data/api_ai_assistant_service.dart';
 import 'features/ai_assistant/data/mock_ai_assistant_service.dart';
 import 'features/ai_assistant/domain/ai_assistant_service.dart';
@@ -40,10 +43,21 @@ import 'features/tickets/domain/ticket_workflow_repository.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
+  // ---- Fail closed: an unsafe or broken configuration never starts. ----
+  // Profile and release builds refuse demo data, the demo assistant, the
+  // emulator default URL and plain HTTP (AppConfig.problems). Nothing else
+  // is created, so no demo account or fake record can be reached.
+  final problems = AppConfig.problems();
+  if (problems.isNotEmpty) {
+    runApp(ConfigErrorApp(problems: problems));
+    return;
+  }
+
   // ---- Composition root: the ONLY place that picks Mock vs real API. ----
-  // USE_MOCK=true (default for now): demo data. USE_MOCK=false: backend at
-  // API_BASE_URL for everything (auth, devices, tickets, technical work,
-  // notifications, AI assistant). Settings stay local.
+  // USE_MOCK=false (default): backend at API_BASE_URL for everything (auth,
+  // devices, tickets, technical work, notifications, AI assistant).
+  // USE_MOCK=true (debug builds only, asked for explicitly): demo data.
+  // Settings stay local.
   final TokenStorage tokenStorage = SecureTokenStorage();
   final apiClient = ApiClient(
     baseUrl: AppConfig.apiBaseUrl,
@@ -93,7 +107,12 @@ Future<void> main() async {
     tokenStorage,
     sessionEnded: apiClient.sessionEnded,
   );
-  await authController.restoreSession();
+  // NOT awaited: the first frame shows the start screen while the stored
+  // session is checked (one request, at most
+  // AppConfig.sessionRestoreTimeout). isRestoring is already true here, so
+  // the router keeps the sign-in and signed-in screens closed until the
+  // check ends.
+  unawaited(authController.restoreSession());
   // Demo mode: new tickets are reported by whoever is signed in.
   TicketPerson signedIn() {
     final u = authController.user;

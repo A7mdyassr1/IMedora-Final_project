@@ -1,0 +1,71 @@
+/*
+ * All motion of the app. Rules:
+ *  - short (0.4 s at most) and only opacity, translate, scale: nothing moves the layout;
+ *  - entrances only, and nothing waits for them: a click works from the first frame;
+ *  - fill mode `backwards`, never `forwards`: a transform that stays on a page would become the containing block of the
+ *    `position: fixed` dialogs inside it;
+ *  - no motion at all with "reduce motion" (last block).
+ * A page animates because its root element is new in `.dashboard-content`; nothing is remounted for the animation.
+ */
+:root {
+  --motion-fast: 0.14s;
+  --motion-base: 0.22s;
+  --motion-slow: 0.36s;
+  --ease-enter: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes motion-fade { from { opacity: 0; } }
+@keyframes motion-rise { from { opacity: 0; translate: 0 8px; } }
+@keyframes motion-drop { from { opacity: 0; translate: 0 -6px; } }
+@keyframes motion-dialog { from { opacity: 0; translate: 0 12px; scale: 0.98; } }
+@keyframes motion-shimmer { to { background-position-x: -200%; } }
+@keyframes motion-breathe { 50% { opacity: 0.55; } }
+
+/* Opening the app: sign-in card, then the shell (once, when it is mounted). */
+.login-card { animation: motion-rise var(--motion-slow) var(--ease-enter) backwards; }
+.login-form-content { animation: motion-fade var(--motion-slow) ease-out 0.08s backwards; }
+.app-sidebar { animation: motion-fade var(--motion-slow) ease-out backwards; }
+.dashboard-header { animation: motion-drop var(--motion-slow) var(--ease-enter) backwards; }
+
+/* Pages. */
+.dashboard-content > :not(.fixed) { animation: motion-rise var(--motion-base) var(--ease-enter) backwards; }
+.motion-stagger > * { animation: motion-rise var(--motion-slow) var(--ease-enter) backwards; }
+.motion-stagger > :nth-child(2) { animation-delay: 0.04s; }
+.motion-stagger > :nth-child(3) { animation-delay: 0.08s; }
+.motion-stagger > :nth-child(n + 4) { animation-delay: 0.12s; }
+
+/* Dialogs and their overlays, menus and panels. */
+.modal-overlay,
+.sidebar-overlay,
+.fixed.inset-0:has(> [role="dialog"]) { animation: motion-fade var(--motion-fast) ease-out backwards; }
+[role="dialog"][aria-modal="true"] { animation: motion-dialog var(--motion-base) var(--ease-enter) backwards; }
+[role="menu"],
+.notification-panel { animation: motion-drop var(--motion-fast) var(--ease-enter) backwards; }
+
+/* Loading placeholders. They appear after a moment, so a fast answer shows no flicker. */
+.loading-state { animation: motion-fade var(--motion-base) ease-out 0.12s backwards; }
+.skeleton {
+  border-radius: 8px;
+  background: linear-gradient(100deg, var(--skeleton) 40%, var(--skeleton-shine) 50%, var(--skeleton) 60%) 100% 0 / 200% 100%;
+  animation: motion-shimmer 1.6s linear infinite;
+}
+.app-loader img { animation: motion-breathe 1.8s ease-in-out infinite; }
+
+/* Interactive elements. In the base layer, so the classes of a component win. */
+@layer base {
+  :where(button, a, input, select, textarea, [role="button"], tbody tr) {
+    transition: color var(--motion-fast), background-color var(--motion-fast), border-color var(--motion-fast),
+      box-shadow var(--motion-fast), opacity var(--motion-fast), scale var(--motion-fast), translate var(--motion-fast);
+  }
+  :where(button:active:not(:disabled)) { scale: 0.98; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    transition: none !important;
+    animation: none !important;
+  }
+}

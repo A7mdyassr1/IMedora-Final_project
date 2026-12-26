@@ -1,0 +1,22 @@
+/* The robot of the smart assistant. Blinking scales the eyes, looking around moves them: two properties, no conflict. */
+.assistant-robot { overflow: visible; flex-shrink: 0; }
+.assistant-robot :is(.robot-body, .robot-eyes, .robot-light) { transform-box: view-box; }
+.assistant-robot .robot-body { transform-origin: 24px 40px; transition: transform 0.28s ease; }
+.assistant-robot .robot-eyes { transform-origin: 24px 25.5px; animation: robot-blink 6s ease-in-out infinite; }
+.assistant-robot .robot-light { transform-origin: 24px 5.5px; }
+
+.ai-assistant-trigger .assistant-robot { width: 65%; height: 65%; }
+.ai-assistant-trigger:is(:hover, :focus-visible) .robot-body { transform: rotate(6deg); }
+
+.assistant-robot.is-thinking .robot-light { animation: robot-pulse 1.2s ease-in-out infinite; }
+.assistant-robot.is-thinking .robot-eyes {
+  animation: robot-blink 6s ease-in-out infinite, robot-look 2.8s ease-in-out infinite;
+}
+
+@keyframes robot-blink { 0%, 96%, 100% { transform: scaleY(1); } 98% { transform: scaleY(0.1); } }
+@keyframes robot-look { 0%, 100% { translate: 0 0; } 25% { translate: -1.5px 0; } 75% { translate: 1.5px 0; } }
+@keyframes robot-pulse { 50% { transform: scale(1.35); opacity: 0.6; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .assistant-robot * { animation: none !important; transition: none !important; transform: none !important; }
+}

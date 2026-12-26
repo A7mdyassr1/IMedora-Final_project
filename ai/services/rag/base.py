@@ -5,7 +5,7 @@ since a deployment might use, say, Anthropic for generation but a local
 embedding model for retrieval - these rotate independently.
 """
 from abc import ABC, abstractmethod
-from typing import List
+from typing import Dict, List, Optional, Tuple
 
 from ai.models.rag import RAGChunk
 
@@ -25,7 +25,16 @@ class VectorStore(ABC):
     def add_documents(self, chunks: List[RAGChunk], embeddings: List[List[float]]) -> None: ...
 
     @abstractmethod
-    def search(self, query_embedding: List[float], top_k: int = 5) -> List[RAGChunk]: ...
+    def search_with_scores(
+        self, query_embedding: List[float], top_k: int = 5, filters: Optional[Dict[str, str]] = None
+    ) -> List[Tuple[RAGChunk, float]]:
+        """Best matches with their similarity score, optionally restricted by chunk metadata
+        (exact match after normalisation, e.g. {"device_category": "ct-scanner"})."""
+
+    def search(
+        self, query_embedding: List[float], top_k: int = 5, filters: Optional[Dict[str, str]] = None
+    ) -> List[RAGChunk]:
+        return [chunk for chunk, _ in self.search_with_scores(query_embedding, top_k, filters)]
 
     @abstractmethod
     def delete(self, document_id: str) -> None:

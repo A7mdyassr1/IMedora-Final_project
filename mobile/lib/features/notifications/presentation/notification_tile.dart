@@ -17,6 +17,9 @@ IconData _iconFor(NotificationType type) => switch (type) {
   NotificationType.riskLevelChanged => Icons.shield_outlined,
   NotificationType.maintenanceDue => Icons.event_note_outlined,
   NotificationType.qaDue => Icons.fact_check_outlined,
+  NotificationType.contractExpiring => Icons.description_outlined,
+  NotificationType.contractExpired => Icons.event_busy_outlined,
+  NotificationType.partLowStock => Icons.inventory_2_outlined,
   NotificationType.passwordResetRequested => Icons.lock_reset,
   NotificationType.other => Icons.notifications_none,
 };

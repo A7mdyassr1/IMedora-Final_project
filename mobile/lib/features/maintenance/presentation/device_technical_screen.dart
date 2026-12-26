@@ -291,6 +291,13 @@ class _DocumentsState extends State<_Documents> {
   Future<List<TicketAttachment>> _fetch() =>
       context.read<DeviceRepository>().getDeviceDocuments(widget.deviceId);
 
+  // A block body: a setState callback must not return the Future.
+  // `ignore`: a failure before the FutureBuilder listens (next frame) is not
+  // an uncaught error; the FutureBuilder still receives and shows it.
+  void _reload() => setState(() {
+    _future = _fetch()..ignore();
+  });
+
   /// One write, never retried; the list is reloaded afterwards (also after
   /// 403 / 409) so it shows the server's state.
   Future<void> _write(Future<void> Function() action, String success) async {
@@ -375,7 +382,7 @@ class _DocumentsState extends State<_Documents> {
             message: e is Failure
                 ? e.message
                 : context.l10n.loadDocumentsFailed,
-            onRetry: () => setState(() => _future = _fetch()),
+            onRetry: _reload,
           );
         }
         final docs = snap.data!;
