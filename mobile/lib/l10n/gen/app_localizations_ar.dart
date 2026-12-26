@@ -884,6 +884,45 @@ class AppLocalizationsAr extends AppLocalizations {
   String get attachments => 'المرفقات';
 
   @override
+  String get timelineCreated => 'تم إنشاء البلاغ.';
+
+  @override
+  String get timelineDeleted => 'تم حذف البلاغ.';
+
+  @override
+  String timelineStatus(String status) {
+    return 'تم تغيير حالة البلاغ إلى «$status».';
+  }
+
+  @override
+  String timelinePriority(String to) {
+    return 'تم تغيير الأولوية إلى «$to».';
+  }
+
+  @override
+  String timelinePriorityFrom(String from, String to) {
+    return 'تم تغيير الأولوية من «$from» إلى «$to».';
+  }
+
+  @override
+  String timelineAssigned(String name) {
+    return 'تم إسناد البلاغ إلى $name.';
+  }
+
+  @override
+  String timelineUnassigned(String name) {
+    return 'تم إلغاء إسناد البلاغ إلى $name.';
+  }
+
+  @override
+  String timelineWork(String description) {
+    return 'العمل المنفذ: $description';
+  }
+
+  @override
+  String get timelineSomeone => 'أحد الموظفين';
+
+  @override
   String get updates => 'التحديثات';
 
   @override

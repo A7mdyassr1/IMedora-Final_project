@@ -1670,6 +1670,60 @@ abstract class AppLocalizations {
   /// **'Attachments'**
   String get attachments;
 
+  /// No description provided for @timelineCreated.
+  ///
+  /// In en, this message translates to:
+  /// **'Ticket created.'**
+  String get timelineCreated;
+
+  /// No description provided for @timelineDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Ticket deleted.'**
+  String get timelineDeleted;
+
+  /// No description provided for @timelineStatus.
+  ///
+  /// In en, this message translates to:
+  /// **'Status changed to {status}.'**
+  String timelineStatus(String status);
+
+  /// No description provided for @timelinePriority.
+  ///
+  /// In en, this message translates to:
+  /// **'Priority changed to {to}.'**
+  String timelinePriority(String to);
+
+  /// No description provided for @timelinePriorityFrom.
+  ///
+  /// In en, this message translates to:
+  /// **'Priority changed from {from} to {to}.'**
+  String timelinePriorityFrom(String from, String to);
+
+  /// No description provided for @timelineAssigned.
+  ///
+  /// In en, this message translates to:
+  /// **'Assigned to {name}.'**
+  String timelineAssigned(String name);
+
+  /// No description provided for @timelineUnassigned.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} unassigned.'**
+  String timelineUnassigned(String name);
+
+  /// No description provided for @timelineWork.
+  ///
+  /// In en, this message translates to:
+  /// **'Work performed: {description}'**
+  String timelineWork(String description);
+
+  /// No description provided for @timelineSomeone.
+  ///
+  /// In en, this message translates to:
+  /// **'a staff member'**
+  String get timelineSomeone;
+
   /// No description provided for @updates.
   ///
   /// In en, this message translates to:

@@ -888,6 +888,45 @@ class AppLocalizationsEn extends AppLocalizations {
   String get attachments => 'Attachments';
 
   @override
+  String get timelineCreated => 'Ticket created.';
+
+  @override
+  String get timelineDeleted => 'Ticket deleted.';
+
+  @override
+  String timelineStatus(String status) {
+    return 'Status changed to $status.';
+  }
+
+  @override
+  String timelinePriority(String to) {
+    return 'Priority changed to $to.';
+  }
+
+  @override
+  String timelinePriorityFrom(String from, String to) {
+    return 'Priority changed from $from to $to.';
+  }
+
+  @override
+  String timelineAssigned(String name) {
+    return 'Assigned to $name.';
+  }
+
+  @override
+  String timelineUnassigned(String name) {
+    return '$name unassigned.';
+  }
+
+  @override
+  String timelineWork(String description) {
+    return 'Work performed: $description';
+  }
+
+  @override
+  String get timelineSomeone => 'a staff member';
+
+  @override
   String get updates => 'Updates';
 
   @override
