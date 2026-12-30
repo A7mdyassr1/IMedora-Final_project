@@ -127,7 +127,7 @@ flowchart LR
 | Layer | Technology |
 |---|---|
 | Backend | Python 3.11+, FastAPI, SQLAlchemy 2, Pydantic 2, Alembic |
-| Database | PostgreSQL (tested on 17.11; the Compose file uses 16) |
+| Database | PostgreSQL 17 (tested on 17.11) |
 | Web | React 19, TypeScript, Vite, Tailwind CSS 4, Radix UI |
 | Mobile | Flutter 3.47+, Dart |
 | AI | OpenAI-compatible model server (Ollama locally), keyword or embedding search over an own document index |
@@ -287,20 +287,20 @@ The Compose file defines these services:
 
 | Service | Purpose | Started by default |
 |---|---|---|
-| `database` | `postgres:16`, port not published; health check `pg_isready` over TCP | yes |
+| `database` | `postgres:17`, port not published; health check `pg_isready` over TCP | yes |
 | `migrate` | one-shot `alembic upgrade head` before the API starts | yes |
-| `backend` | the API on port `8000` (plain HTTP, no reverse proxy) | yes |
+| `backend` | the API on `127.0.0.1:18000` (plain HTTP, no reverse proxy) | yes |
 | `ai` | the AI service, on `ai_internal` only | yes |
 | `ai-index` | one-off job that builds the document index into the `ai_index` volume (profile `tools`) | no |
-| `frontend` | the web app on port `3000`, forwarding `/api` to the backend (profile `frontend`) | no |
+| `frontend` | the web app on `127.0.0.1:13000`, forwarding `/api` to the backend (profile `frontend`) | no |
 
 **Prerequisites** (details in the deployment guide):
-- A Linux host with Docker and Compose v2.24+.
+- Docker with Compose v2.24+.
 - Secret files under `deploy/secrets/`.
 - The backend's Ed25519 key pair: the private key goes to the backend, the public key to the AI.
 - `deploy/ai/.env`, created from `deploy/ai/env.example`.
 - A local embedding-model cache under `deploy/ai/models`. No embedding model is production-approved yet.
-- A reachable LLM server.
+- A reachable LLM server. For Ollama on the same computer, add `docker-compose.local.yml` (see the guide).
 
 None of these files is ever committed.
 
@@ -309,17 +309,16 @@ None of these files is ever committed.
 ```bash
 # Preparation: starts no containers
 docker compose config --quiet
-docker compose build
-docker compose --profile tools build ai-index
+docker compose build                                             # ai-index runs the image of ai
 
 # First start: these start containers, in this order
 docker compose --profile tools run --rm ai-index                 # 1. build the document index (exit code 0, failed=0)
 docker compose --profile tools run --rm ai-index python -m ai.services.rag.ingest --verify   # 2. "OK ... manifest=verified"
 docker compose up -d database migrate backend                    # 3. database, migrations, API
-curl -fsS http://127.0.0.1:8000/health/db                        #    the backend's /health checks the process only
+curl -fsS http://127.0.0.1:18000/health/db                       #    API and database answer
 docker compose run --rm backend python -m app.bootstrap          # 4. once: first organization, hospital and administrator (asks)
 docker compose up -d ai                                          # 5. AI service, only after steps 1-2 succeeded
-docker compose --profile frontend up -d --build frontend         # 6. web app, on port 3000
+docker compose --profile frontend up -d --build frontend         # 6. web app, on http://127.0.0.1:13000
 ```
 
 The index job is never part of a normal start or restart: run it again only when the documents or the embedding
@@ -363,7 +362,7 @@ Release status: [docs/release/RELEASE_CHECKLIST.md](docs/release/RELEASE_CHECKLI
 
 - **Physical Android phone.** Installation, camera (QR and photos) and stored sessions are untested on a device.
 - **Docker runtime.** No image has been built and no container has run.
-- **PostgreSQL 16.** The migrations ran on PostgreSQL 17.11, not on `postgres:16`, the version the Compose file uses.
+- **Migrations in Docker.** They ran on a native PostgreSQL 17.11, not yet in the `postgres:17` container.
 - **Linux host permissions.** The documented least-privilege ownership of secrets and keys is untested.
 - **Container-to-Ollama connectivity.** The AI container has not reached a model server.
 

@@ -181,6 +181,7 @@ Persistent data and configuration stay outside the image:
 **With compose** (the root `docker-compose.yml`, which already defines `ai` and `ai-index`; *unverified*):
 
 ```bash
+docker compose build ai                              # ai-index runs this same image
 docker compose --profile tools run --rm ai-index     # once, and after any embedding change: builds the index
 docker compose --profile tools run --rm ai-index python -m ai.services.rag.ingest --verify   # OK ... manifest=verified
 docker compose up -d ai                              # the AI service alone (the backend is not required to start)
@@ -228,11 +229,10 @@ The model server runs elsewhere; the container only needs network egress to it.
 
 No paid provider is required: a local server is the default path (`docs/ai/local-llm-configuration.md`).
 
-- **Ollama on the same host as the container:** `localhost` inside the container is the container itself. Use the
-  host's address on the container network, or on Linux add `extra_hosts: ["host.docker.internal:host-gateway"]`
-  to the `ai` service through a compose override file and use `http://host.docker.internal:11434/v1`
-  (*unverified*). Ollama must listen on an address the container can reach (`OLLAMA_HOST=0.0.0.0` exposes it to
-  the host's networks - restrict it with a firewall).
+- **Ollama on the same host as the container:** `localhost` inside the container is the container itself. Add
+  `docker-compose.local.yml` and use `http://host.docker.internal:11434/v1` (*unverified*;
+  [README.md, "Local model server"](README.md#local-model-server) has the test). It also loads the model before the first
+  question. Do not set `OLLAMA_HOST=0.0.0.0`: it can expose Ollama to the host's networks without a password.
 - **Ollama as its own container:** put it on the `ai_internal` network (override file) and use
   `http://ollama:11434/v1`. Pull and mount its models outside this procedure.
 - The compose `ai_internal` network is not `internal: true` precisely so the AI can reach its provider.

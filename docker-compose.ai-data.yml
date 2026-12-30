@@ -1,0 +1,11 @@
+# IMedora - lets the assistant read hospital data (Decision 7). LOCAL Docker environment only.
+#
+#   docker compose -f docker-compose.yml -f docker-compose.local.yml -f docker-compose.ai-data.yml up -d
+#
+# Add this file only after "Before turning on hospital data" in docs/deployment/README.md has passed on this
+# environment. The backend then gives the AI one short-lived, read-only token per question, with the rights of the
+# person who asks; department users never get one. To turn it off, run the same command without this file.
+services:
+  backend:
+    environment:
+      AI_DATA_CALLBACKS_ENABLED: "true"

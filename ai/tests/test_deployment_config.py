@@ -49,7 +49,7 @@ def test_backend_has_an_explicit_allowlist():
     block = backend.split("environment:", 1)[1].split("secrets:", 1)[0]
     names = re.findall(r"^\s+([A-Z_]+):", block, flags=re.M)
     assert names == ["APP_ENV", "SECRETS_DIR", "STORAGE_DIR", "AI_SERVICE_URL", "AI_CONTEXT_PRIVATE_KEY_FILE",
-                     "AI_SERVICE_TIMEOUT_SECONDS", "AI_DATA_CALLBACKS_ENABLED"]
+                     "AI_SERVICE_TIMEOUT_SECONDS", "AI_DATA_CALLBACKS_ENABLED", "API_DOCS_ENABLED"]
     assert "AI_SERVICE_URL: http://ai:8100" in backend
     assert not re.search(r"(DATABASE_URL|JWT_SECRET_KEY|PASSWORD)\s*:", block)   # secrets only as files
 

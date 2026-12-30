@@ -17,7 +17,22 @@
 # - ai: its runtime configuration, including the LLM API key, comes ONLY from the dedicated, gitignored
 #   ./deploy/ai/.env (template: deploy/ai/env.example).
 # - database: its password only as a secret file; the port is not published.
+#
+# This computer only: both published ports are bound to 127.0.0.1. 18000 and 13000 leave the ports of a native
+# (non-Docker) IMedora free. Local model server: add docker-compose.local.yml. Hospital data for the assistant stays
+# off here: docker-compose.ai-data.yml turns it on, after the checks in docs/deployment/README.md.
+# Memory limits are estimates until they are measured (`docker stats`).
 # ------------------------------------------------------------------
+
+# Fixed: the volumes are always imedora_db_data, ... whatever the folder is called. For a separate copy (a restore
+# test) use another name: docker compose -p imedora-restore ...
+name: imedora
+
+x-logging: &logging           # at most 30 MB of logs per container
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
 
 services:
   frontend:
@@ -27,9 +42,10 @@ services:
     build:
       context: ./frontend
     ports:
-      - "3000:3000"
+      - "127.0.0.1:13000:3000"
     depends_on:
-      - backend
+      backend:
+        condition: service_healthy
     read_only: true
     tmpfs:
       - /tmp
@@ -37,6 +53,10 @@ services:
       - ALL
     security_opt:
       - "no-new-privileges:true"
+    mem_limit: 128m
+    cpus: 1
+    pids_limit: 128
+    logging: *logging
     restart: unless-stopped
 
   migrate:
@@ -59,6 +79,10 @@ services:
       - ALL
     security_opt:
       - "no-new-privileges:true"
+    mem_limit: 256m
+    cpus: 1
+    pids_limit: 128
+    logging: *logging
 
   backend:
     build:
@@ -66,7 +90,7 @@ services:
       dockerfile: backend/Dockerfile
       target: runtime
     ports:
-      - "8000:8000"
+      - "127.0.0.1:18000:8000"
     environment:            # explicit allowlist (no secret values here: see `secrets`)
       APP_ENV: production
       SECRETS_DIR: /run/secrets
@@ -74,7 +98,8 @@ services:
       AI_SERVICE_URL: http://ai:8100
       AI_CONTEXT_PRIVATE_KEY_FILE: /run/imedora/keys/backend_context_private.pem
       AI_SERVICE_TIMEOUT_SECONDS: "30"
-      AI_DATA_CALLBACKS_ENABLED: "false"
+      AI_DATA_CALLBACKS_ENABLED: "false"   # docker-compose.ai-data.yml turns it on
+      API_DOCS_ENABLED: "false"
     secrets:
       - jwt_secret_key
       - database_url
@@ -109,6 +134,18 @@ services:
       - ALL
     security_opt:
       - "no-new-privileges:true"
+    healthcheck:
+      # Replaces the image's /health check (process only): healthy here also means that the database answers.
+      # Docker does not restart an unhealthy container; it is a signal, and `frontend` waits for it.
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/db', timeout=8)"]
+      interval: 30s
+      timeout: 10s            # > the API's own database connect timeout (5 s)
+      start_period: 40s
+      retries: 3
+    mem_limit: 512m
+    cpus: 2
+    pids_limit: 256
+    logging: *logging
     stop_grace_period: 40s  # > uvicorn --timeout-graceful-shutdown 35 (backend/Dockerfile)
     restart: unless-stopped
 
@@ -116,6 +153,7 @@ services:
     build:
       context: .            # the code is the `ai` package (see ai/Dockerfile)
       dockerfile: ai/Dockerfile
+    image: imedora-ai:local   # one build; ai-index runs the same image
     # No `ports:` — never published to the host; reachable only by the backend over ai_internal.
     expose:
       - "8100"
@@ -132,6 +170,7 @@ services:
       # Below the backend's AI_SERVICE_TIMEOUT_SECONDS (30): the AI never works on after the backend gave up.
       AI_HTTP_AGENT_TIMEOUT_SECONDS: "28"
       AI_HTTP_REQUEST_TIMEOUT_SECONDS: "29"
+      OMP_NUM_THREADS: "4"    # = cpus: the embedding model otherwise starts one thread per CPU of the host
     volumes:
       # The backend's PUBLIC verification key only, read-only, single file (never a directory, never a private key).
       - type: bind
@@ -159,6 +198,18 @@ services:
       - ALL
     security_opt:
       - "no-new-privileges:true"
+    healthcheck:
+      # Ready = guard passed, embedding model and index loaded. Loading may take longer on a cold disk than the
+      # image's 60 s allow. It says nothing about the LLM server (docker-compose.local.yml, ai-model).
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8100/health/ready', timeout=4)"]
+      interval: 15s
+      timeout: 5s
+      start_period: 180s
+      retries: 3
+    mem_limit: 2560m
+    cpus: 4
+    pids_limit: 512
+    logging: *logging
     stop_grace_period: 40s  # > the service's 30 s graceful shutdown (ai/service/__main__.py)
     restart: unless-stopped
     networks:
@@ -168,9 +219,8 @@ services:
     # One-off: (re)build the document index with the configured embedding model.
     #   docker compose --profile tools run --rm ai-index
     profiles: ["tools"]
-    build:
-      context: .
-      dockerfile: ai/Dockerfile
+    image: imedora-ai:local   # built by `docker compose build ai`, so both always run the same code and packages
+    pull_policy: never
     command: ["python", "-m", "ai.services.rag.ingest", "--rebuild"]
     env_file:
       - path: ./deploy/ai/.env
@@ -186,13 +236,19 @@ services:
         source: ai_index
         target: /app/ai/data/processed
     network_mode: none
+    healthcheck:
+      disable: true           # the image's check asks an HTTP service that this job does not run
     cap_drop:
       - ALL
     security_opt:
       - "no-new-privileges:true"
+    mem_limit: 2560m
+    cpus: 4
+    pids_limit: 512
+    logging: *logging
 
   database:
-    image: postgres:16
+    image: postgres:17        # the major version the project is tested on (17.11); 16 may refuse its backups
     restart: unless-stopped
     environment:
       POSTGRES_USER: imedora
@@ -211,6 +267,10 @@ services:
       interval: 10s
       timeout: 5s
       retries: 10
+    mem_limit: 512m
+    cpus: 2
+    pids_limit: 256
+    logging: *logging
     stop_grace_period: 30s
 
 secrets:

@@ -2,5 +2,6 @@
 # they would otherwise get CRLF, and a carriage return after a line-continuation backslash breaks RUN commands.
 Dockerfile text eol=lf
 **/Dockerfile text eol=lf
-docker-compose.yml text eol=lf
+docker-compose*.yml text eol=lf
+*.conf text eol=lf
 *.sh text eol=lf

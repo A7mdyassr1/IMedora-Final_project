@@ -39,7 +39,7 @@ RUN grep -v -E '^\s*(pytest|pypdfium2)(==|\s|$)' /tmp/requirements.txt > /tmp/ru
 FROM base AS migrate
 # Exact pins (backend/requirements-migrations.txt: alembic, Mako). The migration chain ran with them on the disposable
 # local integration test database (imedora_integration_test), a PostgreSQL 17.11 server (2026-12-08);
-# runtime validation on postgres:16 is still pending (docs/deployment/README.md, "Runtime verification").
+# a run in the container on postgres:17 is still pending (docs/deployment/README.md, "Runtime verification").
 RUN --mount=type=bind,source=backend/requirements-migrations.txt,target=/tmp/requirements-migrations.txt \
     pip install -r /tmp/requirements-migrations.txt
 COPY alembic.ini /app/alembic.ini

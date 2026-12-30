@@ -44,7 +44,7 @@ deployment.
 |---|---|
 | `docker compose config` / `build` (backend both targets, `ai`, `ai-index`) | BLOCKED (external): no Docker on the preparation machine |
 | First start on empty volumes: index job, `--verify`, database health over TCP, `migrate`, backend, `/health/db`, `ai` `production_guard=passed` | BLOCKED (external) |
-| Migrations on `postgres:16` (validated on PostgreSQL 17.11 only) | BLOCKED (external) |
+| Migrations in the container on `postgres:17` (validated natively on PostgreSQL 17.11 only) | BLOCKED (external) |
 | Linux host permissions for secrets and keys (least-privilege ownership) | BLOCKED (external) |
 | AI container → Ollama (or another model server) connectivity | BLOCKED (external) |
 | Memory and CPU limits measured | BLOCKED (external) |

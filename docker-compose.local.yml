@@ -1,0 +1,57 @@
+# IMedora - local add-on: the language model is served by Ollama on THIS computer, outside Docker.
+#
+#   docker compose -f docker-compose.yml -f docker-compose.local.yml up -d
+#
+# deploy/ai/.env: LLM_PROVIDER=openai, LLM_BASE_URL=http://host.docker.internal:11434/v1
+# Not run yet. Whether a container reaches an Ollama that listens on 127.0.0.1 only must be tested first
+# (docs/deployment/README.md, "Local model server"). Never set OLLAMA_HOST=0.0.0.0 to make it work.
+services:
+  ai:
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      ai-model:
+        condition: service_healthy    # the model is in memory before the first question
+
+  ai-model:
+    # Loading the model can take longer than the 30 s the backend waits, and Ollama unloads an idle model after a
+    # few minutes. This loads it and renews it while Docker runs; Ollama frees the memory about 10 minutes after.
+    image: imedora-ai:local
+    pull_policy: never
+    command: ["python", "/opt/keep_model_loaded.py"]
+    env_file:
+      - path: ./deploy/ai/.env
+        required: true
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - type: bind
+        source: ./deploy/local/keep_model_loaded.py
+        target: /opt/keep_model_loaded.py
+        read_only: true
+        bind:
+          create_host_path: false
+    healthcheck:
+      test: ["CMD", "test", "-f", "/tmp/model-loaded"]
+      interval: 5s
+      timeout: 3s
+      start_period: 240s              # > one full load attempt (180 s)
+      retries: 3
+    networks:
+      - ai_internal
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - "no-new-privileges:true"
+    mem_limit: 128m
+    cpus: 0.5
+    pids_limit: 32
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    restart: unless-stopped
