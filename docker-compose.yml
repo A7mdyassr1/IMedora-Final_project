@@ -1,57 +1,231 @@
 # ------------------------------------------------------------------
-# IMedora — Docker Compose (scaffold only)
+# IMedora — Docker Compose
 #
-# This file defines the future service topology. No services are
-# implemented yet — build contexts and images will be added once
-# each service has a working starter application.
+# STATUS: static configuration. It has NOT been built or run yet (no Docker engine on the machine it was
+# written on). Runtime verification steps: docs/deployment/README.md.
+#
+# Before the first `docker compose up` (details in docs/deployment/README.md):
+#   - deploy/secrets/{postgres_password,database_url,jwt_secret_key}   (git-ignored)
+#   - deploy/backend/keys/backend_context_private.pem + deploy/ai/keys/backend_context_public.pem
+#   - deploy/ai/.env from deploy/ai/env.example; the embedding model under deploy/ai/models (HF cache layout)
+#   - the document index: docker compose --profile tools run --rm ai-index
+#     (BEFORE the first start of `ai`; deliberately not a dependency of `ai`, so a normal restart never re-indexes)
+#
+# Environment (Phase AI-11.2): no service receives the root .env and nothing is interpolated from it.
+# - frontend: nothing (profile "frontend", not started by default).
+# - backend: an explicit allowlist; secrets (JWT key, database URL) only as files under /run/secrets.
+# - ai: its runtime configuration, including the LLM API key, comes ONLY from the dedicated, gitignored
+#   ./deploy/ai/.env (template: deploy/ai/env.example).
+# - database: its password only as a secret file; the port is not published.
 # ------------------------------------------------------------------
-version: "3.9"
 
 services:
   frontend:
+    # The web app: static files, and /api forwarded to the backend (frontend/nginx.conf). Not built or run yet;
+    # opt-in until then: `docker compose --profile frontend up -d`.
+    profiles: ["frontend"]
     build:
       context: ./frontend
     ports:
       - "3000:3000"
-    env_file:
-      - .env
     depends_on:
       - backend
-    # Not yet implemented — placeholder service definition.
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - "no-new-privileges:true"
+    restart: unless-stopped
+
+  migrate:
+    # One-shot `alembic upgrade head` before the API starts (backend/Dockerfile, target `migrate`).
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+      target: migrate
+    command: ["sh", "-c", "DATABASE_URL=\"$$(cat /run/secrets/database_url)\" exec alembic upgrade head"]
+    secrets:
+      - database_url
+    depends_on:
+      database:
+        condition: service_healthy
+    restart: "no"
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - "no-new-privileges:true"
 
   backend:
     build:
-      context: ./backend
+      context: .
+      dockerfile: backend/Dockerfile
+      target: runtime
     ports:
       - "8000:8000"
-    env_file:
-      - .env
+    environment:            # explicit allowlist (no secret values here: see `secrets`)
+      APP_ENV: production
+      SECRETS_DIR: /run/secrets
+      STORAGE_DIR: /data/attachments
+      AI_SERVICE_URL: http://ai:8100
+      AI_CONTEXT_PRIVATE_KEY_FILE: /run/imedora/keys/backend_context_private.pem
+      AI_SERVICE_TIMEOUT_SECONDS: "30"
+      AI_DATA_CALLBACKS_ENABLED: "false"
+    secrets:
+      - jwt_secret_key
+      - database_url
     depends_on:
-      - database
-    # Not yet implemented — placeholder service definition.
+      database:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    networks:
+      - default
+      - ai_internal         # the only service that can reach the AI (and that the AI calls back, Decision 7)
+    volumes:
+      # The backend's PRIVATE context-signing key (B9 x AI-11.2), read-only, single file. It signs one
+      # single-use context per AI request; the ai service gets only the matching PUBLIC key (never this one).
+      - type: bind
+        source: ./deploy/backend/keys/backend_context_private.pem
+        target: /run/imedora/keys/backend_context_private.pem
+        read_only: true
+        bind:
+          create_host_path: false
+      # Uploaded attachments (Decision 5): persistent; back it up together with the database.
+      - attachments:/data/attachments
+      # Profile pictures (B14, AVATAR_DIR=/data/avatars in the image): persistent; back it up with attachments.
+      - avatars:/data/avatars
+    read_only: true
+    tmpfs:
+      - /tmp
+      # Import previews (B12, IMPORT_DIR=/data/imports in the image): temporary by design - a restart only means
+      # "preview again". Private to the API user (uid 10002, backend/Dockerfile).
+      - /data/imports:uid=10002,gid=10002,mode=0700
+    cap_drop:
+      - ALL
+    security_opt:
+      - "no-new-privileges:true"
+    stop_grace_period: 40s  # > uvicorn --timeout-graceful-shutdown 35 (backend/Dockerfile)
+    restart: unless-stopped
 
   ai:
     build:
-      context: ./ai
-    ports:
-      - "8100:8100"
+      context: .            # the code is the `ai` package (see ai/Dockerfile)
+      dockerfile: ai/Dockerfile
+    # No `ports:` — never published to the host; reachable only by the backend over ai_internal.
+    expose:
+      - "8100"
+    # AI runtime configuration (LLM_*, DATA_PROVIDER, EMBEDDING_*, AI_AUTH_ISSUER/AUDIENCE, ...) from the
+    # dedicated AI file only - never interpolated from the root .env. Missing file -> the container starts with
+    # mock defaults, which production refuses (fail closed). Requires Compose v2.24+ (env_file `required`).
     env_file:
-      - .env
-    depends_on:
-      - backend
-    # Not yet implemented — placeholder service definition.
+      - path: ./deploy/ai/.env
+        required: false
+    environment:            # fixed values; these override the file and are not configurable from outside
+      AI_ENVIRONMENT: production
+      BACKEND_API_BASE_URL: http://backend:8000
+      AI_AUTH_PUBLIC_KEY_FILE: /run/imedora/keys/backend_context_public.pem
+      # Below the backend's AI_SERVICE_TIMEOUT_SECONDS (30): the AI never works on after the backend gave up.
+      AI_HTTP_AGENT_TIMEOUT_SECONDS: "28"
+      AI_HTTP_REQUEST_TIMEOUT_SECONDS: "29"
+    volumes:
+      # The backend's PUBLIC verification key only, read-only, single file (never a directory, never a private key).
+      - type: bind
+        source: ./deploy/ai/keys/backend_context_public.pem
+        target: /run/imedora/keys/backend_context_public.pem
+        read_only: true
+        bind:
+          create_host_path: false
+      # The embedding model (Hugging Face cache layout, HF_HOME=/models), read-only; never downloaded at runtime.
+      - type: bind
+        source: ./deploy/ai/models
+        target: /models
+        read_only: true
+        bind:
+          create_host_path: false
+      # The document index, built by the `ai-index` job with the same embedding settings (read-only here).
+      - type: volume
+        source: ai_index
+        target: /app/ai/data/processed
+        read_only: true
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - "no-new-privileges:true"
+    stop_grace_period: 40s  # > the service's 30 s graceful shutdown (ai/service/__main__.py)
+    restart: unless-stopped
+    networks:
+      - ai_internal         # not on the default network: frontend and database cannot reach it
+
+  ai-index:
+    # One-off: (re)build the document index with the configured embedding model.
+    #   docker compose --profile tools run --rm ai-index
+    profiles: ["tools"]
+    build:
+      context: .
+      dockerfile: ai/Dockerfile
+    command: ["python", "-m", "ai.services.rag.ingest", "--rebuild"]
+    env_file:
+      - path: ./deploy/ai/.env
+        required: false
+    volumes:
+      - type: bind
+        source: ./deploy/ai/models
+        target: /models
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: volume
+        source: ai_index
+        target: /app/ai/data/processed
+    network_mode: none
+    cap_drop:
+      - ALL
+    security_opt:
+      - "no-new-privileges:true"
 
   database:
     image: postgres:16
     restart: unless-stopped
     environment:
       POSTGRES_USER: imedora
-      POSTGRES_PASSWORD: imedora
       POSTGRES_DB: imedora
-    ports:
-      - "5432:5432"
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
+    secrets:
+      - postgres_password
+    # No `ports:` — not published. For local tools add a git-ignored override binding 127.0.0.1 only.
     volumes:
       - db_data:/var/lib/postgresql/data
+    healthcheck:
+      # Over TCP (-h 127.0.0.1), not the Unix socket: on the FIRST boot the image's entrypoint runs a temporary
+      # init server with listen_addresses='' (socket only), stops it, then starts the real server. A socket check
+      # would report healthy against that temporary server and let `migrate` start too early.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U imedora -d imedora"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    stop_grace_period: 30s
+
+secrets:
+  postgres_password:
+    file: ./deploy/secrets/postgres_password
+  database_url:
+    file: ./deploy/secrets/database_url
+  jwt_secret_key:
+    file: ./deploy/secrets/jwt_secret_key
+
+networks:
+  ai_internal: {}           # backend <-> ai only (not `internal: true`: the AI needs egress to its LLM provider)
 
 volumes:
   db_data:
+  attachments:
+  avatars:                  # B14 profile pictures
+  ai_index:

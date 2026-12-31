@@ -1670,6 +1670,60 @@ abstract class AppLocalizations {
   /// **'Attachments'**
   String get attachments;
 
+  /// No description provided for @timelineCreated.
+  ///
+  /// In en, this message translates to:
+  /// **'Ticket created.'**
+  String get timelineCreated;
+
+  /// No description provided for @timelineDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Ticket deleted.'**
+  String get timelineDeleted;
+
+  /// No description provided for @timelineStatus.
+  ///
+  /// In en, this message translates to:
+  /// **'Status changed to {status}.'**
+  String timelineStatus(String status);
+
+  /// No description provided for @timelinePriority.
+  ///
+  /// In en, this message translates to:
+  /// **'Priority changed to {to}.'**
+  String timelinePriority(String to);
+
+  /// No description provided for @timelinePriorityFrom.
+  ///
+  /// In en, this message translates to:
+  /// **'Priority changed from {from} to {to}.'**
+  String timelinePriorityFrom(String from, String to);
+
+  /// No description provided for @timelineAssigned.
+  ///
+  /// In en, this message translates to:
+  /// **'Assigned to {name}.'**
+  String timelineAssigned(String name);
+
+  /// No description provided for @timelineUnassigned.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} unassigned.'**
+  String timelineUnassigned(String name);
+
+  /// No description provided for @timelineWork.
+  ///
+  /// In en, this message translates to:
+  /// **'Work performed: {description}'**
+  String timelineWork(String description);
+
+  /// No description provided for @timelineSomeone.
+  ///
+  /// In en, this message translates to:
+  /// **'a staff member'**
+  String get timelineSomeone;
+
   /// No description provided for @updates.
   ///
   /// In en, this message translates to:
@@ -2588,6 +2642,18 @@ abstract class AppLocalizations {
   /// **'The assistant is unavailable right now'**
   String get aiUnavailable;
 
+  /// No description provided for @aiDataAccessOffTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'No access to hospital records'**
+  String get aiDataAccessOffTitle;
+
+  /// No description provided for @aiDataAccessOff.
+  ///
+  /// In en, this message translates to:
+  /// **'The assistant has no access to live hospital records, so it cannot answer this. It can still help with general questions and manuals.'**
+  String get aiDataAccessOff;
+
   /// No description provided for @aboutDevice.
   ///
   /// In en, this message translates to:
@@ -2690,10 +2756,34 @@ abstract class AppLocalizations {
   /// **'{message} You can ask again in {seconds} s.'**
   String aiWait(String message, String seconds);
 
+  /// No description provided for @aiNoticeVerified.
+  ///
+  /// In en, this message translates to:
+  /// **'Verified against IMedora records'**
+  String get aiNoticeVerified;
+
+  /// No description provided for @aiNoticeDocumentsReview.
+  ///
+  /// In en, this message translates to:
+  /// **'This answer has not been verified. Check the document before relying on it'**
+  String get aiNoticeDocumentsReview;
+
+  /// No description provided for @aiSources.
+  ///
+  /// In en, this message translates to:
+  /// **'Sources'**
+  String get aiSources;
+
+  /// No description provided for @aiDetails.
+  ///
+  /// In en, this message translates to:
+  /// **'Details'**
+  String get aiDetails;
+
   /// No description provided for @aiNoticeReview.
   ///
   /// In en, this message translates to:
-  /// **'Not verified automatically: confirm with a colleague before acting on it.'**
+  /// **'This answer has not been verified. Check the record before relying on it'**
   String get aiNoticeReview;
 
   /// No description provided for @aiNoticeNoData.
@@ -2705,8 +2795,26 @@ abstract class AppLocalizations {
   /// No description provided for @aiNoticeGeneral.
   ///
   /// In en, this message translates to:
-  /// **'General information, not from your hospital records.'**
+  /// **'General information, not from the hospital\'s records'**
   String get aiNoticeGeneral;
+
+  /// No description provided for @aiNoticeBlocked.
+  ///
+  /// In en, this message translates to:
+  /// **'Answer withheld: the automatic check could not confirm it. Ask again, or check the manual or a colleague.'**
+  String get aiNoticeBlocked;
+
+  /// No description provided for @aiNoticeDocuments.
+  ///
+  /// In en, this message translates to:
+  /// **'From the reference documents'**
+  String get aiNoticeDocuments;
+
+  /// No description provided for @msgDepartmentRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'An administrator must assign you to a department before you can access devices.'**
+  String get msgDepartmentRequired;
 }
 
 class _AppLocalizationsDelegate

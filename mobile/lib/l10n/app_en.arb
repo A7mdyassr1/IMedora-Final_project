@@ -546,6 +546,21 @@
   },
   "problem": "Problem",
   "attachments": "Attachments",
+  "timelineCreated": "Ticket created.",
+  "timelineDeleted": "Ticket deleted.",
+  "timelineStatus": "Status changed to {status}.",
+  "@timelineStatus": {"placeholders": {"status": {"type": "String"}}},
+  "timelinePriority": "Priority changed to {to}.",
+  "@timelinePriority": {"placeholders": {"to": {"type": "String"}}},
+  "timelinePriorityFrom": "Priority changed from {from} to {to}.",
+  "@timelinePriorityFrom": {"placeholders": {"from": {"type": "String"}, "to": {"type": "String"}}},
+  "timelineAssigned": "Assigned to {name}.",
+  "@timelineAssigned": {"placeholders": {"name": {"type": "String"}}},
+  "timelineUnassigned": "{name} unassigned.",
+  "@timelineUnassigned": {"placeholders": {"name": {"type": "String"}}},
+  "timelineWork": "Work performed: {description}",
+  "@timelineWork": {"placeholders": {"description": {"type": "String"}}},
+  "timelineSomeone": "a staff member",
   "updates": "Updates",
   "noUpdates": "No updates yet.",
   "followTicket": "You can follow this ticket here. The biomedical team will update its status.",
@@ -906,6 +921,8 @@
   "notes": "Notes",
   "newChat": "New chat",
   "aiUnavailable": "The assistant is unavailable right now",
+  "aiDataAccessOffTitle": "No access to hospital records",
+  "aiDataAccessOff": "The assistant has no access to live hospital records, so it cannot answer this. It can still help with general questions and manuals.",
   "aboutDevice": "About: {name} ({code})",
   "@aboutDevice": {
     "placeholders": {
@@ -943,7 +960,14 @@
       }
     }
   },
-  "aiNoticeReview": "Not verified automatically: confirm with a colleague before acting on it.",
+  "aiNoticeVerified": "Verified against IMedora records",
+  "aiNoticeDocumentsReview": "This answer has not been verified. Check the document before relying on it",
+  "aiSources": "Sources",
+  "aiDetails": "Details",
+  "aiNoticeReview": "This answer has not been verified. Check the record before relying on it",
   "aiNoticeNoData": "The needed data is not available in IMedora.",
-  "aiNoticeGeneral": "General information, not from your hospital records."
+  "aiNoticeGeneral": "General information, not from the hospital's records",
+  "aiNoticeBlocked": "Answer withheld: the automatic check could not confirm it. Ask again, or check the manual or a colleague.",
+  "aiNoticeDocuments": "From the reference documents",
+  "msgDepartmentRequired": "An administrator must assign you to a department before you can access devices."
 }

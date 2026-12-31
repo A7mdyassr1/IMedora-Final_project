@@ -888,6 +888,45 @@ class AppLocalizationsEn extends AppLocalizations {
   String get attachments => 'Attachments';
 
   @override
+  String get timelineCreated => 'Ticket created.';
+
+  @override
+  String get timelineDeleted => 'Ticket deleted.';
+
+  @override
+  String timelineStatus(String status) {
+    return 'Status changed to $status.';
+  }
+
+  @override
+  String timelinePriority(String to) {
+    return 'Priority changed to $to.';
+  }
+
+  @override
+  String timelinePriorityFrom(String from, String to) {
+    return 'Priority changed from $from to $to.';
+  }
+
+  @override
+  String timelineAssigned(String name) {
+    return 'Assigned to $name.';
+  }
+
+  @override
+  String timelineUnassigned(String name) {
+    return '$name unassigned.';
+  }
+
+  @override
+  String timelineWork(String description) {
+    return 'Work performed: $description';
+  }
+
+  @override
+  String get timelineSomeone => 'a staff member';
+
+  @override
   String get updates => 'Updates';
 
   @override
@@ -1415,6 +1454,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get aiUnavailable => 'The assistant is unavailable right now';
 
   @override
+  String get aiDataAccessOffTitle => 'No access to hospital records';
+
+  @override
+  String get aiDataAccessOff =>
+      'The assistant has no access to live hospital records, so it cannot answer this. It can still help with general questions and manuals.';
+
+  @override
   String aboutDevice(String name, String code) {
     return 'About: $name ($code)';
   }
@@ -1473,13 +1519,37 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get aiNoticeVerified => 'Verified against IMedora records';
+
+  @override
+  String get aiNoticeDocumentsReview =>
+      'This answer has not been verified. Check the document before relying on it';
+
+  @override
+  String get aiSources => 'Sources';
+
+  @override
+  String get aiDetails => 'Details';
+
+  @override
   String get aiNoticeReview =>
-      'Not verified automatically: confirm with a colleague before acting on it.';
+      'This answer has not been verified. Check the record before relying on it';
 
   @override
   String get aiNoticeNoData => 'The needed data is not available in IMedora.';
 
   @override
   String get aiNoticeGeneral =>
-      'General information, not from your hospital records.';
+      'General information, not from the hospital\'s records';
+
+  @override
+  String get aiNoticeBlocked =>
+      'Answer withheld: the automatic check could not confirm it. Ask again, or check the manual or a colleague.';
+
+  @override
+  String get aiNoticeDocuments => 'From the reference documents';
+
+  @override
+  String get msgDepartmentRequired =>
+      'An administrator must assign you to a department before you can access devices.';
 }

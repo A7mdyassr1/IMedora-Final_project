@@ -198,6 +198,9 @@ def test_data_provider_can_be_subclassed_once_fully_implemented():
         def search_devices(self, query, limit=20):
             return []
 
+        def list_devices(self):
+            return []
+
         def get_device(self, device_id):
             return None
 

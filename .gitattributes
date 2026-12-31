@@ -1,0 +1,6 @@
+# Files read by Docker and Linux shells keep LF line endings on every checkout. With core.autocrlf=true (Windows)
+# they would otherwise get CRLF, and a carriage return after a line-continuation backslash breaks RUN commands.
+Dockerfile text eol=lf
+**/Dockerfile text eol=lf
+docker-compose.yml text eol=lf
+*.sh text eol=lf

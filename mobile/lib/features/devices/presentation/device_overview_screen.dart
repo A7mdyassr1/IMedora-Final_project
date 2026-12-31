@@ -45,6 +45,16 @@ class _DeviceOverviewScreenState extends State<DeviceOverviewScreen> {
         : context.read<DeviceRepository>().getById(widget.deviceId);
   }
 
+  /// Shows the device returned by a successful change. The page may have been
+  /// closed while the request was running. The callback is a block on purpose:
+  /// setState rejects (debug builds) a callback that returns a Future.
+  void _deviceChanged(Device d) {
+    if (!mounted) return;
+    setState(() {
+      _future = Future.value(d);
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -70,7 +80,7 @@ class _DeviceOverviewScreenState extends State<DeviceOverviewScreen> {
           }
           return _DeviceBody(
             device: snap.data!,
-            onChanged: (d) => setState(() => _future = Future.value(d)),
+            onChanged: _deviceChanged,
           );
         },
       ),
@@ -345,7 +355,8 @@ class _DeviceBody extends StatelessWidget {
                         context.push(AppRoutes.deviceTechnicalPath(device.id)),
                   ),
                 ],
-                // A limited-view device's ticket list is not available (404).
+                // A limited-view device's ticket list and assistant are not available
+                // (the backend answers 404 for both).
                 if (!device.isLimited) ...[
                   const SizedBox(height: AppSpacing.md),
                   OutlinedButton.icon(
@@ -357,18 +368,18 @@ class _DeviceBody extends StatelessWidget {
                     onPressed: () =>
                         context.push(AppRoutes.deviceTicketsPath(device.id)),
                   ),
+                  const SizedBox(height: AppSpacing.md),
+                  OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size.fromHeight(52),
+                    ),
+                    icon: const Icon(Icons.smart_toy_outlined),
+                    label: Text(context.l10n.askAi),
+                    onPressed: () => context.push(
+                      AppRoutes.assistantPath(deviceId: device.id),
+                    ),
+                  ),
                 ],
-                const SizedBox(height: AppSpacing.md),
-                OutlinedButton.icon(
-                  style: OutlinedButton.styleFrom(
-                    minimumSize: const Size.fromHeight(52),
-                  ),
-                  icon: const Icon(Icons.smart_toy_outlined),
-                  label: Text(context.l10n.askAi),
-                  onPressed: () => context.push(
-                    AppRoutes.assistantPath(deviceId: device.id),
-                  ),
-                ),
               ],
             ),
           ),

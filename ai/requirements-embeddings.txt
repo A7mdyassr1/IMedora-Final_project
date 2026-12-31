@@ -1,0 +1,7 @@
+# IMedora AI service - local embeddings (EMBEDDING_PROVIDER=local), CPU build of torch.
+# Exact versions on purpose: the candidate document index was built and smoke-tested with them - a different
+# version can change the vectors, and the index must then be rebuilt.
+# Install with the lock and the CPU wheel index (the default PyPI torch wheel for Linux is the CUDA build):
+#     pip install --extra-index-url https://download.pytorch.org/whl/cpu -r ai/requirements-embeddings.txt -c ai/constraints.txt
+torch==2.15.0
+sentence-transformers==6.3.0
