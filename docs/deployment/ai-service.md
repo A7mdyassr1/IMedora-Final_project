@@ -178,9 +178,11 @@ Persistent data and configuration stay outside the image:
 | document index | `/app/ai/data/processed` (`ai_index` volume) | read-only for the service, written by the `ai-index` job |
 | temporary files | `/tmp` (tmpfs) | - |
 
-**With compose** (the root `docker-compose.yml`, which already defines `ai` and `ai-index`; *unverified*):
+**With compose** (the root `docker-compose.yml`, which already defines `ai` and `ai-index`; *unverified*). On the existing installation
+set the complete list of files first ([why](README.md#compose-files)):
 
-```bash
+```powershell
+$env:COMPOSE_FILE = 'docker-compose.yml;docker-compose.local.yml;docker-compose.app-role.yml'
 docker compose build ai                              # ai-index runs this same image
 docker compose --profile tools run --rm ai-index     # once, and after any embedding change: builds the index
 docker compose --profile tools run --rm ai-index python -m ai.services.rag.ingest --verify   # OK ... manifest=verified

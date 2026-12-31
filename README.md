@@ -307,7 +307,15 @@ The Compose file defines these services:
 
 None of these files is ever committed.
 
-**First-start order** (steps 1 to 4 and 6 have been done on one computer; step 5 has not):
+**The existing installation** is started with [docs/DEMO_GUIDE.md](docs/DEMO_GUIDE.md), always with this list of files. Without
+`docker-compose.app-role.yml` the backend returns to the database **superuser** connection, without any error:
+
+```powershell
+$env:COMPOSE_FILE = 'docker-compose.yml;docker-compose.local.yml;docker-compose.app-role.yml'
+```
+
+**First-start order, only for a new, empty installation** (then switch to the
+[restricted database role](docs/deployment/README.md#restricted-database-role)):
 
 ```bash
 # Preparation: starts no containers

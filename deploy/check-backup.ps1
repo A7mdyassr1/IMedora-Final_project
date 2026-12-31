@@ -29,6 +29,8 @@ try {
         Start-Sleep -Seconds 1
     }
     Assert-Success 'Waiting for the throwaway server'
+    docker exec $name psql -U imedora -d imedora -X -q -c 'CREATE ROLE imedora_app NOLOGIN'
+    Assert-Success 'Creating the role that the backup refers to'
     docker exec $name pg_restore -U imedora -d imedora --no-owner --exit-on-error --single-transaction /backup/imedora.dump
     Assert-Success 'pg_restore'
     $found = @(Get-Content "$PSScriptRoot\row-counts.sql" | docker exec -i $name psql -U imedora -d imedora -X -tA -v ON_ERROR_STOP=1)

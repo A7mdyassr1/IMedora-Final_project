@@ -1,0 +1,49 @@
+# IMedora - optional add-on: the web app on an owned domain, through a Cloudflare Tunnel (outgoing connection only; no
+# router or firewall port is opened).
+#
+# NOT STARTED YET. Before the first start, in this order:
+#   1. Cloudflare Access protects the whole host name, for named email addresses only.
+#   2. The tunnel has ONE public host name, sent to http://frontend:3000.
+#   3. Its token is in deploy/secrets/cloudflare_tunnel_token (git-ignored). Never put it in a command or in this file.
+# Steps, checks and rollback: docs/deployment/README.md, "Domain (Cloudflare Tunnel)".
+services:
+  frontend:
+    networks:
+      - default
+      - edge
+
+  cloudflared:
+    profiles: ["tunnel"]          # never started by a plain `docker compose up`
+    image: cloudflare/cloudflared:2026.12.2
+    command: ["tunnel", "--no-autoupdate", "run"]
+    environment:
+      TUNNEL_TOKEN_FILE: /run/secrets/cloudflare_tunnel_token
+    secrets:
+      - cloudflare_tunnel_token
+    networks:
+      edge:                       # only the web app is here: not the database, the backend or the AI
+        ipv4_address: 172.30.50.10    # the one address nginx believes about visitors (frontend/nginx.conf)
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - "no-new-privileges:true"
+    mem_limit: 128m
+    cpus: 0.5
+    pids_limit: 64
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    restart: "no"                 # a restart of the PC must not publish the site by itself
+
+networks:
+  edge:
+    ipam:
+      config:
+        - subnet: 172.30.50.0/24
+
+secrets:
+  cloudflare_tunnel_token:
+    file: ./deploy/secrets/cloudflare_tunnel_token

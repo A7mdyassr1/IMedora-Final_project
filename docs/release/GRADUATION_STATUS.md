@@ -13,20 +13,20 @@ piloted it.
 | PARTIAL | A named piece is missing |
 
 "VERIFIED" refers to the source of this branch on temporary servers. The web container was rebuilt from the same source on
-31 December and answers; **the new pages have not been opened signed in on the Docker installation yet**.
+31 December; sign-in, dashboard, device list and device page were opened there. The other new pages were not.
 
 ## Module matrix
 
 | # | Module | State | Evidence and what is missing |
 |---|---|---|---|
-| 1 | Authentication | VERIFIED | Sign-in through the form, sign-out, password reset by an administrator. Sign-in attempts are not rate limited |
+| 1 | Authentication | VERIFIED | Sign-in through the form, sign-out, password reset by an administrator. Sign-in attempts are limited in the web container |
 | 2 | Organizations and hospitals | VERIFIED | Hospital name and address can now be edited in the web app. Further hospitals can be created only through the API |
 | 3 | Departments and locations | VERIFIED | Created through the forms; also by import |
 | 4 | Users | VERIFIED | Three accounts created through the form |
 | 5 | Roles and permissions | VERIFIED | 36 requests per role compared; 14 pages refused to a nurse |
 | 6 | Device registry | VERIFIED | Device created through the form on an empty installation |
 | 7 | Device details and lifecycle | VERIFIED | Status changes, warranty, history, archive (API tests) |
-| 8 | QR identification | PARTIAL | Identifier generated, looked up, and scanned by the mobile code. **The web app shows the identifier as text, not as a scannable image**; scanning on a real phone is untested |
+| 8 | QR identification | VERIFIED | On the Docker installation, three codes were decoded from screenshots and led to the right device. Scanning with a real phone is untested |
 | 9 | Preventive maintenance | VERIFIED | Schedules, due dates, overdue. The reminder job is not part of Docker |
 | 10 | Corrective maintenance | VERIFIED | Complete workflow, API test and browser |
 | 11 | Tickets and assignments | VERIFIED | Complete workflow, with a photo |
@@ -41,8 +41,8 @@ piloted it.
 | 20 | Analytics and dashboards | VERIFIED | |
 | 21 | Import and export | VERIFIED | **Import page is new**: file with an error refused, corrected file imported. Export: PDF and Excel reports (API tests) |
 | 22 | Audit log | VERIFIED | **Page is new**. In Docker the database itself does not protect the log (see Security) |
-| 23 | AI Copilot | NOT VERIFIED | Automated tests pass. The AI container has never been started, so live answers, citations and response time in Docker are unknown |
-| - | Mobile app | NOT VERIFIED | Not tested in this round. Last recorded result: 331 tests on 26 December |
+| 23 | AI Copilot | PARTIAL | Runs in Docker. 12 live questions on 31 December showed citation and retrieval faults; they are fixed in this branch with regression tests, and answered 19 live questions on an isolated copy ([demonstration questions](../DEMO_GUIDE.md#questions-for-the-assistant)). **The running container still has the old code** |
+| - | Mobile app | NOT VERIFIED | 31 December: analysis without issues, 339 of 339 tests passed, a debug APK was built. No phone or emulator was used. No release APK: no signing key and no HTTPS address yet |
 
 ## Completed work
 
@@ -68,18 +68,17 @@ All database tests ran on temporary PostgreSQL 17 servers, never on the Docker d
 | Suite | Result |
 |---|---|
 | Web: type check, lint, build | without errors |
-| Web: tests | 97 passed, 0 failed |
+| Web: tests | 108 passed, 0 failed (31 December, with the landing-page layout in a real browser) |
 | Backend with PostgreSQL 17, every test file | 2,238 passed, 0 failed, 12 skipped (Docker parts deferred by owner decision of 8 December). Outside the sign-in and password tests a faster password hash was used to save time |
 | Backend without a database (before the new tests were added) | 1,459 passed, 766 skipped (they need PostgreSQL) |
-| AI service | 3,487 passed, 23 skipped |
+| AI service | 3,588 passed, 0 failed, 23 skipped (31 December, after the citation fixes and `test_closed_records.py`) |
 | Database seeds and their validation suites | passed, also when run twice |
 | Browser: new installation, from an empty catalog to a closed ticket | 38 checkpoints passed |
-| Browser: every page, four roles, two languages, 1440 and 390 px | 332 page views: no console error, no failed request, no horizontal overflow |
+| Browser: every page, four roles, both languages, light and dark, six widths from 320 to 1440 px | 954 page views: no console error, no failed request, no horizontal overflow |
 | Graduation dataset | all counts and 13 consistency rules hold; a second run is refused |
-| Docker backup, restored into a throwaway container | 35 tables with equal row counts; archived files identical to the volumes. The installation was nearly empty, with no uploaded file yet |
+| Docker backup of the current state, restored by the documented steps into an isolated installation | 35 tables with equal row counts, 4 attachments; then 54 of 54 workflow checks on it |
 
-**Not run:** the AI container and live answers; a real restore into an installation; files after a container is recreated; the
-mobile app; a real phone; the new pages signed in on Docker.
+**Not run:** the corrected AI code in the running installation; a restore into the real volumes; the APK on a real phone.
 
 In the 38-checkpoint run, one part and its stock were prepared through the API; everything else went through the forms.
 
@@ -99,9 +98,12 @@ In the 38-checkpoint run, one part and its stock were prepared through the API; 
 
 Open points:
 
-1. **The backend connects to the Docker database as its superuser.** The API never changes the audit log or the stock
-   ledger, but the database would allow it. `backend/scripts/setup_db_roles.py` creates a restricted role; it is not used in Docker.
-2. **No limit on sign-in attempts** and **no TLS**: acceptable only on 127.0.0.1.
+1. **Closed on 31 December:** the backend connects as the restricted role `imedora_app`; the database itself now protects the audit
+   log and the stock ledger. It depends on starting with `docker-compose.app-role.yml`
+   ([deployment](../deployment/README.md#restricted-database-role)).
+2. **No TLS**: acceptable only on 127.0.0.1. The shared demo password is **closed on 31 December**: five different ones
+   ([deployment](../deployment/README.md#demonstration-passwords)); the administrator's was not changed. A backup made
+   after this change was restored and checked.
 3. Known advisories: `pillow` 13.0.0 (CVE-2026-137940, no fixed version listed), `pypdf` 6.21.4 in the AI service
    (CVE-2026-150312, fixed in 7.2.0, a major version that needs its own test) and `pytest` 8.4.2 (tests only).
 
@@ -115,5 +117,6 @@ Open points:
 
 ## Waiting for the owner's approval
 
-1. Load the graduation dataset into the Docker database.
-2. Start the AI service, after checking the free memory.
+1. Replace the `ai` container with the built image `imedora-ai:citation-fix`, with at least 5 GB of free memory.
+2. Ask the AI the agreed questions again on the new container.
+3. Commit the uncommitted work on `feature/docker-runtime`.

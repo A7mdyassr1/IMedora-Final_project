@@ -11,14 +11,20 @@ exactly that. Current state: [GRADUATION_STATUS.md](../release/GRADUATION_STATUS
 |---|---|
 | `docker-compose.yml` | always |
 | `docker-compose.local.yml` | the language model runs in Ollama on this computer, outside Docker |
+| `docker-compose.app-role.yml` | **in use since 31 December 2026, never leave it out**: the API connects as a restricted database role; see [Restricted database role](#restricted-database-role) |
+| `docker-compose.tunnel.yml` | the web app on an owned domain; see [Domain](#domain-cloudflare-tunnel). Not started yet |
 | `docker-compose.ai-data.yml` | the assistant may read hospital data; local environment only, after [the checks](#before-turning-on-hospital-data) |
 
-The commands on this page name only the first file. For a local run, set the list once per PowerShell window, in this
-folder. `;` separates the files on Windows, `:` on Linux:
+Set the list once per PowerShell window, in this folder, before any command of this page. `;` separates the files on Windows,
+`:` on Linux:
 
 ```powershell
-$env:COMPOSE_FILE = 'docker-compose.yml;docker-compose.local.yml'
+$env:COMPOSE_FILE = 'docker-compose.yml;docker-compose.local.yml;docker-compose.app-role.yml'
 ```
+
+> **Warning:** without `docker-compose.app-role.yml`, `docker compose up` recreates the backend with the database **superuser**
+> connection, without any error. This also happens with a command that names only `frontend`, which depends on the backend.
+> Only the first start of a **new, empty** installation uses the list without it, because the role does not exist yet.
 
 The project name is fixed (`imedora`), so the volumes are always `imedora_db_data`, `imedora_attachments`,
 `imedora_avatars` and `imedora_ai_index`, whatever the folder is called. **`docker compose down -v` deletes them.**
@@ -136,6 +142,9 @@ as the service that loads it. Always use `config --quiet`: without it the comman
 
 ## First start (these commands start containers, *unverified*)
 
+**Only for a new, empty installation, never for the existing one.** Here `COMPOSE_FILE` is
+`docker-compose.yml;docker-compose.local.yml`. After step 6, switch to the [restricted database role](#restricted-database-role).
+
 Run in this order. Step 1 is the only one that writes the `ai_index` volume.
 
 1. **Build the document index** (a one-off container: no network, writes the `ai_index` volume, removed after):
@@ -224,7 +233,8 @@ the container is *unverified*.
 
 ## Normal start, stop and restart (*unverified*)
 
-```bash
+```powershell
+$env:COMPOSE_FILE = 'docker-compose.yml;docker-compose.local.yml;docker-compose.app-role.yml'
 docker compose up -d database migrate backend ai   # never runs ai-index (profile "tools", not a dependency)
 docker compose --profile frontend up -d frontend   # the web app, if used
 docker compose restart backend ai
@@ -329,9 +339,100 @@ powershell -ExecutionPolicy Bypass -File deploy\check-backup.ps1 -Backup D:\imed
 - **Not in the backup:** `deploy/secrets/`, `deploy/*/keys/` and `deploy/ai/.env`. Keep a copy in a safe place of your own. Without
   the keys the data can still be restored, with new secrets; everyone then signs in again.
 
-**Real restore**, after a loss: only into an installation with an **empty** database, and never over a running one. Start `database`
-alone, copy the dump in, run `pg_restore -U imedora -d imedora --no-owner --exit-on-error --single-transaction`, unpack
-`files.tar.gz` into the three volumes, then start `migrate`, `backend` and `frontend`. This has not been rehearsed.
+**State on 31 December 2026:** the current, proven backup is `D:\imedora\backups\docker\20261231-173350`: 35 tables restored with equal
+row counts, 4 attachments. It holds the separate demo passwords (as hashes) and the rights of the restricted role. The one before,
+`20261231-171554-before-app-role`, is older than both changes: after a restore from it the old shared password works again.
+
+**A copy outside this PC.** A backup on the same disk does not survive the loss of the PC, and it holds names, e-mail addresses
+and password hashes. Copy the backup folder, and separately `deploy/secrets`, `deploy/*/keys` and `deploy/ai/.env`, to a USB
+drive encrypted with BitLocker To Go (right-click the drive, *Turn on BitLocker*). Keep its recovery key somewhere else. Compare
+afterwards: `Get-ChildItem E:\<folder> | Get-FileHash` against `SHA256.txt`.
+
+**Real restore**, after a loss: only into an installation with an **empty** database, and never over a running one.
+
+1. Start `database` alone and copy the dump in.
+2. Create the role that the backup refers to. Without it the restore stops with `role "imedora_app" does not exist`:
+   `docker compose exec database psql -U imedora -d imedora -c "CREATE ROLE imedora_app NOLOGIN"`
+3. `pg_restore -U imedora -d imedora --no-owner --exit-on-error --single-transaction`, then unpack `files.tar.gz` into the three volumes.
+4. Start `migrate`. Run `deploy\restrict-database-role.ps1`: it lets the role sign in and checks its rights.
+5. Start `backend` and `frontend`, with `docker-compose.app-role.yml` in `COMPOSE_FILE`.
+
+These steps were rehearsed as a whole on 31 December 2026 in an isolated installation, with `20261231-173350`: 35 equal tables, then a
+complete workflow without errors. A restore into the real volumes was not tried.
+
+## Restricted database role
+
+`imedora_app` reads and writes rows. It cannot change the schema, and the audit log and stock movements are append-only for it.
+Active since 31 December 2026 on this PC. The commands below are for a new installation; make a backup first.
+
+```powershell
+powershell -ExecutionPolicy Bypass -File deploy\restrict-database-role.ps1
+$env:COMPOSE_FILE = 'docker-compose.yml;docker-compose.local.yml;docker-compose.app-role.yml'
+docker compose up -d --no-deps --no-build backend      # the API was away for 4 seconds
+```
+
+From then on every command needs the third file in `COMPOSE_FILE`. **After every migration run the script again**: new tables
+need rights too. Rollback, back to the superuser: set `COMPOSE_FILE` without the third file and repeat the last command; the role may stay.
+
+## Demonstration passwords
+
+Done on this PC on 31 December 2026: `engineer`, `nurse1`, `nurse2`, `technician1` and `technician2` (all `@imedora.example`) each
+have their own password, in `deploy\secrets\demo_accounts.txt`. The old shared password no longer works for them. The
+administrator's password was not changed. Hand each person only their own password, in person; do not send the file.
+
+**Do not run this again on the present installation.** It is for a new one, after the demonstration data is loaded. It works from
+any folder; `CODE` is the organization code:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File D:\imedora\docker-runtime\deploy\separate-demo-passwords.ps1 -Organization CODE
+```
+
+It finds its files in `deploy\secrets` by itself; `-OwnerUrlFile`, `-SharedFile` and `-AccountsFile` name other ones. Everyone with
+one of the five accounts must sign in again. If it stops halfway, the same command finishes the job.
+
+**Undo**, back to the shared password for all five (changes the live accounts): the same command with `-Undo` at the end. It reads
+the shared password from `demo_accounts_password`, so that file is still needed for this.
+
+`demo_accounts_password` is closed to other standard Windows accounts since 31 December 2026, like the other secrets. The command, for a new
+installation:
+
+```powershell
+icacls deploy\secrets\demo_accounts_password /inheritance:r /grant:r "${env:USERNAME}:F" "*S-1-5-18:F" "*S-1-5-32-544:F"
+```
+
+Undo: `icacls deploy\secrets\demo_accounts_password /reset`.
+
+## Other devices on the local network
+
+The web app stays on 127.0.0.1. Over plain HTTP, passwords and sign-in tokens would cross the network unencrypted, and browsers
+refuse a function that the assistant page needs. Other devices use the HTTPS address of the next section. A phone with the
+mobile app uses USB (`mobile/README.md`).
+
+## Domain (Cloudflare Tunnel)
+
+*Prepared, never started.* The tunnel only makes an outgoing connection: no router or firewall port is opened.
+
+**Before:** the web image with the request limits, the restricted database role and separate demonstration passwords are in use.
+
+1. Buy a domain; add it to a Cloudflare account that has two-factor sign-in.
+2. In Cloudflare Zero Trust create the **Access application first**, for `imedora.<domain>`: policy *Allow*, a list of named email
+   addresses, sign-in by one-time code, a short session. Without it, step 3 would publish the site to everyone.
+3. Create a tunnel with one public host name: `imedora.<domain>` to `http://frontend:3000`. Nothing else.
+4. Save its token yourself as `deploy\secrets\cloudflare_tunnel_token` (one line, no quotes). Never send it to anyone.
+5. Start:
+
+   ```powershell
+   $env:COMPOSE_FILE = 'docker-compose.yml;docker-compose.local.yml;docker-compose.app-role.yml;docker-compose.tunnel.yml'
+   docker compose --profile frontend up -d --no-deps --no-build frontend    # joins the separate network "edge"
+   docker compose --profile tunnel up -d --no-deps cloudflared
+   ```
+6. Check from a phone on mobile data: the Access page appears **before** IMedora; an address that is not invited gets no access;
+   signing in works; more than 20 quick wrong sign-ins give 429 for that phone while another device can still sign in.
+
+**Take it offline:** `docker compose --profile tunnel stop cloudflared`. `http://127.0.0.1:13000` keeps working. The tunnel does
+not come back by itself after a restart of Docker or the PC. **If the token leaks:** renew it in Cloudflare, replace the file,
+recreate `cloudflared`. The PC must be on and awake while the site is needed. The mobile app cannot pass the Access page:
+remote use needs either the Cloudflare WARP app on the phone with an Access rule for it, or a decision to do without. Not tried.
 
 ## Timeouts, workers and shutdown (aligned)
 
@@ -376,8 +477,11 @@ alone, copy the dump in, run `pg_restore -U imedora -d imedora --no-owner --exit
   test database (`imedora_integration_test`, 2026-12-08). That server is **PostgreSQL 17.11** (read with
   `SHOW server_version`, 2026-12-08). Compose uses `postgres:17` since 2026-12-26; the full chain, `0001 → 0012`, ran
   there on the first start.
-- **Restricted database role, reminders and sign-in rate limit** are not part of the Compose files: the API connects as the
-  database owner, no reminder is sent, and sign-in attempts are not limited. Settle this before any use on a network.
+- **Reminders** are not part of the Compose files: no reminder is sent.
+- **The restricted database role depends on `COMPOSE_FILE`:** a start without `docker-compose.app-role.yml` undoes it silently.
+- **Request limits** are in the web container (`frontend/nginx.conf`): sign-in and password requests together 10 per minute and
+  address (a burst of 10 more), AI questions 6 per minute and session (a burst of 4 more); then 429. Port 18000 of the backend
+  has no limit and must stay on 127.0.0.1.
 - The nginx of `frontend` forwards `/api` for the web app only; it is not the deferred
   general reverse proxy and does not end TLS.
 
@@ -393,4 +497,4 @@ stays as it is.
 | Ollama connectivity | Decided 2026-12-26: Ollama stays native at first (`docker-compose.local.yml`, `host.docker.internal`). Whether a container reaches a server that listens on `127.0.0.1` only is not verified. | Run the test in [Local model server](#local-model-server). If it fails, decide again; an Ollama container on `ai_internal` is the recommended fallback. |
 | PostgreSQL image | The migration chain ran in Docker up to `0012_stock_ledger`. The image tag is `postgres:17`, not pinned by digest. | Decide whether to pin the image by digest. |
 | Linux permissions of secrets and keys | Compose (non-swarm) bind-mounts these files with their host owner and mode. The documented target is owner-only read for each reader's uid: backend 10002, AI 10001, and the `postgres` image user ([Secret and key permissions](#secret-and-key-permissions-host-validation-pending)). That target is **not validated** on a host. | Apply it on the Linux host and confirm that every container still starts (runtime verification). Never use world-readable modes. Never place the private key where the `ai` service can mount it. Keep `deploy/` out of backups that are less protected than the database. |
-| HTTP only, no TLS | The backend and the web app are published on `127.0.0.1` only, over plain HTTP. No reverse proxy is wired (the Nginx proxy is deferred by owner decision Q1(a)), and uvicorn trusts no `X-Forwarded-*` headers. On a network, passwords, JWTs and hospital data would travel unencrypted. | None for use on this computer. Before publishing on any other address, terminate TLS in front of the web app and add a sign-in rate limit. |
+| HTTP only, no TLS | The backend and the web app are published on `127.0.0.1` only, over plain HTTP. No reverse proxy is wired (the Nginx proxy is deferred by owner decision Q1(a)), and uvicorn trusts no `X-Forwarded-*` headers. On a network, passwords, JWTs and hospital data would travel unencrypted. | None for use on this computer. For other devices use [the domain](#domain-cloudflare-tunnel), which ends TLS. |
