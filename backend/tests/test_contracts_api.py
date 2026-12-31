@@ -58,7 +58,7 @@ def test_roles_and_hospital_isolation(client, contracts, world):
 
 def test_prices_are_not_in_a_technicians_answers(client, contracts):
     h = contracts["h"]
-    c = contracts["signed"](notes="Discount of 777 agreed")
+    c = contracts["signed"](notes="Discount of 777.77 agreed")
     r = client.post(f"{URL}/{c['id']}/amendments", headers=h["admin"], json={
         "signed_date": contracts["day"](-1), **contracts["signatures"], "description": "Raise to 311111",
         "changes": {"value": "311111", "response_time_hours": 6}})
@@ -66,7 +66,7 @@ def test_prices_are_not_in_a_technicians_answers(client, contracts):
     seen = "".join(client.get(f"{URL}{p}", headers=h["tech_h1"]).text for p in
                    ("", "/summary", *(f"/{c['id']}{x}" for x in ("", "/history", "/amendments", "/performance"))))
     seen += client.get(f"{API}/devices/{contracts['d']['icu']['id']}/contracts", headers=h["tech_h1"]).text
-    for secret in ("250000", "311111", "777", "Quarterly", "1% per day"):
+    for secret in ("250000", "311111", "777.77", "Quarterly", "1% per day"):
         assert secret not in seen, secret
     mine = client.get(f"{URL}/{c['id']}", headers=h["tech_h1"]).json()
     assert mine["commercial_hidden"] and mine["value"] is None and mine["response_time_hours"] == 6

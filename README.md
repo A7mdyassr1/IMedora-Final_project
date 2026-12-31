@@ -38,8 +38,9 @@
 
 > [!IMPORTANT]
 > IMedora is a graduation project. It works end to end on a local Windows development machine. It is **not deployed and
-> not validated for production**: no Docker image has been built, and the mobile app has not been tested on a physical
-> phone. See [Known limitations](#known-limitations).
+> not validated for production**: in Docker, the database, the backend and the web app run on one computer only, the AI
+> container has not been started, and the mobile app has not been tested on a physical phone. Current state of every module:
+> [Graduation status](docs/release/GRADUATION_STATUS.md).
 
 ## Table of contents
 
@@ -87,9 +88,9 @@ interface is in Arabic and English, on the web and in a mobile app.
 | Backend API (`backend/`) | Implemented: FastAPI and SQLAlchemy on PostgreSQL. |
 | AI service (`ai/`) | Implemented as a separate service: chatbot, tool calls, document retrieval (RAG), claim checks and answer verification (QVL). |
 | Database (`database/`) | PostgreSQL schema owned by Alembic migrations (`database/migrations`, head `0012_stock_ledger`). |
-| Web app (`frontend/`) | Implemented, Arabic and English, light and dark themes. It has no mock data ([frontend/README.md](frontend/README.md)). Its container has not been built or run. |
+| Web app (`frontend/`) | Implemented, Arabic and English, light and dark themes. It has no mock data ([frontend/README.md](frontend/README.md)). Its container runs locally. |
 | Mobile app (`mobile/`) | Connected to the backend, including the AI assistant, for all four roles; Arabic and English. Mock data is an explicit option of debug builds only. **Not yet tested on a physical phone** ([mobile/README.md](mobile/README.md)). |
-| Deployment | Docker Compose files are prepared, but **no image has been built and no container has run**. |
+| Deployment | Docker Compose, **on one local computer**: database, migrations, backend and web app run. The document index is built; the AI container has not been started. |
 
 ## System architecture
 
@@ -226,6 +227,7 @@ Full contract: [docs/api/ai-service-contract.md](docs/api/ai-service-contract.md
 - **Sample reports** in Arabic and English, with fictional data only: [docs/samples/](docs/samples/). For example, a
   [maintenance record](docs/samples/maintenance-record-en.pdf), a [device history](docs/samples/device-history-en.pdf)
   and a [contract protocol draft](docs/samples/protocol-draft-en.pdf).
+- **Graduation dataset** and the steps of the demonstration: [docs/DEMO_GUIDE.md](docs/DEMO_GUIDE.md).
 - **Synthetic demo data** for development: see the seeds in [database/README.md](database/README.md).
 - The repository holds no application screenshots yet, so none are shown here.
 - The **Contact Us** form of the landing page is for demonstration only: it sends and stores nothing.
@@ -281,7 +283,8 @@ Check: `http://127.0.0.1:8000/health/db` and `http://127.0.0.1:8100/health/ready
 ## Deployment
 
 > [!WARNING]
-> The deployment files are prepared but have never been run. This section is not evidence of a working deployment.
+> Used on one Windows computer with Docker Desktop, published on 127.0.0.1 only. The AI service has not been started in Docker.
+> This is not evidence of a production deployment.
 
 The Compose file defines these services:
 
@@ -304,7 +307,7 @@ The Compose file defines these services:
 
 None of these files is ever committed.
 
-**First-start order** (*unverified*: these commands have not been run):
+**First-start order** (steps 1 to 4 and 6 have been done on one computer; step 5 has not):
 
 ```bash
 # Preparation: starts no containers
@@ -361,8 +364,8 @@ Release status: [docs/release/RELEASE_CHECKLIST.md](docs/release/RELEASE_CHECKLI
 **Not validated yet**
 
 - **Physical Android phone.** Installation, camera (QR and photos) and stored sessions are untested on a device.
-- **Docker runtime.** No image has been built and no container has run.
-- **Migrations in Docker.** They ran on a native PostgreSQL 17.11, not yet in the `postgres:17` container.
+- **AI service in Docker.** Its image and document index are built, but the container has not been started.
+- **Restore in Docker.** A backup was restored and checked in a throwaway container, not yet in a real installation.
 - **Linux host permissions.** The documented least-privilege ownership of secrets and keys is untested.
 - **Container-to-Ollama connectivity.** The AI container has not reached a model server.
 
@@ -384,6 +387,9 @@ Release status: [docs/release/RELEASE_CHECKLIST.md](docs/release/RELEASE_CHECKLI
 
 | Topic | Where |
 |---|---|
+| Status of every module, tests, security review, open points | [docs/release/GRADUATION_STATUS.md](docs/release/GRADUATION_STATUS.md) |
+| User guide, roles and permissions | [docs/USER_GUIDE.md](docs/USER_GUIDE.md) |
+| Demonstration: start, stop, data, scenario | [docs/DEMO_GUIDE.md](docs/DEMO_GUIDE.md) |
 | Backend: setup, structure, tests | [backend/README.md](backend/README.md) |
 | AI service | [ai/README.md](ai/README.md), [docs/ai/](docs/ai/) |
 | AI answer verification (QVL) | [docs/ai/quality-verification-layer.md](docs/ai/quality-verification-layer.md) |

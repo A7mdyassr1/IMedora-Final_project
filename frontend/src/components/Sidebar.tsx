@@ -9,11 +9,14 @@ import {
   ChevronLeft,
   ChevronRight,
   ClipboardList,
+  FileUp,
   Hospital,
   LayoutDashboard,
+  Library,
   Monitor,
   Package,
   Paperclip,
+  ScrollText,
   Settings,
   ShieldAlert,
   UserCog,
@@ -27,7 +30,7 @@ import { useAuth } from '../features/auth/context/AuthContext'
 import { useLanguage } from '../locales/languageStore'
 import type { TranslationKey } from '../locales/translations'
 import { displayHospitalName } from '../locales/displayLabels'
-import { canManageSystemSettings, canManageTechnicians, canManageUsers } from '../features/adminPermissions'
+import { canManageCatalog, canManageSystemSettings, canManageTechnicians, canManageUsers } from '../features/adminPermissions'
 import { canReadMaintenance } from '../utils/maintenancePermissions'
 import SidebarSubmenu from './SidebarSubmenu'
 import './Sidebar.css'
@@ -103,6 +106,9 @@ const menuGroups: SidebarMenuGroup[] = [
       { title: 'المستخدمون والصلاحيات', path: '/users', icon: UsersRound },
       { title: 'الإعدادات', path: '/settings', icon: Settings },
       { title: 'إدارة المؤسسة', path: '/admin/organization', icon: Building2 },
+      { title: 'القوائم الأساسية', path: '/admin/catalog', icon: Library },
+      { title: 'استيراد البيانات', path: '/admin/import', icon: FileUp },
+      { title: 'سجل التدقيق', path: '/admin/audit', icon: ScrollText },
     ],
   },
 ]
@@ -116,7 +122,7 @@ const navPathKeys: Record<string, TranslationKey> = {
   '/tickets': 'tickets', '/technicians': 'technicians', '/inventory': 'inventory', '/risk-management': 'risks',
   '/quality-assurance': 'quality', '/attachments': 'attachments', '/analytics': 'analytics',
   '/notifications': 'notifications', '/ai-assistant': 'assistant', '/users': 'users', '/settings': 'settings',
-  '/admin/organization': 'organizationAdmin',
+  '/admin/organization': 'organizationAdmin', '/admin/catalog': 'catalog', '/admin/import': 'dataImport', '/admin/audit': 'auditLog',
 }
 
 function Sidebar({
@@ -135,7 +141,8 @@ function Sidebar({
       (!STAFF_ONLY.has(item.path) || (user ? canReadMaintenance(user.role) : false)) &&
       (item.path !== '/users' || canManageUsers(user?.role)) &&
       (item.path !== '/technicians' || canManageTechnicians(user?.role)) &&
-      (item.path !== '/admin/organization' || canManageSystemSettings(user?.role)) &&
+      (!['/admin/organization', '/admin/audit'].includes(item.path) || canManageSystemSettings(user?.role)) &&
+      (!['/admin/catalog', '/admin/import'].includes(item.path) || canManageCatalog(user?.role)) &&
       (item.path !== '/inventory' || ['admin', 'biomedical_engineer', 'technician'].includes(user?.role ?? '')) &&
       (item.path !== '/analytics' || ['admin', 'biomedical_engineer', 'technician'].includes(user?.role ?? '')) &&
       (item.path !== '/ai-assistant' || ['admin', 'biomedical_engineer', 'technician'].includes(user?.role ?? '')),

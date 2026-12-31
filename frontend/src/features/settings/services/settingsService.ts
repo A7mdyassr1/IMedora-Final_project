@@ -16,6 +16,8 @@ export const settingsService = {
   uploadHospitalLogo: (id: string, file: File) => apiUpload<HospitalRecord>(`/hospitals/${encodeURIComponent(id)}/logo`, file),
   deleteHospitalLogo: (id: string) => apiSend<HospitalRecord>('DELETE', `/hospitals/${encodeURIComponent(id)}/logo`),
   listHospitals: (): Promise<HospitalRecord[]> => referenceService.hospitals(),
+  updateHospital: (id: string, input: { name: string; address: string }) =>
+    apiSend<HospitalRecord>('PATCH', `/hospitals/${encodeURIComponent(id)}`, { name: input.name.trim(), address: blankToNull(input.address) }),
   listDepartments: (): Promise<DepartmentRecord[]> => referenceService.departments(),
   createDepartment: (input: { name: string; hospital_id: string }) =>
     apiSend<DepartmentRecord>('POST', '/departments', { name: input.name.trim(), hospital_id: input.hospital_id }),

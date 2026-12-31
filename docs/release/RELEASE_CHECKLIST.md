@@ -11,8 +11,8 @@ Status words:
 **IMedora is not released or deployed.** This list says what stands between the current branch and a first
 deployment.
 
-> This page describes 2026-12-24 and earlier. For the graduation release (2026-12-25) see
-> [PROGRESS.md](../PROGRESS.md); the test counts below are older.
+> This page describes 2026-12-24 and earlier; its Docker rows and test counts are out of date. **Current state:
+> [GRADUATION_STATUS.md](GRADUATION_STATUS.md).** For the graduation release of 2026-12-25 see [PROGRESS.md](../PROGRESS.md).
 
 ## Current status by area (2026-12-24)
 

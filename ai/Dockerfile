@@ -18,7 +18,7 @@
 #   Without one the service refuses to start in production (RAG_INDEX_MISSING) - fail closed.
 # - The base image is referenced by tag; pin it by digest once it has been pulled and verified in an approved
 #   environment.
-# STATUS: this version has not been built or run (no Docker engine on the authoring machine) - see
+# STATUS: built, and used for the document index; the service itself has not been started in Docker yet - see
 # docs/deployment/README.md, "Runtime verification".
 FROM python:3.13-slim
 

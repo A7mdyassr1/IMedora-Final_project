@@ -1,13 +1,9 @@
 # IMedora — Deployment (Docker Compose)
 
-**Status (2026-12-30): static configuration only. Nothing here has been built or run yet** — the machine it was
-written on has no Docker engine. The structure is pinned by `ai/tests/test_deployment_config.py` (text checks, not
-a build). Follow "Runtime verification" below on a Linux host with Docker before calling it deployable.
-The 2026-12-08 preparation pass (database health check over TCP, explicit first-start order, operator decisions) is
-also static: none of it has been run. On 2026-12-24 the web app's container files were added and `docker-compose.yml` was
-validated against the official Compose schema; still no image has been built. On 2026-12-30 it was prepared for a first
-local run (PostgreSQL 17, ports on 127.0.0.1 only, fixed project name, health checks, limits, log rotation, a local model
-server); those changes are also only checked as text.
+**Status (2026-12-31): runs on one Windows computer with Docker Desktop.** The images are built; `database`, `backend` and
+`frontend` are healthy, `migrate` finished at `0012_stock_ledger`, the first administrator was created and the document index was
+built. **Not done yet:** starting `ai`, a real restore, a Linux host. Parts of this page marked *unverified* or pending mean
+exactly that. Current state: [GRADUATION_STATUS.md](../release/GRADUATION_STATUS.md).
 
 ## Compose files
 
@@ -40,7 +36,7 @@ health, shutdown, logging and rollback - is in [ai-service.md](ai-service.md).
 | `ai` | `ai/Dockerfile` | `ai_internal` only | **no** | production mode, fail closed; health `/health/ready` |
 | `ai-model` | the `ai` image | `ai_internal` | no | only with `docker-compose.local.yml`: loads the Ollama model and keeps it loaded; `ai` starts after it |
 | `ai-index` | the `ai` image | none | no | profile `tools`: builds the document index into the `ai_index` volume |
-| `frontend` | `frontend/Dockerfile` (nginx, uid 101) | default | `127.0.0.1:13000` | profile `frontend`, not started by default; serves the web app and forwards `/api` to `backend` (`frontend/nginx.conf`); **not built or run yet** |
+| `frontend` | `frontend/Dockerfile` (nginx, uid 101) | default | `127.0.0.1:13000` | profile `frontend`, not started by default; serves the web app and forwards `/api` to `backend` (`frontend/nginx.conf`) |
 
 Volumes: `db_data` (database), `attachments` (uploaded photos) and `avatars` (profile pictures), both to be backed up with
 the database, and `ai_index` (document index). Every application container runs as a non-root user, without capabilities and with `no-new-privileges`. All
@@ -319,35 +315,23 @@ These are estimates; correct them with `docker stats --no-stream`. A container t
 stopped by Docker (`docker inspect` then shows `OOMKilled: true`). Do not run `ai-index` while `ai` runs on a small machine.
 Each container keeps at most three log files of 10 MB.
 
-## Backup and restore (*unverified*)
-
-The database and the two file volumes belong together: stop the API first, so that they match.
+## Backup and restore
 
 ```powershell
-$stamp = Get-Date -Format yyyyMMdd-HHmmss
-$to = "D:\imedora\backups\docker\$stamp"
-New-Item -ItemType Directory $to
-docker compose stop backend
-docker compose exec database pg_dump -U imedora -Fc -f /tmp/imedora.dump imedora
-docker compose cp database:/tmp/imedora.dump "$to\imedora.dump"
-docker compose exec database rm /tmp/imedora.dump
-docker run --rm -v imedora_attachments:/data/attachments:ro -v imedora_avatars:/data/avatars:ro -v "${to}:/backup" `
-  postgres:17 tar -czf /backup/files.tar.gz -C /data attachments avatars
-docker compose start backend
-$hashes = Get-FileHash "$to\*"; $hashes | Format-List | Out-File "$to\SHA256.txt"
+powershell -ExecutionPolicy Bypass -File deploy\backup.ps1
+powershell -ExecutionPolicy Bypass -File deploy\check-backup.ps1 -Backup D:\imedora\backups\docker\<time>
 ```
 
-Use the backup only if every command succeeded. The secrets in `deploy/` are not in it; keep them separately and safely.
+- **`backup.ps1`** stops only the backend for a few seconds, so that database and files match, and starts it again. It saves the
+  database (`imedora.dump`), the attachments, avatars and document index (`files.tar.gz`), the row counts and SHA-256 hashes.
+- **`check-backup.ps1`** restores the dump into a throwaway container without network or volume, compares the row count of every
+  table, checks that every attachment is in the archive, and removes that container. The running installation is not touched.
+- **Not in the backup:** `deploy/secrets/`, `deploy/*/keys/` and `deploy/ai/.env`. Keep a copy in a safe place of your own. Without
+  the keys the data can still be restored, with new secrets; everyone then signs in again.
 
-Prove a backup by restoring it into a **separate** project, never into the running one. That project has its own volumes:
-
-```powershell
-docker compose -p imedora-restore up -d database
-docker compose -p imedora-restore cp "$to\imedora.dump" database:/tmp/imedora.dump
-docker compose -p imedora-restore exec database pg_restore -U imedora -d imedora --no-owner --exit-on-error --single-transaction /tmp/imedora.dump
-```
-
-Then compare the row count of every table with the original, and the files in `files.tar.gz` with the attachment rows.
+**Real restore**, after a loss: only into an installation with an **empty** database, and never over a running one. Start `database`
+alone, copy the dump in, run `pg_restore -U imedora -d imedora --no-owner --exit-on-error --single-transaction`, unpack
+`files.tar.gz` into the three volumes, then start `migrate`, `backend` and `frontend`. This has not been rehearsed.
 
 ## Timeouts, workers and shutdown (aligned)
 
@@ -390,11 +374,11 @@ Then compare the row count of every table with the original, and the files in `f
   `Mako==1.4.3`). `database/requirements.txt` keeps the database team's range (`alembic>=1.13,<2.0`, which includes
   1.20.1), and the image does not use it. The chain `0001 → 0006` ran with these pins against the disposable local
   test database (`imedora_integration_test`, 2026-12-08). That server is **PostgreSQL 17.11** (read with
-  `SHOW server_version`, 2026-12-08). Compose uses `postgres:17` since 2026-12-26; the full chain, `0001 → 0012`, has not
-  run in Docker.
+  `SHOW server_version`, 2026-12-08). Compose uses `postgres:17` since 2026-12-26; the full chain, `0001 → 0012`, ran
+  there on the first start.
 - **Restricted database role, reminders and sign-in rate limit** are not part of the Compose files: the API connects as the
   database owner, no reminder is sent, and sign-in attempts are not limited. Settle this before any use on a network.
-- The `frontend` image has not been built or run. Its nginx forwards `/api` for the web app only; it is not the deferred
+- The nginx of `frontend` forwards `/api` for the web app only; it is not the deferred
   general reverse proxy and does not end TLS.
 
 ## Operator decisions before the first start
@@ -407,6 +391,6 @@ stays as it is.
 | `CORS_ORIGINS` | Not set in compose. The backend default is `http://localhost:3000` (`backend/app/core/config.py`). With `APP_ENV=production`, `*` is refused. The Flutter app is not a browser and needs no entry. | None for the `frontend` service: it forwards `/api`, so the browser sees one origin. If the web app is served from another address, set the exact origin(s) (`scheme://host[:port]`) through the backend's `environment:` allowlist or an override file. |
 | `API_DOCS_ENABLED` | `false` in compose: `/docs`, `/redoc` and `/openapi.json` are not served. | None. Turn it on in a private override file if you need them. |
 | Ollama connectivity | Decided 2026-12-26: Ollama stays native at first (`docker-compose.local.yml`, `host.docker.internal`). Whether a container reaches a server that listens on `127.0.0.1` only is not verified. | Run the test in [Local model server](#local-model-server). If it fails, decide again; an Ollama container on `ai_internal` is the recommended fallback. |
-| PostgreSQL 17 migration run | The full migration chain has not run in Docker (see "Known limits"). The image tag is `postgres:17`, not pinned by digest. | Run "First start" step 3 on an empty `db_data` volume and confirm that `migrate` exits 0 at head `0012_stock_ledger`. Then decide whether to pin the image by digest. |
+| PostgreSQL image | The migration chain ran in Docker up to `0012_stock_ledger`. The image tag is `postgres:17`, not pinned by digest. | Decide whether to pin the image by digest. |
 | Linux permissions of secrets and keys | Compose (non-swarm) bind-mounts these files with their host owner and mode. The documented target is owner-only read for each reader's uid: backend 10002, AI 10001, and the `postgres` image user ([Secret and key permissions](#secret-and-key-permissions-host-validation-pending)). That target is **not validated** on a host. | Apply it on the Linux host and confirm that every container still starts (runtime verification). Never use world-readable modes. Never place the private key where the `ai` service can mount it. Keep `deploy/` out of backups that are less protected than the database. |
 | HTTP only, no TLS | The backend and the web app are published on `127.0.0.1` only, over plain HTTP. No reverse proxy is wired (the Nginx proxy is deferred by owner decision Q1(a)), and uvicorn trusts no `X-Forwarded-*` headers. On a network, passwords, JWTs and hospital data would travel unencrypted. | None for use on this computer. Before publishing on any other address, terminate TLS in front of the web app and add a sign-in rate limit. |

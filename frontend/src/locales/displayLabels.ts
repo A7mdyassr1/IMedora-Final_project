@@ -24,6 +24,7 @@ const departmentsEn: Record<string, string> = {
   'العمليات': 'Surgery',
   'قسم التعقيم': 'Sterilization',
   'التعقيم': 'Sterilization',
+  'المعمل': 'Laboratory',
 }
 
 const demoDevicesEn: Record<string, string> = {
@@ -37,6 +38,12 @@ const demoDevicesEn: Record<string, string> = {
   'جهاز تعقيم بالبخار': 'Steam sterilizer',
   'جهاز أشعة متنقل قديم': 'Older mobile X-ray unit',
   'جهاز تعقيم مؤرشف': 'Archived sterilizer',
+  'جهاز تنفس صناعي': 'Ventilator',
+  'مضخة محاليل': 'Infusion pump',
+  'جهاز موجات فوق صوتية': 'Ultrasound unit',
+  'جهاز صدمات القلب': 'Defibrillator',
+  'وحدة كي جراحي': 'Electrosurgical unit',
+  'جهاز طرد مركزي': 'Centrifuge',
 }
 
 const deviceCategoriesEn: Record<string, string> = {
@@ -45,6 +52,8 @@ const deviceCategoriesEn: Record<string, string> = {
   'أجهزة القلب': 'Cardiology equipment',
   'التعقيم': 'Sterilization',
   'دعم الحياة': 'Life support',
+  'أجهزة الجراحة': 'Surgical equipment',
+  'أجهزة المعامل': 'Laboratory equipment',
 }
 
 const locationsEn: Record<string, string> = {
@@ -61,11 +70,34 @@ const demoTicketTextEn: Record<string, string> = {
   'عطل في جهاز مراقبة المريض': 'Patient monitor malfunction',
   'انخفاض كفاءة جهاز التعقيم': 'Reduced sterilizer efficiency',
   'طلب فحص جهاز تخطيط القلب': 'ECG machine inspection request',
+  'إنذار بطارية متكرر أثناء تشغيل جهاز التنفس.': 'Repeated battery alarm while the ventilator is running.',
+  'تشويش في إشارة تخطيط القلب مع أكثر من مريض.': 'Noisy ECG signal with more than one patient.',
+  'تسرب بخار من باب جهاز التعقيم.': 'Steam leaks from the sterilizer door.',
+  'مضخة المحاليل لا تعمل عند توصيلها بالكهرباء.': 'The infusion pump does not start when plugged in.',
+  'قراءة تشبع الأكسجين غير مستقرة على جهاز المراقبة.': 'Unstable SpO2 reading on the patient monitor.',
+  'وحدة الكي الجراحي لا تعطي خرجًا.': 'The electrosurgical unit gives no output.',
+  'إنذار ضغط الزفير مستمر على جهاز التنفس.': 'Continuous expiratory pressure alarm on the ventilator.',
+  'شاشة جهاز المراقبة تنطفئ من وقت لآخر.': 'The patient monitor screen turns off from time to time.',
+  'صوت غير معتاد عند تحريك ذراع جهاز الأشعة.': 'Unusual noise when the X-ray arm is moved.',
+  'جهاز الصدمات يطلب فحصًا ذاتيًا عند كل تشغيل.': 'The defibrillator asks for a self-test at every start.',
+  'خدش في غلاف مجس الموجات فوق الصوتية.': 'Scratch on the ultrasound probe housing.',
+  'إنذار عدم اتزان في جهاز الطرد المركزي.': 'Imbalance alarm on the centrifuge.',
+  'بلاغ مكرر عن جهاز التخدير.': 'Duplicate report about the anesthesia machine.',
 }
 
 const demoMaintenanceTextEn: Record<string, string> = {
   'فحص الجهاز والتحقق من جاهزيته للتشغيل.': 'Inspected the device and verified operational readiness.',
   'فحص دوري': 'Routine inspection',
+  'صيانة وقائية: تنظيف وفحص الكابلات واختبار الإنذارات والتحقق من الجاهزية.': 'Preventive maintenance: cleaning, cable inspection, alarm test and readiness check.',
+  'زيارة الشركة: فحص شامل واختبار الأداء وتسليم تقرير الزيارة.': 'Company visit: full inspection, performance test and visit report.',
+  'تم استبدال البطارية واختبار التشغيل على البطارية لمدة 30 دقيقة.': 'Replaced the battery and tested battery operation for 30 minutes.',
+  'تم استبدال الكابل والأقطاب والتحقق من الإشارة بجهاز محاكاة.': 'Replaced the cable and electrodes and verified the signal with a simulator.',
+  'تم استبدال حشية الباب وإجراء دورة اختبار كاملة بدون تسرب.': 'Replaced the door gasket and ran a full test cycle without a leak.',
+  'تم استبدال المصهر واختبار معدل التدفق.': 'Replaced the fuse and tested the flow rate.',
+  'تم استبدال كابل قياس الأكسجين ومقارنة القراءة بجهاز مرجعي.': 'Replaced the SpO2 cable and compared the reading with a reference device.',
+  'تم استبدال وحدة إمداد الطاقة وقياس القدرة الخارجة.': 'Replaced the power supply unit and measured the output power.',
+  'التشخيص: تلف صمام الزفير. تم استبدال حساس الأكسجين، والصمام غير متوفر بالمخزون.': 'Diagnosis: damaged exhalation valve. Replaced the oxygen sensor; the valve is out of stock.',
+  'التشخيص الأولي: فحص كابل الشاشة ومصدر الطاقة. العمل مستمر.': 'Initial diagnosis: checked the display cable and power source. Work continues.',
 }
 
 const ticketStatusesEn: Record<string, string> = {

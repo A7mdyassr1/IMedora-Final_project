@@ -1,8 +1,8 @@
 # ------------------------------------------------------------------
 # IMedora — Docker Compose
 #
-# STATUS: static configuration. It has NOT been built or run yet (no Docker engine on the machine it was
-# written on). Runtime verification steps: docs/deployment/README.md.
+# STATUS: runs on one Windows computer with Docker Desktop, except `ai`, which has not been started yet.
+# Details and remaining checks: docs/deployment/README.md.
 #
 # Before the first `docker compose up` (details in docs/deployment/README.md):
 #   - deploy/secrets/{postgres_password,database_url,jwt_secret_key}   (git-ignored)

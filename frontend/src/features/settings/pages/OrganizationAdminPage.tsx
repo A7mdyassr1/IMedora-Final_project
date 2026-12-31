@@ -5,6 +5,7 @@ import PageHeader from '../../../components/layout/PageHeader'
 import { useAuth } from '../../auth/context/AuthContext'
 import { useLanguage } from '../../../locales/languageStore'
 import { getLanguageDirection } from '../../../locales/direction.utils'
+import HospitalDialog from '../components/HospitalDialog'
 import { settingsService } from '../services/settingsService'
 import type { CurrentOrganization, DepartmentRecord, HospitalRecord, LocationInput, LocationRecord } from '../types'
 import { canManageSystemSettings } from '../../adminPermissions'
@@ -32,6 +33,7 @@ export default function OrganizationAdminPage() {
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [editor, setEditor] = useState<Editor>(null)
+  const [hospitalEditor, setHospitalEditor] = useState<HospitalRecord | null>(null)
 
   const load = useCallback(async () => {
     if (!canManageSystemSettings(user?.role)) return
@@ -137,7 +139,7 @@ export default function OrganizationAdminPage() {
         <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
           <SectionHeading title={text('المستشفيات', 'Hospitals')} description={text('المستشفيات التابعة للمؤسسة.', 'Hospitals of this organization.')} />
           <ul className="space-y-3">{hospitals.map((hospital) => <li key={hospital.id} className="rounded-xl border border-teal-200 bg-teal-50 p-4">
-            <h3 className="text-base font-extrabold text-[#173b50]">{hospital.name}</h3>
+            <div className="flex items-start justify-between gap-3"><h3 className="text-base font-extrabold text-[#173b50]">{hospital.name}</h3><button type="button" aria-label={`${text('تعديل', 'Edit')} ${hospital.name}`} onClick={() => setHospitalEditor(hospital)} className="grid size-9 shrink-0 place-items-center rounded-lg border border-teal-200 bg-white text-teal-800 hover:bg-teal-100"><Pencil size={16} /></button></div>
             <p className="mt-1 text-xs text-slate-600"><span dir="ltr" className="font-mono font-bold">{hospital.code}</span> · {hospital.is_active ? text('نشط', 'Active') : text('غير نشط', 'Inactive')}{hospital.address && ` · ${hospital.address}`}</p>
           </li>)}</ul>
         </section>
@@ -159,6 +161,7 @@ export default function OrganizationAdminPage() {
         {filteredLocations.length ? <div className="mt-4 overflow-x-auto rounded-lg border border-slate-200"><table className="w-full min-w-[760px] text-start text-sm"><thead className="bg-slate-50 text-xs text-slate-500"><tr>{[text('المبنى', 'Building'), text('الطابق', 'Floor'), text('الغرفة', 'Room'), text('المستشفى', 'Hospital'), text('الإجراءات', 'Actions')].map((label) => <th key={label} className="px-4 py-3">{label}</th>)}</tr></thead><tbody className="divide-y divide-slate-100">{filteredLocations.map((item) => <tr key={item.id}><td className="px-4 py-3">{item.building ?? '—'}</td><td className="px-4 py-3">{item.floor ?? '—'}</td><td className="px-4 py-3">{item.room ?? '—'}</td><td className="px-4 py-3">{hospitalName(item.hospital_id)}</td><td className="px-4 py-3"><RecordActions text={text} disabled={saving} onEdit={() => setEditor({ kind: 'location', item })} onDelete={() => void removeStructure('location', item)} /></td></tr>)}</tbody></table></div> : <EmptyState title={locationQuery ? text('لا توجد مواقع مطابقة', 'No matching locations') : text('لا توجد مواقع بعد', 'No locations yet')} description={text('أضف موقعًا باستخدام المبنى أو الطابق أو الغرفة.', 'Add a location using a building, floor, or room.')} action={text('إضافة موقع', 'Add location')} onAction={() => setEditor({ kind: 'location' })} />}
       </section>}
     </>}
+    {hospitalEditor && <HospitalDialog hospital={hospitalEditor} onClose={() => setHospitalEditor(null)} onSaved={() => { setHospitalEditor(null); setNotice(text('تم حفظ بيانات المستشفى.', 'Hospital saved.')); void load() }} />}
     {editor && <StructureDialog editor={editor} hospitals={hospitals} saving={saving} direction={direction} text={text} onClose={() => setEditor(null)} onSave={(value) => void saveStructure(value)} />}
   </main>
 }

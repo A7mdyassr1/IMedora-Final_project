@@ -54,6 +54,9 @@ const UsersPage = lazy(() => import('../../features/users/pages/UsersPage'))
 const TechniciansPage = lazy(() => import('../../features/technicians/pages/TechniciansPage'))
 const SettingsPage = lazy(() => import('../../features/settings/pages/SettingsPage'))
 const OrganizationAdminPage = lazy(() => import('../../features/settings/pages/OrganizationAdminPage'))
+const CatalogPage = lazy(() => import('../../features/settings/pages/CatalogPage'))
+const ImportPage = lazy(() => import('../../features/settings/pages/ImportPage'))
+const AuditLogPage = lazy(() => import('../../features/settings/pages/AuditLogPage'))
 
 const ContractsPage = lazy(() => import('../../features/contracts/pages/ContractsPage'))
 const ContractFormPage = lazy(() => import('../../features/contracts/pages/ContractFormPage'))
@@ -267,6 +270,9 @@ const router = createBrowserRouter(createRoutesFromElements(
           <Route path="technicians" element={<Suspense fallback={<PageLoading page="technicians" />}><TechniciansPage /></Suspense>} />
           <Route path="settings" element={<Suspense fallback={<PageLoading page="settings" />}><SettingsPage /></Suspense>} />
           <Route path="admin/organization" element={<Suspense fallback={<PageLoading page="organizationAdmin" />}><OrganizationAdminPage /></Suspense>} />
+          <Route path="admin/catalog" element={<Suspense fallback={<PageLoading page="catalog" />}><CatalogPage /></Suspense>} />
+          <Route path="admin/import" element={<Suspense fallback={<PageLoading page="dataImport" />}><ImportPage /></Suspense>} />
+          <Route path="admin/audit" element={<Suspense fallback={<PageLoading page="auditLog" />}><AuditLogPage /></Suspense>} />
           </Route>
         </Route>
 
