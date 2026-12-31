@@ -50,6 +50,40 @@ NAMED_ZONE = re.compile(r"\s*(?:[A-Z][a-z]+\s+time\b|local time\b|(?:EET|EEST|CE
 PERCENT_OF = _rx(r"(\d+(?:\.\d+)?)\s?%\s*\(\s*(\d+(?:\.\d+)?)\s+(?:of|out of)\s+(\d+(?:\.\d+)?)\s*\)")
 NUMBER = _rx(r"(?<![\w./:,])(\d{1,3}(?:,\d{3})+|\d+)(?:\.(\d+))?")
 
+# Numbers written as words ("two years", "twenty-four hours", "one hundred and fifty minutes", "half an hour")
+_ONES = {w: i for i, w in enumerate("one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen "
+                                    "sixteen seventeen eighteen nineteen".split(), 1)}
+_TENS = {w: 10 * i for i, w in enumerate("twenty thirty forty fifty sixty seventy eighty ninety".split(), 2)}
+_WORD_VALUES = {**_ONES, **_TENS}
+_SMALL = "(?:" + "|".join(sorted(_WORD_VALUES, key=len, reverse=True)) + ")"
+WORD_NUMBER = _rx(
+    rf"(?<![\w-])(?:(?P<half>half\s+an?)|(?:(?P<hundreds>{_SMALL}|a)[\s-]+hundred(?:(?:\s+and\s+|[\s-]+)(?P<rest>{_SMALL}"
+    rf"(?:[\s-]+{_SMALL})?))?|(?P<small>{_SMALL}(?:[\s-]+{_SMALL})?))(?P<plus>\s+and\s+a\s+half)?)(?![A-Za-z0-9])", re.I)
+ONE_AS_COUNT = _rx(r"\b(?:has|have|had|is|was|only|exactly|just|with|found|shows?|holds?|contains?)\s+$", re.I)
+NUMBER_WORDS = frozenset(_WORD_VALUES) | {"hundred", "half"}
+
+
+def _word_value(m: "re.Match[str]") -> Optional[float]:
+    """The value of a WORD_NUMBER match; None when the words are not one number ("two three")."""
+    if m.group("half"):
+        return 0.5
+    small = m.group("small") or m.group("rest")
+    parts = re.split(r"[\s-]+", small.lower()) if small else []
+    if len(parts) == 2 and not (parts[0] in _TENS and _ONES.get(parts[1], 10) < 10):
+        return None
+    hundreds = (m.group("hundreds") or "").lower()
+    value = float(sum(_WORD_VALUES[p] for p in parts) + 100 * (1 if hundreds == "a" else _WORD_VALUES.get(hundreds, 0)))
+    return value + 0.5 if m.group("plus") else value
+
+
+def as_digits(text: str) -> str:
+    """The text with its written numbers as digits, to look a value up in it. Never shown."""
+    def digits(m: "re.Match[str]") -> str:
+        value = _word_value(m)
+        return m.group(0) if value is None else f"{value:g}"
+    return WORD_NUMBER.sub(digits, text)
+
+
 RECORD_PROVENANCE = _rx(
     r"\b(?:according to|based on|per|as (?:shown|recorded) in)\s+(?:the\s+|our\s+|your\s+|imedora(?:'s)?\s+|hospital\s+)*"
     r"(?:records?|database|system|data)\b"
@@ -372,6 +406,36 @@ def extract(text: str, index: int = 0) -> Sentence:
                         "next_word": (re.match(r"\s([A-Za-z]{2,})", text[end:]) or [None, None])[1]
                         if unit is None else None}))
 
+    # the same numbers written as words: read only with a unit or a counted noun, except in a sentence about a document
+    about_document = bool(DOC_PROVENANCE.search(text) or DOC_CONTEXT.search(text))
+    for m in WORD_NUMBER.finditer(text):
+        value = _word_value(m)
+        if value is None or _overlaps(m.span(), taken):
+            continue
+        end = m.end()
+        gap = re.compile(r"(?:\s*\(\d+(?:\.\d+)?\))?(?:-(?=[A-Za-z]))?").match(text, end).end()  # "two (2) years", "two-year"
+        unit_m = UNIT_AFTER_NUMBER.match(text, gap)
+        if unit_m and len(unit_m.group(1)) == 1 and unit_m.group(1).isalpha():
+            unit_m = None  # "one a day": a letter is not a unit after a word
+        if unit_m is None and gap > end and text[gap - 1] == "-":
+            continue  # "one-way", "two-stage": not a quantity
+        unit = canonical(unit_m.group(1)) if unit_m else None
+        rate_m = UNIT_DENOMINATOR.match(text, unit_m.end()) if unit_m else None
+        if unit and rate_m and canonical(rate_m.group(1)):
+            unit, unit_m = compound(unit, canonical(rate_m.group(1))), rate_m
+        noun = singular(unit_m.group(1)) if unit == "count" else None
+        counted = COUNTED_NOUN.match(text, end) if unit is None else None
+        if counted and not re.search(r"\bof\b", counted.group(0), re.I):  # "one of the devices" counts nothing
+            unit, noun = "count", singular(counted.group(1))
+        if value == 1 and unit == "count" and not ONE_AS_COUNT.search(text[:m.start()]):
+            continue  # "in one record and ... in another": a pronoun, not a count
+        if unit is None and (not about_document or value == 1):
+            continue
+        stop = unit_m.end() if unit_m else end
+        add(Atom("number", text[m.start():stop], m.start(), stop, value=value, unit=unit,
+                 decimals=0 if value == int(value) else 1,
+                 extra={"year_like": False, "noun": noun, "next_word": None, "written": True}))
+
     # record attributes
     for spec in ATTRIBUTES:
         pattern = spec.pattern or _anchored(spec.values)
@@ -424,8 +488,9 @@ def extract(text: str, index: int = 0) -> Sentence:
     s.says_not_found = bool(NOT_FOUND_STATEMENT.search(text))
     s.hedged = bool(HEDGE.search(text))
     s.deictic = bool(DEICTIC.search(text))
-    s.record_noun_count = bool(NUMBER_WITH_RECORD_NOUN.search(text))
-    s.device_type_count = bool(NUMBER_WITH_TYPE_NOUN.search(text))
+    written_counts = {a.extra["noun"] for a in atoms if a.kind == "number" and a.extra.get("written") and a.unit == "count"}
+    s.record_noun_count = bool(NUMBER_WITH_RECORD_NOUN.search(text) or written_counts - DEVICE_TYPES)
+    s.device_type_count = bool(NUMBER_WITH_TYPE_NOUN.search(text) or written_counts & DEVICE_TYPES)
     atoms.sort(key=lambda a: a.start)
     return s
 
@@ -437,7 +502,7 @@ def extract_all(text: str) -> List[Sentence]:
 def content_words(text: str) -> Set[str]:
     """Lower-cased words that carry meaning (for topical overlap between a claim and a document passage)."""
     words = re.findall(r"[a-z][a-z0-9]+", text.lower())
-    return {_stem(w) for w in words if w not in STOPWORDS and len(w) > 2}
+    return {_stem(w) for w in words if w not in STOPWORDS and w not in NUMBER_WORDS and len(w) > 2}
 
 
 def _stem(word: str) -> str:

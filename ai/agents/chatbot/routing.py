@@ -187,6 +187,20 @@ _CONCEPT = re.compile(r"\bdifference between\b|\bwhat (?:is|does) (?:an? |the )?
                       r"|(?<!\w)(?:ما\s+)?(?:ال)?فرق\s+بين(?!\w)|(?<!\w)(?:ما\s+)?(?:معني|تعريف|المقصود)(?!\w)")
 
 
+# "Perseus A500", "LIFEPAK 20e": a product name followed by a model that mixes letters and digits (never "January 2024", "Room 201")
+_PRODUCT_MODEL = re.compile(r"(?<![\w-])[A-Z][A-Za-z]{2,}\s+(?:[A-Za-z]{1,3}\d{2,4}[A-Za-z]{0,2}|\d{2,4}[A-Za-z]{1,2})(?![\w-])")
+_EN_OWN_RECORDS = re.compile(r"\b(?:our|we have|do we|tickets?|requests?|due|scheduled|history|stock|department|status|serial)\b|\b[a-z]\w*-\w*\d")
+_AR_OWN_RECORDS = re.compile(r"(?<!\w)[وفبلك]{0,2}(?:ال)?(?:لدينا|عندنا|بلاغ|بلاغات|تذاكر|تذكره|طلبات|موعد|مواعيد|سجل|سجلات|مخزون|قسم|حاله)(?!\w)"
+                             r"|[A-Za-z]\w*-\w*\d")
+
+
+def product_question(question: str) -> bool:
+    """A question about a product model as such, not about this hospital's devices of it: its manual may answer it. It does
+    not force a search (document_intent) - the agent searches when the model's own plan did not."""
+    return bool(_PRODUCT_MODEL.search(question)) and not (
+        _EN_OWN_RECORDS.search(question.casefold()) or _AR_OWN_RECORDS.search(normalise_arabic(question)))
+
+
 def concept_question(question: str) -> bool:
     text = f"{question.casefold()} {normalise_arabic(question)}"
     return bool(_CONCEPT.search(text)) and not (_EN_RECORDS.search(text) or _AR_RECORDS.search(text))

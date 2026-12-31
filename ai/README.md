@@ -537,6 +537,17 @@ More (one component, type check, opt-in local real-model tests): [docs/ai/README
   `docs/ai/quality-verification-layer.md`. Tests: `test_qvl_rules.py`, `test_qvl_scope.py`,
   `test_qvl_gate.py`, `test_qvl_chatbot.py`, `test_qvl_contract.py`; baseline plugin
   `ai/tests/qvl_baseline.py`.
+- **Citations and written numbers in document answers (2026-12-31):** a quoted text of three words or more is accepted only
+  word for word from a retrieved passage of the cited document, and as the *name* of a source only when it is that page's
+  printed title. Numbers written as words ("two years") are checked like digits; when documents are the only source, every
+  sentence with a number is checked against them, and a reply of which only the source could be checked is `REVIEW_REQUIRED`
+  (`QVL-GRD-007`). The log line has fixed reason codes, never text. *Limits:* a value that the layout of a PDF separates from
+  its label stays unverified; statements without a number are not understood. A question about a product model ("Perseus
+  A500") for which the model planned no document search gets one in code. Tests: `test_document_citations.py`,
+  `test_product_questions.py`.
+- **Records that could not be read (2026-12-31):** when a question asks for hospital records, the lookup is refused or switched
+  off, and only documents (for stock: or general knowledge) are found, the reply is a fixed message. Before, the model could
+  conclude "there is no such device". `test_closed_records.py`.
 - **Phase AI-11 – AI-12 (next):** Knowledge, Analytics and Report agents;
   orchestrator routing by intent.
 - **Phase AI-13:** evaluation framework.

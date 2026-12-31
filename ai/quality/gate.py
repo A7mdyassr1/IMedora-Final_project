@@ -115,7 +115,9 @@ def grounding_rules(grounding: Optional[GroundingResult],
     if grounding.record_lookups and grounding.empty_record_lookups == grounding.record_lookups \
             and not grounding.absence_established:
         rules.add("QVL-GRD-014")
-    if evaluated == 0:
+    if grounding.document_answer_unchecked:
+        rules.add("QVL-GRD-007")  # what it says about the documents has no evidence behind it: at most a source was checked
+    elif evaluated == 0:
         rules.add("QVL-GRD-015" if grounding.record_lookups else "QVL-GRD-000")
     return rules, True, evaluated
 

@@ -17,7 +17,7 @@ import re
 from typing import Any, Callable, Iterable, List, Optional, Sequence, Tuple
 
 from ai.grounding.evidence import EvidenceCollector, ExecutedCall, conflicts_from_issues
-from ai.grounding.extraction import extract_all
+from ai.grounding.extraction import as_digits, extract_all, split_sentences
 from ai.grounding.models import AtomKind, ClaimCheck, ClaimStatus, EvidenceKind, GroundingResult
 from ai.grounding.verification import Verifier, _safe
 
@@ -78,6 +78,7 @@ class Grounder:
             result.record_lookups = len(lookups)
             result.empty_record_lookups = sum(l.execution_status == "DATA_NOT_FOUND" for l in lookups)
             whole_reply_checks(result, message)  # D7: across sentences
+            result.document_answer_unchecked = document_answer_unchecked(result, message)
             result.notes = self._notes(result, message, evidence)
             return result
         except Exception as exc:  # noqa: BLE001 - the answer must still be returned, with a visible warning
@@ -110,6 +111,23 @@ class Grounder:
         if knowledge_used and not GENERAL_LABEL_PATTERN.search(message):
             notes.append(GENERAL_LABEL_NOTE)
         return notes
+
+
+# "The retrieved passages do not cover this.": says only that there is no answer, so there is nothing to compare
+NOT_COVERED = re.compile(
+    r"[^,;:]*\b(?:passages?|excerpts?|documents?|manuals?|guides?|results?)\b[^,;:]*\b(?:do|does|did)(?: not|n['’]t) "
+    r"(?:cover|contain|specify|mention|include|provide|state|give|answer|address|list)\b"
+    r"(?:(?!\b(?:so|but|and|because|therefore|however|which|any|never)\b)[^,;:])*", re.I)
+
+
+def document_answer_unchecked(result: GroundingResult, message: str) -> bool:
+    """Documents were retrieved and no record was looked up, but the reply holds nothing that was compared with a passage: a
+    source that exists says nothing about whether the statement next to it is true."""
+    if not result.retrieved_documents or result.record_lookups:
+        return False
+    if any(c.atom != AtomKind.CITATION for c in result.checks()):
+        return False
+    return not all(NOT_COVERED.fullmatch(s.strip()) for s in split_sentences(message))
 
 
 def _line(check: ClaimCheck) -> Optional[str]:
@@ -187,7 +205,7 @@ def _separate_visits(a: ClaimCheck, a_text: str, b: ClaimCheck, b_text: str) -> 
 
 def _stated(message: str, value: str) -> bool:
     """Whether the reply states a value: a number as a number, a date by its day, a code word with or without '_'."""
-    text, value = message.lower(), str(value).strip().lower()
+    text, value = as_digits(message.lower()), as_digits(str(value).strip().lower())
     number = re.match(r"-?\d+(?:\.\d+)?", value)
     if re.match(r"\d{4}-\d{2}-\d{2}", value):
         return value[:10] in text

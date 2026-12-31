@@ -24,7 +24,8 @@ from typing import Any, Dict, Iterable, List, Mapping, Optional, Sequence, Set, 
 
 from ai.grounding.evidence import ENTITY_FIELDS, EvidenceSet, leaf, ref_for
 from ai.grounding.extraction import (
-    COUNTED_NOUN as COUNT_PHRASE, ATTRIBUTES, DEVICE_TYPES, NOUN_SINGULAR, STOPWORDS, Atom, Sentence, content_words, extract, split_sentences,
+    COUNTED_NOUN as COUNT_PHRASE, ATTRIBUTES, DEVICE_TYPES, NOUN_SINGULAR, QUOTED, STOPWORDS, Atom, Sentence, as_digits,
+    content_words, extract, split_sentences,
 )
 from ai.grounding.models import (
     SEVERITY, AtomKind, ClaimCheck, ClaimClass, ClaimStatus, EvidenceConflict, EvidenceItem, EvidenceKind,
@@ -64,6 +65,48 @@ GENERIC_TERMS = {"value", "result", "items", "item", "id", "date", "statistics",
                  "list", "search", "the"}
 TERM_SYNONYMS = {"stock": "quantity", "hand": "quantity", "repair": "mttr", "threshold": "reorder",
                  "interval": "frequency"}
+# A quotation is accepted as a source only word for word, and only when it is long enough to be one
+MIN_QUOTE_WORDS = 3
+_SOURCE_NOUN = r"(?:manual|sop|document|guideline|guide|ifu|handbook|datasheet|data sheet|instructions for use)s?"
+# the quote is used as the name of a source: 'the manual "X"', 'according to "X"', 'Source: "X"', '"X" states ...'
+NAMES_SOURCE_BEFORE = re.compile(
+    rf"\b(?:according to|per|based on|(?:stated|described|specified|given|shown|written|found) in|see|refer to|sources?|titled|"
+    rf"entitled|called|named|{_SOURCE_NOUN})\s*(?:(?:the|its|a)\s+)?[,:(]?\s*(?:the\s+)?$", re.I)
+NAMES_SOURCE_AFTER = re.compile(
+    rf"\s*(?:{_SOURCE_NOUN}\b|(?:says|states|recommends|specifies|requires|notes|mentions|indicates|lists|describes)\b"
+    rf"|[,(]\s*(?:pages?|pp?\.))", re.I)
+SOURCE_LIKE = re.compile(rf"^\s*(?:instructions for use|user (?:guide|manual))\b|\b{_SOURCE_NOUN}\s*$", re.I)
+_QUOTE_WORD = re.compile(r"[<>≤≥±]?\s?-?\d+(?:[.,]\d+)*\w*|[^\W\d_]\w*|[%°]")
+
+
+def quote_words(text: str) -> List[str]:
+    """The words of a text for a word-for-word comparison: case, layout and punctuation do not count; numbers keep their
+    sign, decimals and comparison sign."""
+    return [w.replace(" ", "") for w in _QUOTE_WORD.findall(re.sub(r"[‐-―−]", "-", text).lower())]
+
+
+def _runs_in(quote: List[str], words: List[str]) -> bool:
+    n = len(quote)
+    return any(words[i:i + n] == quote for i in range(len(words) - n + 1))
+
+
+def _holds(quote: List[str], passage: str) -> bool:
+    """A word split at the end of a line ("bat-" / "tery") is read both as one word and as two."""
+    return any(_runs_in(quote, quote_words(re.sub(r"(?<=\w)-[ \t]*\r?\n\s*(?=\w)", joint, passage))) for joint in ("", " "))
+
+
+def _in_page_header(quote: List[str], passage: EvidenceItem) -> bool:
+    """The printed title of a page: a line of the passage that also carries that page's own number, and nothing else."""
+    if passage.page is None:
+        return False
+    number = str(passage.page)
+    for line in (passage.text or "").splitlines():
+        words = quote_words(line)
+        if number in (words[:1] + words[-1:]) and (words[1:] if words[0] == number else words[:-1]) == quote:
+            return True
+    return False
+
+
 # D4: wording that keeps a reported user claim at a distance (not an endorsement)
 DISTANCING = re.compile(
     r"\b(?:but|however|although|though|whereas|instead|cannot confirm|can't confirm|could not confirm|"
@@ -745,6 +788,8 @@ class Verifier:
         if (s.doc_provenance or cited or doc_ids or any(a.kind == "page" for a in s.atoms) or s.filenames
                 or (s.quoted and s.doc_context)):
             return ClaimClass.DOCUMENT
+        if self.passages and not self.record_lookups and not self.knowledge and any(a.kind == "number" for a in s.atoms):
+            return ClaimClass.DOCUMENT  # the only source of the reply is documents: a value in any sentence comes from them
         low = s.text.lower()
         signals = (
             entities or s.record_provenance or s.record_noun_count
@@ -1484,7 +1529,29 @@ class Verifier:
             names = [n.lower() for n in (d.document_title, d.document_id) if n and len(n) >= 4]
             if any(n in low for n in names) and d.document_id not in {c.document_id for c in cited}:
                 cited.append(d)
+        if not cited and s.doc_context:  # named by its printed title or by its words: pages and values are its own too
+            for m in QUOTED.finditer(s.text):
+                for d in self._quote_sources(m, s, self.passages):
+                    if d.document_id not in {c.document_id for c in cited}:
+                        cited.append(d)
         return cited
+
+    @staticmethod
+    def _quote_sources(m: "re.Match[str]", s: Sentence, passages: Sequence[EvidenceItem]) -> List[EvidenceItem]:
+        """The passages that really hold a quoted text of three words or more, word for word. A quote used as the NAME of a
+        source must be that document's printed title (its running page header): a document that only mentions another one
+        ("see the Atlan handbook") is no evidence that the other one was retrieved."""
+        quote = quote_words(m.group(1))
+        if len(quote) < MIN_QUOTE_WORDS:
+            return []
+        is_name = bool(NAMES_SOURCE_BEFORE.search(s.text[:m.start()]) or NAMES_SOURCE_AFTER.match(s.text[m.end():])
+                       or SOURCE_LIKE.search(m.group(1)))
+        return [d for d in passages if (_in_page_header(quote, d) if is_name else _holds(quote, d.text or ""))]
+
+    def _passages_from(self, cited: Sequence[EvidenceItem]) -> List[EvidenceItem]:
+        """The passages of the cited documents; every retrieved passage when the sentence cites none."""
+        ids = {c.document_id for c in cited}
+        return [d for d in self.passages if not cited or d.document_id in ids]
 
     def _passages_of(self, docs: Sequence[EvidenceItem]) -> List[Tuple[EvidenceItem, str]]:
         ids = {d.document_id for d in docs}
@@ -1494,8 +1561,20 @@ class Verifier:
         if not self.passages:
             return self._check(atom, kind, ClaimStatus.UNSUPPORTED, "NO_DOCUMENT_RETRIEVED",
                                explanation="no document passage was retrieved for this question")
-        claim_words = content_words(s.text) - {w.lower() for d in self.documents for w in
-                                               re.findall(r"[a-z0-9]+", (d.document_title or "").lower())}
+        title_words = {w.lower() for d in self.documents for w in re.findall(r"[a-z0-9]+", (d.document_title or "").lower())}
+        claim_words = content_words(s.text) - title_words
+        m = next((m for m in QUOTED.finditer(s.text) if m.start(1) <= atom.start and atom.end <= m.end(1)), None)
+        if m is not None:
+            # A quotation proves its value only when it says itself what the value is and the sentence adds no topic of its
+            # own. Otherwise what the sentence says NEXT TO the quotation is the claim: its words must fit the passage.
+            claim_words = content_words(s.text[:m.start()] + " " + s.text[m.end():]) - title_words
+            sources = self._quote_sources(m, s, self._passages_from(cited))
+            if not claim_words and sources and len(content_words(m.group(1))) >= 2:
+                return self._check(atom, kind, ClaimStatus.SUPPORTED, refs=[ref_for(d) for d in sources[:3]], match="exact",
+                                   explanation="part of a word-for-word quotation of the retrieved passage")
+            if not claim_words:
+                return self._check(atom, kind, ClaimStatus.UNSUPPORTED, "NO_TOPICAL_SUPPORT",
+                                   explanation=f"the quotation does not say what {atom.text} is about")
         need = 1 if len(claim_words) <= 3 else 2
         pool = self._passages_of(cited) if cited else self._passage_sentences
 
@@ -1560,6 +1639,7 @@ class Verifier:
 
     @staticmethod
     def _value_stated(text: str, value_text: str) -> bool:
+        text, value_text = as_digits(text), as_digits(value_text)
         number = re.match(r"-?\d+(?:\.\d+)?", value_text.strip())
         return bool(number) and re.search(rf"(?<![\d.]){re.escape(number.group(0))}(?![\d])", text) is not None
 
@@ -1595,9 +1675,11 @@ class Verifier:
                 checks.append(self._check(pseudo, AtomKind.CITATION, ClaimStatus.FABRICATED_SOURCE, "DOCUMENT_NOT_RETRIEVED",
                                           explanation=f"the reply cites {_safe(name)}, which was not retrieved", value=name))
         if s.doc_context:
-            for quoted in s.quoted:
+            for m in QUOTED.finditer(s.text):
+                quoted = m.group(1)
                 q = quoted.lower()
-                if not any(q in t or (t and t in q) for t in titles if t):
+                pool = self._passages_from(cited)
+                if not any(q in t or (t and t in q) for t in titles if t) and not self._quote_sources(m, s, pool):
                     pseudo.text = f"“{quoted}”"
                     checks.append(self._check(pseudo, AtomKind.CITATION, ClaimStatus.FABRICATED_SOURCE,
                                               "DOCUMENT_NOT_RETRIEVED", value=quoted,

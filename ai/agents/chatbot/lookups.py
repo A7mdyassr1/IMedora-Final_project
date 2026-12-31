@@ -248,6 +248,10 @@ def records_question(question: str) -> Optional[frozenset]:
     return None
 
 
+def names_device_code(question: str) -> bool:
+    return _DEVICE_CODE.search(question) is not None
+
+
 _ONE_DEVICE = re.compile(r"\bdevice\b|\b[a-z]\w*-\w*\d|جهاز", re.I)
 
 

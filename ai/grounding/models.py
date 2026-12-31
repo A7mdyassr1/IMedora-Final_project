@@ -12,6 +12,7 @@ Grounding models (Phase AI-10) - INTERNAL. None of these is part of the public C
 
 Statuses are decided in code by ai/grounding/verification.py, never by the language model.
 """
+import re
 from enum import Enum
 from typing import Any, Dict, List, Optional
 
@@ -103,6 +104,9 @@ class AtomKind(str, Enum):
     ABSENCE = "absence"                      # "there are no open tickets"
 
 
+REASON_CODE = re.compile(r"[A-Z][A-Z_]{2,40}")
+
+
 class ClaimStatus(str, Enum):
     SUPPORTED = "supported"
     CONTRADICTED = "contradicted"            # the evidence says something else
@@ -172,6 +176,9 @@ class GroundingResult(BaseModel):
     retrieved_documents: List[EvidenceReference] = Field(
         default_factory=list, description="Every document passage retrieved for the request, cited or not.")
 
+    # the reply answers from documents, but none of its values or statements was compared with a passage (only a source was named)
+    document_answer_unchecked: bool = False
+
     def checks(self, status: Optional[ClaimStatus] = None) -> List[ClaimCheck]:
         return [c for claim in self.claims for c in claim.checks if status is None or c.status == status]
 
@@ -186,6 +193,16 @@ class GroundingResult(BaseModel):
         return any(c.status == ClaimStatus.SUPPORTED and (
             (c.atom == AtomKind.ABSENCE and c.match == "exact")
             or (c.atom == AtomKind.IDENTIFIER and c.match == "not_found")) for c in self.checks())
+
+    def reason_codes(self) -> Dict[str, int]:
+        """Why claims were not supported: how often each fixed reason code occurs. Safe to log - anything that does not look
+        like a code is counted as OTHER, so no text of the reply or the evidence can get in."""
+        out: Dict[str, int] = {}
+        for c in self.checks():
+            if c.status != ClaimStatus.SUPPORTED and c.reason:
+                code = c.reason if REASON_CODE.fullmatch(c.reason) else "OTHER"
+                out[code] = out.get(code, 0) + 1
+        return dict(sorted(out.items()))
 
     def summary(self) -> Dict[str, int]:
         """Counts only - safe to log (no reply text, no evidence values)."""

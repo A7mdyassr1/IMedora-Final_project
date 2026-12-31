@@ -57,7 +57,7 @@ from ai.agents.chatbot.prompt_budget import HISTORY_SHARE, MIN_RESULT_TOKENS, al
 from ai.agents.chatbot.routing import (
     CLINICAL_REFUSAL, CLINICAL_REFUSAL_AR, cause_question, claims_document_silence, clinical_question, concept_question,
     definition_question, document_intent, english_terms,
-    fault_question, normalise_arabic, search_query,
+    fault_question, normalise_arabic, product_question, search_query,
 )
 from ai.agents.chatbot.wording import has_foreign_script, tidy, without_foreign_script
 from ai.agents.prompts import load_prompt
@@ -411,6 +411,10 @@ class ChatbotAgent:
                 executed = []  # nothing to look up
             else:
                 executed = self._gather(question, device_id, history, system, boundary, session, catalogue, initial=routed)
+                # "How long does the battery of the Perseus A500 last?": a small model often answers without looking anything up
+                if not (route or wanted or records or device_id) and product_question(question) \
+                        and not any(e.call.tool == "search_documents" for e in executed):
+                    executed += self._routed_search(question, session)
             executed += self._ticket_lookup(wanted, one_device, executed, offered, session)
             executed += self._device_count(question, executed, offered, session)
             # "What causes this alarm on NKH-001, and does it have tickets?": both halves are known data, see _both_parts
@@ -431,6 +435,14 @@ class ChatbotAgent:
         fixed = None if failed else self._no_answer_possible(question, wanted, executed, offered)
         if records and not (failed or fixed or available):  # not even tried: "nothing was found" would be untrue
             fixed = lookups.RECORDS_NOT_PERMITTED[records][arabic_question]
+        closed = None if route or failed or fixed or not available \
+            else self._records_closed(question, executed, offered, documents_only=source_type == SourceType.rag_document)
+        if closed == ToolErrorCode.SERVICE_UNAVAILABLE:
+            failed = True
+        elif closed:
+            fixed = lookups.RECORDS_NOT_PERMITTED[lookups.records_question(question) or lookups.DEVICE_RECORD_TOOLS][arabic_question]
+        if closed:  # the passages found cannot answer it
+            source_type, sources, available = SourceType.unavailable, [], False
         if failed:
             message = self._retrieval_failed_message(executed)  # nothing to ground an answer on: don't ask the model
         elif fixed:
@@ -493,10 +505,11 @@ class ChatbotAgent:
                                 incomplete=incomplete, system_message=failed or bool(fixed or listed), arabic=arabic,
                                 incomplete_warning=INCOMPLETE_GROUNDING_WARNING)
         logger.info(
-            "chatbot tools=%s source_type=%s data_available=%s issues=%s retrieval_failed=%s grounding=%s route=%s "
-            "incomplete=%s fixed=%s verification=%s",
+            "chatbot tools=%s source_type=%s data_available=%s issues=%s retrieval_failed=%s grounding=%s reasons=%s "
+            "route=%s incomplete=%s fixed=%s verification=%s",
             [r.tool_name for r in results], source_type.value, available, [i.code.value for i in issues], failed,
             grounding.summary() if grounding else None,  # counts only: no reply text, no evidence values
+            grounding.reason_codes() if grounding else None,  # fixed codes such as PAGE_NOT_RETRIEVED, never text
             route, incomplete, bool(fixed), decision.summary.outcome.value,
         )
         kind = answer_type(self.registry, results, source_type)
@@ -803,6 +816,24 @@ class ChatbotAgent:
             return []
         call = ToolCall(tool=lookups.DEVICE_COUNT)
         return [_Executed(call, session.execute(call.tool, call.arguments))]
+
+    def _records_closed(self, question: str, executed: Sequence[_Executed], offered: Iterable[str],
+                        documents_only: bool) -> Optional[ToolErrorCode]:
+        """Why the records a question asks for could not be read, when only documents or general knowledge were found: from
+        those the model would conclude "there is no such device" (live finding, 2026-12-31). None when the records were
+        read, or not asked for. General knowledge does answer "what causes this alarm on NKH-001", but never what is in stock."""
+        asked = lookups.records_question(question)
+        if not documents_only and asked != lookups.STOCK_TOOLS:
+            return None
+        tried = {result_status(e.result) for e in executed if self.registry.has(e.call.tool) and CATEGORY_SOURCE.get(
+            self.registry.get(e.call.tool).category, SourceType.structured_data) == SourceType.structured_data}
+        if not tried <= {ToolErrorCode.PERMISSION_DENIED, ToolErrorCode.SERVICE_UNAVAILABLE}:
+            return None
+        if ToolErrorCode.SERVICE_UNAVAILABLE in tried and (asked or lookups.names_device_code(question)):
+            return ToolErrorCode.SERVICE_UNAVAILABLE
+        if (tried and lookups.names_device_code(question)) or (asked and asked.isdisjoint(offered)):
+            return ToolErrorCode.PERMISSION_DENIED
+        return None
 
     def _no_answer_possible(self, question: str, wanted: Optional[str], executed: Sequence[_Executed],
                             offered: Iterable[str]) -> Optional[str]:
