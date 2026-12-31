@@ -101,7 +101,10 @@ class PagedListViewState<T> extends State<PagedListView<T>> {
     if (_items.isEmpty) {
       if (_loading) return const LoadingView();
       if (error is ForbiddenFailure) {
-        return EmptyView(icon: Icons.lock_outline, message: error.message);
+        return EmptyView(
+          icon: Icons.lock_outline,
+          message: context.l10n.msg(error.message),
+        );
       }
       if (error is NotFoundFailure) {
         return EmptyView(

@@ -1,0 +1,219 @@
+{
+  "category": "Patient Monitor",
+  "aliases": [
+    "patient monitor",
+    "bedside monitor",
+    "vital signs monitor",
+    "multiparameter monitor",
+    "monitor"
+  ],
+  "description": "Bedside device that continuously displays and alarms on vital signs such as ECG, heart rate, blood pressure, oxygen saturation and temperature.",
+  "intended_use": "Continuous or spot monitoring of patients in ICU, operating rooms, emergency and general wards.",
+  "key_components": [
+    "Parameter modules (ECG, SpO2, NIBP, temperature, invasive pressure)",
+    "Patient cables, leads, cuffs and probes",
+    "Display and alarm system",
+    "Internal battery and power supply",
+    "Network interface to a central station"
+  ],
+  "common_issues": [
+    {
+      "issue": "ECG noise or lead-off alarms",
+      "typical_causes": [
+        "Poor electrode contact",
+        "Damaged lead wire or cable",
+        "Electrical interference"
+      ],
+      "first_checks": [
+        "Replace electrodes and re-prep the skin",
+        "Swap the lead set to isolate a bad cable",
+        "Move nearby interference sources away"
+      ]
+    },
+    {
+      "issue": "SpO2 reading missing or unstable",
+      "typical_causes": [
+        "Damaged or dirty sensor",
+        "Poor perfusion or motion",
+        "Faulty extension cable"
+      ],
+      "first_checks": [
+        "Try another sensor and site",
+        "Clean the sensor window",
+        "Test the cable on another monitor"
+      ]
+    },
+    {
+      "issue": "Blood pressure cuff will not inflate or reads erratically",
+      "typical_causes": [
+        "Leaking cuff or hose",
+        "Loose connector",
+        "Pump or valve wear"
+      ],
+      "first_checks": [
+        "Inspect the cuff and tubing for leaks",
+        "Run the manufacturer's NIBP leak test",
+        "Check the pump and valve if leaks are ruled out"
+      ]
+    },
+    {
+      "issue": "Central station connection lost",
+      "typical_causes": [
+        "Network cable or port fault",
+        "Configuration or IP change"
+      ],
+      "first_checks": [
+        "Check cable and link lights",
+        "Verify network settings with IT"
+      ]
+    },
+    {
+      "issue": "Battery alarm or battery runs down quickly",
+      "typical_causes": [
+        "Running on battery because the power cable is unplugged or loose",
+        "Battery not fully charged",
+        "Aged battery that no longer holds its charge",
+        "Charger or power supply fault",
+        "Dirty or loose battery connector"
+      ],
+      "first_checks": [
+        "Confirm the power cable is seated and the mains indicator is lit",
+        "Try another outlet or another approved power cable",
+        "Leave the monitor charging and watch the battery indicator",
+        "Check the battery's installation date and its test procedure in the manufacturer's manual"
+      ]
+    },
+    {
+      "issue": "Monitor does not power on or the screen is black",
+      "typical_causes": [
+        "No mains power: power cable unplugged or loose, or a dead outlet",
+        "Battery empty or aged",
+        "Screen in standby or brightness set very low",
+        "Power supply or display fault"
+      ],
+      "first_checks": [
+        "Confirm the power cable is seated and try another outlet",
+        "Check whether the power or battery indicator is lit",
+        "Press the power key as the manual describes and check the brightness setting",
+        "If an indicator is lit but the screen stays black, take the monitor out of service"
+      ]
+    }
+  ],
+  "routine_checks": [
+    "Inspect cables, leads, cuffs and probes for damage",
+    "Verify alarms and alarm limits",
+    "Check battery operation",
+    "Performance and electrical-safety testing at the interval set by policy and the manufacturer",
+    "Clean and disinfect according to infection-control policy"
+  ],
+  "safety_notes": [
+    "Never silence or disable alarms permanently",
+    "Remove from service if any parameter cannot be verified",
+    "Do not use damaged cables or probes"
+  ],
+  "used_on_patients": true,
+  "manuals": [
+    "Patient Monitoring"
+  ],
+  "arabic": {
+    "category": "جهاز مراقبة المريض",
+    "aliases": [
+      "جهاز مراقبة المريض",
+      "أجهزة مراقبة المريض",
+      "جهاز مراقبة المرضى",
+      "أجهزة مراقبة المرضى",
+      "مونيتور المريض",
+      "جهاز المراقبة",
+      "شاشة مراقبة المريض",
+      "مونيتور"
+    ],
+    "common_issues": [
+      {
+        "issue": "تشويش في تخطيط القلب أو إنذار انفصال الأطراف",
+        "typical_causes": [
+          "ضعف تلامس الأقطاب مع الجلد",
+          "تلف في سلك الأطراف أو الكابل",
+          "تداخل كهربائي من جهاز قريب"
+        ],
+        "first_checks": [
+          "تنظيف الجلد وتركيب أقطاب جديدة",
+          "تجربة طقم أسلاك آخر لتحديد الكابل التالف",
+          "إبعاد مصادر التداخل القريبة"
+        ]
+      },
+      {
+        "issue": "قراءة تشبع الأكسجين غائبة أو غير ثابتة",
+        "typical_causes": [
+          "حساس متسخ أو تالف",
+          "حركة المريض أو ضعف التروية في الإصبع",
+          "تلف في كابل التوصيل"
+        ],
+        "first_checks": [
+          "تنظيف نافذة الحساس",
+          "تجربة موضع آخر ثم حساس آخر",
+          "تجربة الكابل على جهاز مراقبة آخر"
+        ]
+      },
+      {
+        "issue": "كفة ضغط الدم لا تنتفخ أو تعطي قراءات غير منتظمة",
+        "typical_causes": [
+          "تسريب في الكفة أو الخرطوم",
+          "موصل غير مثبت جيدا",
+          "تآكل المضخة أو الصمام الداخلي"
+        ],
+        "first_checks": [
+          "فحص الكفة والخرطوم بحثا عن تسريب",
+          "تثبيت الموصل ثم تجربة كفة أخرى",
+          "طلب اختبار التسريب المذكور في دليل الشركة المصنعة من الهندسة الطبية"
+        ]
+      },
+      {
+        "issue": "انقطاع الاتصال بالمحطة المركزية",
+        "typical_causes": [
+          "مشكلة في كابل الشبكة أو منفذها",
+          "تغيير في إعدادات الشبكة"
+        ],
+        "first_checks": [
+          "التأكد من تثبيت كابل الشبكة وإضاءة مؤشر الاتصال",
+          "مراجعة إعدادات الشبكة مع قسم تقنية المعلومات"
+        ]
+      },
+      {
+        "issue": "إنذار البطارية أو نفادها بسرعة",
+        "typical_causes": [
+          "الجهاز يعمل على البطارية لأن كابل الكهرباء مفصول أو غير مثبت",
+          "البطارية غير مشحونة بالكامل",
+          "تقادم البطارية وضعف قدرتها على حفظ الشحن",
+          "عطل في الشاحن أو وحدة التغذية الكهربائية",
+          "اتساخ موصل البطارية أو عدم ثباته"
+        ],
+        "first_checks": [
+          "التأكد من تثبيت كابل الكهرباء ومن إضاءة مؤشر التيار الكهربائي",
+          "تجربة مقبس كهرباء آخر أو كابل آخر معتمد",
+          "ترك الجهاز على الشاحن ومراقبة مؤشر البطارية",
+          "مراجعة تاريخ تركيب البطارية وطريقة فحصها في دليل الشركة المصنعة"
+        ]
+      },
+      {
+        "issue": "الجهاز لا يعمل أو الشاشة سوداء",
+        "typical_causes": [
+          "عدم وصول الكهرباء: كابل الكهرباء مفصول أو غير مثبت أو المقبس لا يعمل",
+          "البطارية فارغة أو متقادمة",
+          "الشاشة في وضع الاستعداد أو سطوعها منخفض جدا",
+          "عطل في وحدة التغذية الكهربائية أو في الشاشة"
+        ],
+        "first_checks": [
+          "التأكد من تثبيت كابل الكهرباء وتجربة مقبس آخر",
+          "ملاحظة ما إذا كان مؤشر الكهرباء أو البطارية مضيئا",
+          "الضغط على زر التشغيل بالطريقة المذكورة في الدليل ومراجعة إعداد السطوع",
+          "إخراج الجهاز من الخدمة إذا كان المؤشر مضيئا وبقيت الشاشة سوداء"
+        ]
+      }
+    ],
+    "safety_notes": [
+      "لا توقف الإنذارات بشكل دائم",
+      "أخرج الجهاز من الخدمة إذا تعذر التأكد من أي قراءة",
+      "لا تستخدم كابلات أو حساسات تالفة"
+    ]
+  }
+}

@@ -1,0 +1,178 @@
+/*
+ * Dark theme (class `dark` on <html>, set by PreferencesProvider). Light is the default and is not touched here.
+ *
+ * 1. The Tailwind palette is turned around: light tints become dark tints, dark text shades become light ones.
+ * 2. Colours that must not turn around (buttons with white text, overlays) are set back below.
+ * 3. The colours written as hex in class names get their dark counterpart. `[class~="…"]` matches the whole
+ *    class name, so `hover:` and `disabled:` variants are never matched by accident.
+ *
+ * Plain CSS files use light-dark(light, dark) next to the light value instead.
+ */
+.dark {
+  --color-slate-50: #142f3b;
+  --color-slate-100: #21404c;
+  --color-slate-200: #44697a;
+  --color-slate-300: #5f8291;
+  --color-slate-400: #b4c5cb;
+  --color-slate-500: #bccbd1;
+  --color-slate-600: #c6d5da;
+  --color-slate-700: #d7e3e7;
+  --color-slate-800: #e6eff2;
+  --color-slate-900: #f3f8f9;
+
+  --color-teal-50: #1c4650;
+  --color-teal-100: #22545b;
+  --color-teal-200: #2f6d70;
+  --color-teal-300: #3f8d8b;
+  --color-teal-600: #4fc4b3;
+  --color-teal-700: #5bd6c4;
+  --color-teal-800: #8be5d8;
+  --color-teal-900: #b3efe6;
+  --color-teal-950: #d8f8f3;
+
+  --color-emerald-50: #1b4a49;
+  --color-emerald-100: #205a53;
+  --color-emerald-200: #2f7566;
+  --color-emerald-700: #6fdcae;
+  --color-emerald-800: #93e6c3;
+  --color-emerald-900: #baf0d8;
+
+  --color-green-50: #1d4a45;
+  --color-green-100: #245a4d;
+  --color-green-200: #33755c;
+  --color-green-800: #93e6b3;
+  --color-green-900: #bdf1cf;
+
+  --color-amber-50: #44402f;
+  --color-amber-100: #554c31;
+  --color-amber-200: #75653a;
+  --color-amber-600: #f0b94c;
+  --color-amber-700: #f5c667;
+  --color-amber-800: #f8d58b;
+  --color-amber-900: #fbe3b0;
+  --color-amber-950: #fdf0d3;
+
+  --color-orange-50: #493b31;
+  --color-orange-100: #5c4433;
+  --color-orange-200: #7f573a;
+  --color-orange-700: #fbb07a;
+  --color-orange-800: #fcc299;
+  --color-orange-900: #fdd6bb;
+
+  --color-rose-50: #47303d;
+  --color-rose-100: #5c3746;
+  --color-rose-200: #7d4657;
+  --color-rose-600: #ff97a4;
+  --color-rose-700: #ffa9b4;
+  --color-rose-800: #ffbec6;
+  --color-rose-900: #ffd6db;
+
+  --color-red-50: #4a3038;
+  --color-red-100: #5f373f;
+  --color-red-200: #80474e;
+  --color-red-900: #ffd3d3;
+
+  --color-sky-50: #1c4560;
+  --color-sky-100: #225473;
+  --color-sky-200: #2f6d92;
+  --color-sky-600: #7cc8f5;
+  --color-sky-700: #8fd0f8;
+  --color-sky-800: #acdcfa;
+  --color-sky-900: #cbe9fc;
+
+  --color-blue-50: #21446a;
+  --color-blue-100: #28527e;
+  --color-blue-200: #376b9f;
+  --color-blue-900: #d2e4fd;
+
+  --color-cyan-50: #1a4a59;
+  --color-cyan-800: #9be3f2;
+  --color-indigo-50: #303f6b;
+  --color-indigo-700: #bcc6ff;
+  --color-violet-50: #3a3c66;
+  --color-violet-200: #5d5b93;
+  --color-violet-800: #d6ccff;
+  --color-purple-50: #413a63;
+  --color-purple-100: #4e4575;
+  --color-purple-200: #6a5c97;
+  --color-purple-900: #e8dbff;
+}
+
+@layer utilities {
+  /* White surfaces. `text-white` keeps white. */
+  :where(.dark) :is(.bg-white, [class~="bg-white/95"]) {
+    background-color: var(--surface);
+  }
+  .dark :is([class~="hover:bg-white"]:hover, [class~="focus:bg-white"]:focus) {
+    background-color: var(--surface);
+  }
+  :where(.dark) :is([class~="bg-white/70"], [class~="bg-white/75"], [class~="bg-white/80"]) {
+    background-color: rgb(16 42 53 / 0.45);
+  }
+  :where(.dark) :is([class~="border-white/70"], [class~="border-white/80"], [class~="border-white/90"]) {
+    border-color: rgb(255 255 255 / 0.12);
+  }
+
+  /* Filled buttons and badges with white text, and page overlays: as in the light theme. */
+  :where(.dark) :is(.bg-teal-600, .bg-teal-700) { background-color: #0f766e; }
+  .dark [class~="hover:bg-teal-800"]:hover { background-color: #0b5f58; }
+  :where(.dark) .bg-rose-700 { background-color: #be123c; }
+  .dark [class~="hover:bg-rose-800"]:hover { background-color: #9f1239; }
+  :where(.dark) .bg-slate-500 { background-color: #64748b; }
+  :where(.dark) [class~="bg-slate-800/90"] { background-color: rgb(9 25 32 / 0.9); }
+  :where(.dark) [class~="bg-slate-900/40"] { background-color: rgb(4 14 19 / 0.6); }
+
+  /* The brand green is too light behind white text: its darker shade is used. */
+  :where(.dark) :is([class~="bg-[#117d64]"], [class~="bg-[#159B79]"]) { background-color: #117d64; }
+
+  /* Brand navy as a fill would vanish on the navy surface. */
+  :where(.dark) [class~="bg-[#173b50]"] { background-color: #2d6a86; }
+
+  /* Light tints written as hex. */
+  :where(.dark) :is([class~="bg-[#e8f8f6]"], [class~="bg-[#eff9f5]"], [class~="bg-[#EFF9F5]"], [class~="bg-[#f4fbf9]"],
+    [class~="bg-[#e2f2ec]"], [class~="bg-[#E4F5EB]"], [class~="bg-[#E7F6F0]"], [class~="bg-[#EDF7F3]"]) { background-color: #1f4c50; }
+  .dark :is([class~="hover:bg-[#e8f8f6]"], [class~="hover:bg-[#d8f2ed]"]):hover { background-color: #2a5c60; }
+  .dark [class~="hover:bg-[#e8f8f6]/50"]:hover { background-color: rgb(42 92 96 / 0.5); }
+  :where(.dark) :is([class~="bg-[#edf1f3]"], [class~="bg-[#f7f9fa]"], [class~="bg-[#F0F4FA]"], [class~="bg-[#F0F7F5]"]) { background-color: #21404c; }
+  :where(.dark) :is([class~="bg-[#EAF1FC]"], [class~="bg-[#EAF3FC]"], [class~="bg-[#dcecff]"]) { background-color: #24496b; }
+  :where(.dark) [class~="bg-[#EDE7F8]"] { background-color: #413a63; }
+  :where(.dark) :is([class~="bg-[#FCE9E8]"], [class~="bg-[#FCEBE9]"], [class~="bg-[#FDE8E8]"]) { background-color: #4a3038; }
+  :where(.dark) :is([class~="bg-[#FFE9CC]"], [class~="bg-[#FFF2D9]"], [class~="bg-[#FFF3DF]"], [class~="bg-[#FFF4E2]"]) { background-color: #44402f; }
+  :where(.dark) [class~="bg-[#B8DFCA]"] { background-color: #2f7566; }
+
+  /* Text and icons written as hex. */
+  :where(.dark) :is([class~="text-[#173b50]"], [class~="text-[#193B4D]"]) { color: #e6eff2; }
+  :where(.dark) :is([class~="text-[#0e7560]"], [class~="text-[#176D57]"], [class~="text-[#3f6f5b]"], [class~="text-[#47695f]"]) { color: #6fdcc9; }
+  .dark [class~="hover:text-[#0e7560]"]:hover { color: #8be5d8; }
+  :where(.dark) :is([class~="text-[#285e91]"], [class~="text-[#3a6096]"]) { color: #a3cdf2; }
+  :where(.dark) [class~="text-[#5a4683]"] { color: #dccdff; }
+  :where(.dark) :is([class~="text-[#934b0b]"], [class~="text-[#7d530d]"], [class~="text-[#76591c]"], [class~="text-[#855507]"]) { color: #f5c667; }
+  :where(.dark) :is([class~="text-[#a13f45]"], [class~="text-[#a5383e]"], [class~="text-[#96434a]"]) { color: #ffa9b4; }
+
+  /* Borders and rings written as hex. */
+  :where(.dark) :is([class~="border-[#D9EEE3]"], [class~="border-[#DCEFE9]"], [class~="border-[#dcefe9]"], [class~="border-[#bae5dc]"],
+    [class~="border-[#cdeee8]"]) { border-color: #2f6d70; }
+  :where(.dark) :is([class~="border-[#E9EFF0]"], [class~="border-[#cbd9df]"]) { border-color: rgb(255 255 255 / 0.2); }
+  :where(.dark) [class~="border-[#F0DADA]"] { border-color: #7d4657; }
+  :where(.dark) [class~="border-[#F0E3C4]"] { border-color: #75653a; }
+  :where(.dark) :is([class~="ring-[#c7def5]"], [class~="ring-[#dcd0ef]"], [class~="ring-[#f3caca]"], [class~="ring-[#f5d1a6]"]) { --tw-ring-color: rgb(255 255 255 / 0.2); }
+
+  /* Tinted dashboard cards. */
+  :where(.dark) [class~="from-[#F1FBF5]"] { --tw-gradient-from: #1d4a4c; }
+  :where(.dark) [class~="to-[#DDF3E7]"] { --tw-gradient-to: #1f5a55; }
+  :where(.dark) [class~="from-[#FFF9E9]"] { --tw-gradient-from: #3d3f35; }
+  :where(.dark) [class~="to-[#F8EAC9]"] { --tw-gradient-to: #544a31; }
+  :where(.dark) [class~="from-[#FFF4F2]"] { --tw-gradient-from: #432f3b; }
+  :where(.dark) [class~="to-[#F8DFDF]"] { --tw-gradient-to: #5c3746; }
+}
+
+/* Form fields without a background class of their own. */
+.dark :where(input:not([type="checkbox"], [type="radio"], [type="file"]), select, textarea) {
+  color: #f3f8f9;
+  background-color: #142f3b;
+  border-color: var(--field-line);
+}
+.dark option {
+  color: #f3f8f9;
+  background-color: #173b50;
+}

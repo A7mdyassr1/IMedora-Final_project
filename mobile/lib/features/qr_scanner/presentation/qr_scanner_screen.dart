@@ -128,7 +128,14 @@ class _QrScannerScreenState extends State<QrScannerScreen> {
             child: Stack(
               fit: StackFit.expand,
               children: [
-                MobileScanner(controller: _controller, onDetect: _onDetect),
+                MobileScanner(
+                  controller: _controller,
+                  onDetect: _onDetect,
+                  errorBuilder: (context, error) => _CameraProblem(
+                    denied: error.errorCode ==
+                        MobileScannerErrorCode.permissionDenied,
+                  ),
+                ),
                 IgnorePointer(
                   child: Center(
                     child: Container(
@@ -213,7 +220,7 @@ class _QrScannerScreenState extends State<QrScannerScreen> {
                                 const SizedBox(width: AppSpacing.sm),
                                 Expanded(
                                   child: Text(
-                                    _error!,
+                                    context.l10n.msg(_error!),
                                     style: TextStyle(
                                       color: scheme.onErrorContainer,
                                     ),
@@ -254,4 +261,38 @@ class _QrScannerScreenState extends State<QrScannerScreen> {
       ),
     );
   }
+}
+
+/// Instead of the camera picture: what is wrong, in the app's language. The
+/// code can still be typed below.
+class _CameraProblem extends StatelessWidget {
+  const _CameraProblem({required this.denied});
+  final bool denied;
+
+  @override
+  Widget build(BuildContext context) => ColoredBox(
+        color: Colors.black,
+        child: Center(
+          child: SizedBox(
+            width: 208,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(Icons.no_photography_outlined,
+                      color: Colors.white, size: 40),
+                  const SizedBox(height: AppSpacing.md),
+                  Text(
+                    denied
+                        ? context.l10n.cameraDenied
+                        : context.l10n.cameraUnavailable,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(color: Colors.white),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
 }

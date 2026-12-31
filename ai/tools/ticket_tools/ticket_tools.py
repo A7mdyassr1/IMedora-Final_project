@@ -5,6 +5,9 @@ from ai.services.data.base import DataProvider
 from ai.tools.base import many, single, stats, tool, to_date
 
 
+OPEN_STATUSES = ("open", "assigned", "in_progress", "waiting_for_parts")
+
+
 @tool("ticket")
 def search_tickets(provider: DataProvider, query: str, limit: int = 20) -> dict:
     """Search tickets by problem description text."""
@@ -20,7 +23,12 @@ def get_ticket(provider: DataProvider, ticket_id: str) -> dict:
 @tool("ticket")
 def get_device_tickets(provider: DataProvider, device_id: str) -> dict:
     """All tickets ever raised for a device."""
-    return many(provider.get_device_tickets(device_id), "tickets for this device")
+    tickets = provider.get_device_tickets(device_id)
+    result = many(tickets, "tickets for this device")
+    if tickets:  # counted here: a small model skips an open ticket among closed ones
+        result["closed_count"] = sum(t.status in ("resolved", "closed") for t in tickets)
+        result["open_count"] = sum(t.status in OPEN_STATUSES for t in tickets)
+    return result
 
 
 @tool("ticket")

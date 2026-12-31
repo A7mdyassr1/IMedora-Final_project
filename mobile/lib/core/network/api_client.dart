@@ -63,6 +63,8 @@ class ApiClient {
   }
 
   /// Headers for loading protected files (images) outside this client.
+  Future<String?> currentToken() => _tokens.read();
+
   Future<Map<String, String>> authHeaders() async {
     final token = await _tokens.read();
     return token == null ? const {} : {'Authorization': 'Bearer $token'};
@@ -88,27 +90,37 @@ class ApiClient {
     );
   }
 
+  /// [retries] overrides [maxGetRetries] for this call (0: one attempt only,
+  /// e.g. the startup session check, which must stay short).
   Future<dynamic> get(
     String path, {
     Map<String, Object?>? query,
     Duration? timeout,
     String? token,
     bool signalSessionEnd = true,
+    int? retries,
   }) =>
       _send('GET', path,
           query: query,
           timeout: timeout,
           token: token,
-          signalSessionEnd: signalSessionEnd);
+          signalSessionEnd: signalSessionEnd,
+          getRetries: retries);
 
   Future<dynamic> post(
     String path, {
     Object? body,
     Duration? timeout,
     bool authenticated = true,
+    String? token,
+    bool signalSessionEnd = true,
   }) =>
       _send('POST', path,
-          body: body, timeout: timeout, authenticated: authenticated);
+          body: body,
+          timeout: timeout,
+          authenticated: authenticated,
+          token: token,
+          signalSessionEnd: signalSessionEnd);
 
   Future<dynamic> patch(String path, {Object? body, Duration? timeout}) =>
       _send('PATCH', path, body: body, timeout: timeout);
@@ -142,6 +154,8 @@ class ApiClient {
       throw const Failure('The file could not be read from this device.');
     } on SocketException {
       throw const NetworkFailure();
+    } on HandshakeException {
+      throw const NetworkFailure('Secure connection to the server failed.');
     } on http.ClientException {
       throw const NetworkFailure();
     }
@@ -149,7 +163,7 @@ class ApiClient {
       return _decode(response);
     }
     final failure = _failureFrom(response, signedIn: bearer != null);
-    if (failure is SessionExpiredFailure) _sessionEnded.add(null);
+    if (failure is SessionExpiredFailure) await _signalSessionEnd(bearer);
     throw failure;
   }
 
@@ -162,6 +176,7 @@ class ApiClient {
     String? token,
     bool authenticated = true,
     bool signalSessionEnd = true,
+    int? getRetries,
   }) async {
     final url = uri(path, query);
     final headers = <String, String>{'Accept': 'application/json'};
@@ -171,7 +186,7 @@ class ApiClient {
     final encoded = body == null ? null : jsonEncode(body);
     final limit = timeout ?? AppConfig.requestTimeout;
 
-    final retries = method == 'GET' ? maxGetRetries : 0;
+    final retries = method == 'GET' ? (getRetries ?? maxGetRetries) : 0;
     for (var attempt = 0;; attempt++) {
       http.Response response;
       try {
@@ -210,10 +225,17 @@ class ApiClient {
 
       final failure = _failureFrom(response, signedIn: bearer != null);
       if (failure is SessionExpiredFailure && signalSessionEnd) {
-        _sessionEnded.add(null);
+        await _signalSessionEnd(bearer);
       }
       throw failure;
     }
+  }
+
+  /// Only when the refused token is still the current one: a late 401 of an
+  /// earlier session must not end the session started since.
+  Future<void> _signalSessionEnd(String? refused) async {
+    final current = await _tokens.read();
+    if (current == refused && !_sessionEnded.isClosed) _sessionEnded.add(null);
   }
 
   Future<void> _backoff(int attempt) =>

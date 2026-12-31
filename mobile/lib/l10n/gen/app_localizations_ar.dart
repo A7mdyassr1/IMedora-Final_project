@@ -644,6 +644,13 @@ class AppLocalizationsAr extends AppLocalizations {
   String get pointCamera => 'وجّه الكاميرا إلى رمز QR الخاص بالجهاز';
 
   @override
+  String get cameraDenied =>
+      'الكاميرا غير مسموح بها. اسمح بها من إعدادات الهاتف، أو اكتب الكود بالأسفل.';
+
+  @override
+  String get cameraUnavailable => 'تعذّر استخدام الكاميرا. اكتب الكود بالأسفل.';
+
+  @override
   String get lookingUpDevice => 'جارٍ البحث عن الجهاز...';
 
   @override
@@ -882,6 +889,45 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get attachments => 'المرفقات';
+
+  @override
+  String get timelineCreated => 'تم إنشاء البلاغ.';
+
+  @override
+  String get timelineDeleted => 'تم حذف البلاغ.';
+
+  @override
+  String timelineStatus(String status) {
+    return 'تم تغيير حالة البلاغ إلى «$status».';
+  }
+
+  @override
+  String timelinePriority(String to) {
+    return 'تم تغيير الأولوية إلى «$to».';
+  }
+
+  @override
+  String timelinePriorityFrom(String from, String to) {
+    return 'تم تغيير الأولوية من «$from» إلى «$to».';
+  }
+
+  @override
+  String timelineAssigned(String name) {
+    return 'تم إسناد البلاغ إلى $name.';
+  }
+
+  @override
+  String timelineUnassigned(String name) {
+    return 'تم إلغاء إسناد البلاغ إلى $name.';
+  }
+
+  @override
+  String timelineWork(String description) {
+    return 'العمل المنفذ: $description';
+  }
+
+  @override
+  String get timelineSomeone => 'أحد الموظفين';
 
   @override
   String get updates => 'التحديثات';
@@ -1406,6 +1452,13 @@ class AppLocalizationsAr extends AppLocalizations {
   String get aiUnavailable => 'المساعد غير متاح حاليًا';
 
   @override
+  String get aiDataAccessOffTitle => 'لا يوجد وصول إلى سجلات المستشفى';
+
+  @override
+  String get aiDataAccessOff =>
+      'لا يملك المساعد صلاحية الوصول إلى سجلات المستشفى المباشرة، لذلك لا يمكنه الإجابة عن هذا السؤال. ما زال بإمكانه المساعدة في الأسئلة العامة وأدلة الاستخدام.';
+
+  @override
   String aboutDevice(String name, String code) {
     return 'عن: $name ($code)';
   }
@@ -1427,6 +1480,10 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get send => 'إرسال';
+
+  @override
+  String get aiSafetyNotice =>
+      'للمعلومات فقط. لا أغني عن المهندسين الطبيين أو الفنيين. في حالات الطوارئ اتبع إجراءات المستشفى.';
 
   @override
   String get aiDisclaimer =>
@@ -1464,12 +1521,36 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
+  String get aiNoticeVerified => 'تم التحقق من سجلات IMedora';
+
+  @override
+  String get aiNoticeDocumentsReview =>
+      'لم يتم التحقق من هذا الرد، راجع الوثيقة قبل الاعتماد عليه';
+
+  @override
+  String get aiSources => 'المصادر';
+
+  @override
+  String get aiDetails => 'التفاصيل';
+
+  @override
   String get aiNoticeReview =>
-      'لم يتم التحقق تلقائيًا: تأكد مع زميل قبل التصرف بناءً عليه.';
+      'لم يتم التحقق من هذا الرد، راجع السجل قبل الاعتماد عليه';
 
   @override
   String get aiNoticeNoData => 'البيانات المطلوبة غير متاحة في IMedora.';
 
   @override
-  String get aiNoticeGeneral => 'معلومات عامة، وليست من سجلات مستشفاك.';
+  String get aiNoticeGeneral => 'معلومات عامة، وليست من سجلات المستشفى';
+
+  @override
+  String get aiNoticeBlocked =>
+      'تم حجب الإجابة: لم يتمكن الفحص التلقائي من تأكيدها. أعد السؤال، أو راجع الدليل أو زميلًا.';
+
+  @override
+  String get aiNoticeDocuments => 'من الوثائق المرجعية';
+
+  @override
+  String get msgDepartmentRequired =>
+      'يجب أن يعيّنك أحد المسؤولين في قسم قبل أن تتمكن من الوصول إلى الأجهزة.';
 }

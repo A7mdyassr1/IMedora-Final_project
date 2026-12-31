@@ -1,0 +1,7 @@
+.dashboard-content:has(.risk-management-page) {
+  direction: inherit;
+}
+
+.risk-management-page {
+  direction: inherit;
+}

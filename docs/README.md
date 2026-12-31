@@ -2,6 +2,9 @@
 
 Central location for all project documentation.
 
+Start here: [status of every module](release/GRADUATION_STATUS.md), [user guide](USER_GUIDE.md),
+[demonstration guide](DEMO_GUIDE.md), [deployment](deployment/README.md).
+
 ## Structure
 
 - `architecture/` — system architecture decisions, diagrams, and rationale.

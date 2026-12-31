@@ -13,7 +13,11 @@ class MaintenanceEvent(BaseModel):
 
     record_id: str
     device_id: str
-    maintenance_type: MaintenanceType
+    hospital_id: Optional[str] = Field(default=None, description="Tenant scope: hospital that owns this record.")
+    organization_id: Optional[str] = Field(default=None, description="Tenant scope: organization that owns the hospital.")
+    maintenance_type: Optional[MaintenanceType] = Field(
+        default=None, description="Empty when the hospital's own type is neither preventive nor corrective: see type_name.")
+    type_name: Optional[str] = Field(default=None, description="The hospital's name for a type of its own, e.g. Calibration.")
     description: str
     performed_at: datetime
     performed_by: Optional[str] = None
@@ -27,6 +31,8 @@ class MaintenanceSchedule(BaseModel):
 
     schedule_id: str
     device_id: str
+    hospital_id: Optional[str] = Field(default=None, description="Tenant scope: hospital that owns this record.")
+    organization_id: Optional[str] = Field(default=None, description="Tenant scope: organization that owns the hospital.")
     maintenance_type: MaintenanceType
     frequency_days: int
     next_due_date: Optional[str] = None

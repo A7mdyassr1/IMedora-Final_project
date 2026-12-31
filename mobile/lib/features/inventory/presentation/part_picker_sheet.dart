@@ -26,6 +26,75 @@ Future<PickedPart?> showPartPicker(BuildContext context, {String? hospitalId}) {
   );
 }
 
+/// Asks for a quantity (1 to 100000). Returns null when dismissed.
+Future<int?> showQuantityDialog(
+  BuildContext context, {
+  required String title,
+  required String actionLabel,
+  required InputDecoration decoration,
+  int initial = 1,
+}) => showDialog<int>(
+  context: context,
+  builder: (_) => _QuantityDialog(
+    title: title,
+    actionLabel: actionLabel,
+    decoration: decoration,
+    initial: initial,
+  ),
+);
+
+/// Owns its text controller: the field is still on screen while the dialog
+/// closes, so only this state's dispose (after the closing animation) may
+/// dispose the controller, never the code that awaits the dialog.
+class _QuantityDialog extends StatefulWidget {
+  const _QuantityDialog({
+    required this.title,
+    required this.actionLabel,
+    required this.decoration,
+    required this.initial,
+  });
+  final String title;
+  final String actionLabel;
+  final InputDecoration decoration;
+  final int initial;
+
+  @override
+  State<_QuantityDialog> createState() => _QuantityDialogState();
+}
+
+class _QuantityDialogState extends State<_QuantityDialog> {
+  late final _quantity = TextEditingController(text: '${widget.initial}');
+
+  @override
+  void dispose() {
+    _quantity.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final n = int.tryParse(_quantity.text.trim());
+    if (n != null && n >= 1 && n <= 100000) Navigator.of(context).pop(n);
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: Text(widget.title),
+    content: TextField(
+      controller: _quantity,
+      autofocus: true,
+      keyboardType: TextInputType.number,
+      decoration: widget.decoration,
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.of(context).pop(),
+        child: Text(context.l10n.back),
+      ),
+      FilledButton(onPressed: _submit, child: Text(widget.actionLabel)),
+    ],
+  );
+}
+
 class _PartPicker extends StatefulWidget {
   const _PartPicker({this.hospitalId});
   final String? hospitalId;
@@ -39,36 +108,15 @@ class _PartPickerState extends State<_PartPicker> {
   final _listKey = GlobalKey<PagedListViewState<StockItem>>();
 
   Future<void> _pick(StockItem s) async {
-    final ctrl = TextEditingController(text: '1');
-    final qty = await showDialog<int>(
-      context: context,
-      builder: (c) => AlertDialog(
-        title: Text(s.part.name),
-        content: TextField(
-          controller: ctrl,
-          autofocus: true,
-          keyboardType: TextInputType.number,
-          decoration: InputDecoration(
-            labelText: context.l10n.quantityUnit(s.part.unit),
-            helperText: context.l10n.inStock('${s.quantityOnHand}'),
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(c).pop(),
-            child: Text(context.l10n.back),
-          ),
-          FilledButton(
-            onPressed: () {
-              final n = int.tryParse(ctrl.text.trim());
-              if (n != null && n >= 1 && n <= 100000) Navigator.of(c).pop(n);
-            },
-            child: Text(context.l10n.add),
-          ),
-        ],
+    final qty = await showQuantityDialog(
+      context,
+      title: s.part.name,
+      actionLabel: context.l10n.add,
+      decoration: InputDecoration(
+        labelText: context.l10n.quantityUnit(s.part.unit),
+        helperText: context.l10n.inStock('${s.quantityOnHand}'),
       ),
     );
-    ctrl.dispose();
     if (qty != null && mounted) {
       Navigator.of(context).pop(PickedPart(stock: s, quantity: qty));
     }

@@ -418,7 +418,7 @@ class _RecordWorkScreenState extends State<RecordWorkScreen> {
                         borderRadius: BorderRadius.circular(AppRadius.input),
                       ),
                       child: Text(
-                        _error!,
+                        context.l10n.msg(_error!),
                         style: TextStyle(
                           color: theme.colorScheme.onErrorContainer,
                         ),

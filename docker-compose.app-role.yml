@@ -1,0 +1,13 @@
+# IMedora - optional add-on: the API connects as the restricted role imedora_app instead of the database owner.
+# First: deploy/restrict-database-role.ps1 (also after every migration). `migrate` keeps the owner's connection.
+# Rollback: leave this file out and recreate the backend.
+services:
+  backend:
+    secrets: !override
+      - jwt_secret_key
+      - source: app_database_url
+        target: database_url
+
+secrets:
+  app_database_url:
+    file: ./deploy/secrets/app_database_url

@@ -82,6 +82,21 @@ void main() {
     expect(() => repo.restoreSession('tok'), throwsA(isA<NetworkFailure>()));
   });
 
+  test('restoreSession: ONE attempt (no GET retries) on 503 or no network',
+      () async {
+    final (down, _) = build((_) =>
+        http.Response(errorJson('service_unavailable', 'Restarting.'), 503));
+    await expectLater(
+        down.restoreSession('tok'), throwsA(isA<NetworkFailure>()));
+    expect(requests, hasLength(1));
+
+    final (offline, _) =
+        build((_) => throw http.ClientException('connection refused'));
+    await expectLater(
+        offline.restoreSession('tok'), throwsA(isA<NetworkFailure>()));
+    expect(requests, hasLength(1));
+  });
+
   test('forgotPassword returns the server message', () async {
     final (repo, _) = build((_) => http.Response(
         '{"message": "Your administrator has been asked."}', 202));

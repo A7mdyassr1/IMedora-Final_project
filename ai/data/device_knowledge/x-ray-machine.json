@@ -1,0 +1,149 @@
+{
+  "category": "X-Ray Machine",
+  "aliases": [
+    "x-ray machine",
+    "x ray machine",
+    "xray",
+    "radiography",
+    "digital radiography",
+    "dr system",
+    "x-ray"
+  ],
+  "description": "Imaging system that produces radiographs by passing X-rays through the body onto a detector or film.",
+  "intended_use": "General and bedside radiography of bones, chest and other structures.",
+  "key_components": [
+    "X-ray tube and high-voltage generator",
+    "Collimator",
+    "Digital detector or cassette reader",
+    "Stand, table or mobile chassis",
+    "Operator console"
+  ],
+  "common_issues": [
+    {
+      "issue": "Inconsistent exposure or image brightness",
+      "typical_causes": [
+        "Generator or tube issue",
+        "Wrong technique settings",
+        "Detector calibration drift"
+      ],
+      "first_checks": [
+        "Repeat with a test object under controlled conditions",
+        "Run the detector calibration",
+        "Escalate to service if inconsistency persists"
+      ]
+    },
+    {
+      "issue": "Collimator light or shutter problem",
+      "typical_causes": [
+        "Lamp failure",
+        "Shutter mechanism fault"
+      ],
+      "first_checks": [
+        "Replace the lamp if accessible",
+        "Escalate shutter faults to service"
+      ]
+    },
+    {
+      "issue": "Detector not recognised or artifacts",
+      "typical_causes": [
+        "Cable or connector fault",
+        "Wireless link problem",
+        "Damaged detector"
+      ],
+      "first_checks": [
+        "Check the cable and connection or wireless status",
+        "Re-run the calibration",
+        "Inspect the detector for damage"
+      ]
+    },
+    {
+      "issue": "Mobile unit drive or battery problems",
+      "typical_causes": [
+        "Aged battery",
+        "Mechanical wear"
+      ],
+      "first_checks": [
+        "Charge and test the battery",
+        "Inspect wheels and brakes"
+      ]
+    }
+  ],
+  "routine_checks": [
+    "Visual check of cables, collimator and stand",
+    "Image-quality check with a test object",
+    "Verify exposure indicators and interlocks",
+    "Radiation output and safety checks by qualified personnel at the required interval",
+    "Check detector calibration and image artifacts"
+  ],
+  "safety_notes": [
+    "Ionising radiation: use lead protection and follow the radiation-protection rules",
+    "Do not bypass exposure interlocks",
+    "Only authorised engineers should open the generator or tube housing"
+  ],
+  "arabic": {
+    "category": "جهاز الأشعة السينية",
+    "aliases": [
+      "جهاز الأشعة السينية",
+      "أجهزة الأشعة السينية",
+      "الأشعة السينية",
+      "جهاز أشعة",
+      "جهاز الأشعة",
+      "أشعة إكس"
+    ],
+    "common_issues": [
+      {
+        "issue": "اختلاف التعريض أو سطوع الصورة",
+        "typical_causes": [
+          "مشكلة في المولد أو أنبوب الأشعة",
+          "إعدادات تصوير غير صحيحة",
+          "انحراف معايرة الكاشف"
+        ],
+        "first_checks": [
+          "إعادة التصوير على جسم اختبار في ظروف مضبوطة",
+          "تشغيل معايرة الكاشف حسب الدليل",
+          "طلب الصيانة إذا استمر الاختلاف"
+        ]
+      },
+      {
+        "issue": "مشكلة في ضوء محدد الحزمة أو مصاريعه",
+        "typical_causes": [
+          "تلف المصباح",
+          "عطل في آلية المصاريع"
+        ],
+        "first_checks": [
+          "طلب استبدال المصباح",
+          "إحالة أعطال المصاريع إلى الصيانة"
+        ]
+      },
+      {
+        "issue": "الجهاز لا يتعرف على الكاشف أو تظهر تشوهات في الصورة",
+        "typical_causes": [
+          "عطل في الكابل أو الموصل",
+          "مشكلة في الاتصال اللاسلكي",
+          "تلف الكاشف"
+        ],
+        "first_checks": [
+          "فحص الكابل والتوصيل أو حالة الاتصال اللاسلكي",
+          "إعادة المعايرة",
+          "فحص الكاشف من الخارج بحثا عن تلف"
+        ]
+      },
+      {
+        "issue": "مشكلات الحركة أو البطارية في الجهاز المتنقل",
+        "typical_causes": [
+          "تقادم البطارية",
+          "تآكل ميكانيكي"
+        ],
+        "first_checks": [
+          "شحن البطارية واختبارها",
+          "فحص العجلات والمكابح"
+        ]
+      }
+    ],
+    "safety_notes": [
+      "أشعة مؤينة: استخدم الوقاية الرصاصية واتبع قواعد الوقاية من الإشعاع",
+      "لا تلغ وسائل الأمان الخاصة بالتعريض",
+      "لا يفتح المولد أو غلاف الأنبوب إلا مهندس مصرح له"
+    ]
+  }
+}

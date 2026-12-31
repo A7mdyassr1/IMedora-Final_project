@@ -1,0 +1,153 @@
+{
+  "category": "Ventilator",
+  "aliases": [
+    "ventilator",
+    "mechanical ventilator",
+    "icu ventilator",
+    "respirator",
+    "vent"
+  ],
+  "description": "Life-support device that moves air and oxygen into and out of a patient's lungs when they cannot breathe adequately on their own.",
+  "intended_use": "Invasive and non-invasive respiratory support in ICU, emergency, operating-room and transport settings.",
+  "key_components": [
+    "Gas delivery unit (turbine or compressed-gas driven)",
+    "Flow and pressure sensors",
+    "Oxygen blender and oxygen sensor cell",
+    "Breathing circuit, humidifier and filters",
+    "Alarm system and internal battery",
+    "Display and control interface"
+  ],
+  "common_issues": [
+    {
+      "issue": "Low-pressure or leak alarms",
+      "typical_causes": [
+        "Loose or cracked circuit connections",
+        "Worn exhalation valve or flow-sensor membrane",
+        "Leak at the patient interface"
+      ],
+      "first_checks": [
+        "Inspect and reseat the whole breathing circuit",
+        "Replace the exhalation valve or flow sensor if the manufacturer allows it",
+        "Run the device's built-in circuit or leak test"
+      ]
+    },
+    {
+      "issue": "Inaccurate flow or volume readings",
+      "typical_causes": [
+        "Dirty, wet or damaged flow sensor",
+        "Sensor out of calibration"
+      ],
+      "first_checks": [
+        "Clean or replace the sensor as the manual describes",
+        "Run the manufacturer's sensor calibration",
+        "Verify against a calibrated gas-flow analyzer"
+      ]
+    },
+    {
+      "issue": "Oxygen concentration alarm or mismatch",
+      "typical_causes": [
+        "Oxygen sensor cell near end of life",
+        "Low or unstable oxygen supply pressure",
+        "Blender fault"
+      ],
+      "first_checks": [
+        "Check the oxygen supply pressure",
+        "Calibrate or replace the oxygen cell",
+        "Compare delivered oxygen with an independent oxygen analyzer"
+      ]
+    },
+    {
+      "issue": "Battery does not hold charge",
+      "typical_causes": [
+        "Aged battery",
+        "Charging circuit fault"
+      ],
+      "first_checks": [
+        "Confirm the power cable is seated and the charging indicator is lit",
+        "Run on battery and note the runtime",
+        "Replace the battery at the manufacturer's recommended interval"
+      ]
+    }
+  ],
+  "routine_checks": [
+    "Self-test or pre-use check before every patient",
+    "Inspect circuits, filters and humidifier and replace them per infection-control policy",
+    "Verify alarm function and alarm limits",
+    "Check battery runtime and charge indicator",
+    "Preventive maintenance and calibration at the interval set by the manufacturer"
+  ],
+  "safety_notes": [
+    "A ventilator that fails its self-test or has an unresolved alarm must not be used on a patient",
+    "Keep a manual resuscitation bag and backup oxygen available",
+    "Only trained and authorised staff should open or service the device"
+  ],
+  "used_on_patients": true,
+  "arabic": {
+    "category": "جهاز التنفس الصناعي",
+    "aliases": [
+      "جهاز التنفس الصناعي",
+      "أجهزة التنفس الصناعي",
+      "جهاز تنفس صناعي",
+      "أجهزة تنفس صناعي",
+      "التنفس الصناعي",
+      "جهاز التنفس الاصطناعي"
+    ],
+    "common_issues": [
+      {
+        "issue": "إنذار ضغط منخفض أو تسريب",
+        "typical_causes": [
+          "توصيلة غير مثبتة أو مشقوقة في دائرة التنفس",
+          "تسريب عند القناع أو الأنبوب المتصل بالمريض",
+          "تآكل صمام الزفير أو غشاء حساس التدفق"
+        ],
+        "first_checks": [
+          "فحص دائرة التنفس كاملة وإعادة تثبيت التوصيلات",
+          "فحص موضع القناع أو الأنبوب مع الطاقم السريري",
+          "تشغيل اختبار التسريب المدمج في الجهاز والجهاز غير متصل بالمريض"
+        ]
+      },
+      {
+        "issue": "قراءات غير دقيقة للتدفق أو الحجم",
+        "typical_causes": [
+          "حساس التدفق متسخ أو مبلل أو تالف",
+          "انحراف معايرة الحساس"
+        ],
+        "first_checks": [
+          "تنظيف الحساس أو استبداله بالطريقة المذكورة في الدليل",
+          "تشغيل معايرة الحساس حسب دليل الشركة المصنعة",
+          "طلب المقارنة بجهاز تحليل تدفق معاير"
+        ]
+      },
+      {
+        "issue": "إنذار تركيز الأكسجين أو اختلافه عن القيمة المضبوطة",
+        "typical_causes": [
+          "قرب انتهاء عمر خلية حساس الأكسجين",
+          "انخفاض ضغط مصدر الأكسجين أو عدم ثباته",
+          "عطل في خلاط الغازات"
+        ],
+        "first_checks": [
+          "التأكد من ضغط مصدر الأكسجين",
+          "معايرة خلية الأكسجين أو استبدالها حسب الدليل",
+          "المقارنة بجهاز قياس أكسجين مستقل"
+        ]
+      },
+      {
+        "issue": "البطارية لا تحتفظ بالشحن",
+        "typical_causes": [
+          "تقادم البطارية",
+          "عطل في دائرة الشحن"
+        ],
+        "first_checks": [
+          "التأكد من تثبيت كابل الكهرباء ومن إضاءة مؤشر الشحن",
+          "طلب اختبار مدة عمل البطارية والجهاز غير متصل بالمريض",
+          "استبدال البطارية في الموعد الذي تحدده الشركة المصنعة"
+        ]
+      }
+    ],
+    "safety_notes": [
+      "لا يستخدم الجهاز على مريض إذا فشل الاختبار الذاتي أو بقي إنذار دون حل",
+      "يجب توفر كيس إنعاش يدوي ومصدر أكسجين احتياطي بجانب المريض",
+      "لا يفتح الجهاز إلا فني مدرب ومصرح له"
+    ]
+  }
+}

@@ -31,6 +31,10 @@ from ai.models.ticket import TicketContext
 
 
 class DataProvider(ABC):
+    def is_internal_id(self, value: str) -> bool:
+        """False when `value` cannot be a record id of this source, e.g. a device code. Reads nothing."""
+        return True
+
     # ------------------------------------------------------------------
     # Devices
     # ------------------------------------------------------------------
@@ -53,6 +57,10 @@ class DataProvider(ABC):
 
     @abstractmethod
     def get_devices_by_risk(self, risk_level: str) -> List[DeviceContext]: ...
+
+    @abstractmethod
+    def list_devices(self) -> List[DeviceContext]:
+        """Every device the user may see. Archived (decommissioned) devices may be left out."""
 
     @abstractmethod
     def get_devices_by_category(self, category: str) -> List[DeviceContext]: ...

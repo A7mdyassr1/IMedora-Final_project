@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import '../../../core/constants/app_config.dart';
 import '../../../core/errors/failures.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/network/json_utils.dart';
@@ -24,20 +27,35 @@ class ApiAuthRepository implements AuthRepository {
     );
   }
 
+  /// Startup check: ONE attempt (no GET retries) with a short timeout, so an
+  /// unreachable server cannot hold the start screen for long.
   @override
   Future<AuthUser?> restoreSession(String token) async {
     try {
       final json = await _api.get('/auth/me',
-          token: token, signalSessionEnd: false) as Map<String, dynamic>;
+          token: token,
+          signalSessionEnd: false,
+          timeout: AppConfig.sessionRestoreRequestTimeout,
+          retries: 0) as Map<String, dynamic>;
       return authUserFromJson(json);
     } on AuthFailure {
       return null; // 401: token expired or invalidated.
     }
   }
 
+  /// The server stops accepting this token (`POST /auth/logout`). Best
+  /// effort and in the background: signing out never waits for the network,
+  /// and the caller deletes the stored token either way.
   @override
   Future<void> logout() async {
-    // Tokens are not revoked on the server: the caller deletes the stored one.
+    final token = await _api.currentToken();
+    if (token == null) return;
+    unawaited(_api
+        .post('/auth/logout',
+            token: token,
+            signalSessionEnd: false,
+            timeout: AppConfig.sessionRestoreRequestTimeout)
+        .then<void>((_) {}, onError: (_) {}));
   }
 
   @override

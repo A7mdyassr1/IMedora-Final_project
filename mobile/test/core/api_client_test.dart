@@ -243,6 +243,42 @@ void main() {
       expect(calls, 1);
     });
 
+    test('GET with retries: 0 is sent once (startup session check)',
+        () async {
+      var calls = 0;
+      final api = _client(MockClient((_) async {
+        calls++;
+        return http.Response(errorJson('service_unavailable', 'Down.'), 503);
+      }));
+      final f = await _failureOf(api.get('/auth/me', retries: 0));
+      expect(f, isA<NetworkFailure>());
+      expect(calls, 1);
+
+      calls = 0;
+      final offline = _client(MockClient((_) async {
+        calls++;
+        throw http.ClientException('connection refused');
+      }));
+      expect(await _failureOf(offline.get('/auth/me', retries: 0)),
+          isA<NetworkFailure>());
+      expect(calls, 1);
+    });
+
+    test('GET with a short timeout gives up after one attempt', () async {
+      var calls = 0;
+      final api = _client(MockClient((_) async {
+        calls++;
+        await Future<void>.delayed(const Duration(seconds: 5));
+        return http.Response('{}', 200);
+      }));
+      final clock = Stopwatch()..start();
+      final f = await _failureOf(api.get('/auth/me',
+          retries: 0, timeout: const Duration(milliseconds: 50)));
+      expect(f, isA<NetworkFailure>());
+      expect(calls, 1);
+      expect(clock.elapsed, lessThan(const Duration(seconds: 2)));
+    });
+
     test('POST is not retried after a network error either', () async {
       var calls = 0;
       final api = _client(MockClient((_) async {

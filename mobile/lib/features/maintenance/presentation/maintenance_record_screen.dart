@@ -118,33 +118,13 @@ class _MaintenanceRecordScreenState extends State<MaintenanceRecordScreen> {
   }
 
   Future<void> _changeQuantity(MaintenanceRecord r, UsedPart p) async {
-    final controller = TextEditingController(text: '${p.quantity}');
-    final qty = await showDialog<int>(
-      context: context,
-      builder: (c) => AlertDialog(
-        title: Text(context.l10n.quantityOf(p.part.name)),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          keyboardType: TextInputType.number,
-          decoration: InputDecoration(suffixText: p.part.unit),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(c).pop(),
-            child: Text(context.l10n.back),
-          ),
-          FilledButton(
-            onPressed: () {
-              final v = int.tryParse(controller.text.trim());
-              if (v != null && v >= 1) Navigator.of(c).pop(v);
-            },
-            child: Text(context.l10n.save),
-          ),
-        ],
-      ),
+    final qty = await showQuantityDialog(
+      context,
+      title: context.l10n.quantityOf(p.part.name),
+      actionLabel: context.l10n.save,
+      decoration: InputDecoration(suffixText: p.part.unit),
+      initial: p.quantity,
     );
-    controller.dispose();
     if (qty == null || qty == p.quantity || !mounted) return;
     final repo = context.read<MaintenanceRepository>();
     await _write(
