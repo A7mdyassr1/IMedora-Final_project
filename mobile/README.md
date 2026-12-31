@@ -38,6 +38,10 @@ flutter run --dart-define=API_BASE_URL=http://192.168.1.10:8000/api/v1
 # Real backend from a phone connected by USB (first: adb reverse tcp:8000 tcp:8000).
 flutter run --dart-define=API_BASE_URL=http://127.0.0.1:8000/api/v1
 
+# The Docker installation, phone connected by USB (first: adb reverse tcp:13000 tcp:13000).
+flutter build apk --debug --target-platform android-arm64 --dart-define=API_BASE_URL=http://127.0.0.1:13000/api/v1
+adb install build/app/outputs/flutter-apk/app-debug.apk
+
 # Real backend, but the demo AI assistant (while /ai/chat answers 503).
 # Debug builds only.
 flutter run --dart-define=AI_MOCK=true
@@ -125,7 +129,7 @@ flutter analyze
 flutter test
 ```
 
-323 tests: API repositories against JSON shaped like the backend's responses
+339 tests: API repositories against JSON shaped like the backend's responses
 (`package:http/testing`), mock workflows per role, widget tests for role-based
 navigation and ticket actions, and a smoke test that opens every screen for
 every role at normal and 200 % text size and checks the accessibility
@@ -144,10 +148,30 @@ flutter build appbundle --release \
   --dart-define=API_BASE_URL=https://<server>/api/v1
 ```
 
-Before a store release (team decisions, not done yet): set the final
-`applicationId` (now `com.example.imedora_final_project_main` in
-`android/app/build.gradle.kts`) and a release signing key (release builds
-are signed with the debug key for now). There is no iOS project yet.
+### Release APK
+
+Three things are the owner's: the HTTPS address, the final `applicationId` (now
+`com.example.imedora_final_project_main` in `android/app/build.gradle.kts`; it
+cannot change after the first published version) and the signing key.
+
+1. Create the key once and keep a copy in a safe place. Without it no update
+   of an installed app is possible. `keytool` asks for the passwords:
+
+   ```bash
+   keytool -genkeypair -v -keystore D:/keys/imedora.jks -alias imedora -keyalg RSA -keysize 4096 -validity 10000
+   ```
+2. Write `android/key.properties` (git-ignored, never share it):
+
+   ```properties
+   storeFile=D:/keys/imedora.jks
+   storePassword=...
+   keyAlias=imedora
+   keyPassword=...
+   ```
+3. Build as above, then check the signer: `apksigner verify --print-certs app-release.apk`.
+
+Without `key.properties` a release build is signed with the debug key: for
+trying only. There is no iOS project yet.
 
 ### Android build notes
 

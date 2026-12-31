@@ -215,7 +215,10 @@ class _QaDialogState extends State<_QaDialog> {
               ),
             ),
             if (_error != null)
-              Text(_error!, style: TextStyle(color: theme.colorScheme.error)),
+              Text(
+                context.l10n.msg(_error!),
+                style: TextStyle(color: theme.colorScheme.error),
+              ),
           ],
         ),
       ),
@@ -332,7 +335,10 @@ class _RiskDialogState extends State<_RiskDialog> {
               decoration: InputDecoration(labelText: context.l10n.notes),
             ),
             if (_error != null)
-              Text(_error!, style: TextStyle(color: theme.colorScheme.error)),
+              Text(
+                context.l10n.msg(_error!),
+                style: TextStyle(color: theme.colorScheme.error),
+              ),
           ],
         ),
       ),

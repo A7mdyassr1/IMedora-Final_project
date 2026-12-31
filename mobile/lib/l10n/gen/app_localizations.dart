@@ -1280,6 +1280,18 @@ abstract class AppLocalizations {
   /// **'Point the camera at the device QR code'**
   String get pointCamera;
 
+  /// No description provided for @cameraDenied.
+  ///
+  /// In en, this message translates to:
+  /// **'The camera is not allowed. Allow it in the phone settings, or type the code below.'**
+  String get cameraDenied;
+
+  /// No description provided for @cameraUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'The camera cannot be used. Type the code below.'**
+  String get cameraUnavailable;
+
   /// No description provided for @lookingUpDevice.
   ///
   /// In en, this message translates to:
@@ -2695,6 +2707,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Send'**
   String get send;
+
+  /// No description provided for @aiSafetyNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'Informational only. I can\'t replace biomedical engineers or technicians. In an emergency, follow your hospital\'s procedures.'**
+  String get aiSafetyNotice;
 
   /// No description provided for @aiDisclaimer.
   ///

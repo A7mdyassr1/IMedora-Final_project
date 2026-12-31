@@ -501,7 +501,7 @@ class _ReportProblemScreenState extends State<ReportProblemScreen> {
                             const SizedBox(width: AppSpacing.sm),
                             Expanded(
                               child: Text(
-                                _error!,
+                                context.l10n.msg(_error!),
                                 style: TextStyle(
                                   color: scheme.onErrorContainer,
                                 ),
@@ -566,7 +566,9 @@ class _ReportProblemScreenState extends State<ReportProblemScreen> {
     return ListTile(
       leading: const Icon(Icons.search),
       title: Text(context.l10n.selectDevice),
-      subtitle: Text(_deviceLoadError ?? context.l10n.chooseDeviceHint),
+      subtitle: Text(_deviceLoadError == null
+          ? context.l10n.chooseDeviceHint
+          : context.l10n.msg(_deviceLoadError!)),
       trailing: const Icon(Icons.chevron_right),
       onTap: _pickDevice,
     );
@@ -933,7 +935,9 @@ class _UploadRow extends StatelessWidget {
       ),
       _UploadState.failed => (
         Icon(Icons.error_outline, color: scheme.error),
-        upload.error ?? context.l10n.uploadFailed,
+        upload.error == null
+            ? context.l10n.uploadFailed
+            : context.l10n.msg(upload.error!),
       ),
     };
     return ListTile(

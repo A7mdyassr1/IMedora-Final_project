@@ -186,8 +186,7 @@ class _DisclaimerBanner extends StatelessWidget {
             const SizedBox(width: AppSpacing.md),
             Expanded(
               child: Text(
-                "Informational only. I can't replace biomedical engineers or "
-                "technicians. In an emergency, follow your hospital's procedures.",
+                context.l10n.aiSafetyNotice,
                 style: Theme.of(context).textTheme.bodySmall
                     ?.copyWith(color: scheme.onSecondaryContainer),
               ),

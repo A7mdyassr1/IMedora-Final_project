@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import '../../../core/constants/app_config.dart';
 import '../../../core/errors/failures.dart';
 import '../../../core/network/api_client.dart';
@@ -41,9 +43,19 @@ class ApiAuthRepository implements AuthRepository {
     }
   }
 
+  /// The server stops accepting this token (`POST /auth/logout`). Best
+  /// effort and in the background: signing out never waits for the network,
+  /// and the caller deletes the stored token either way.
   @override
   Future<void> logout() async {
-    // Tokens are not revoked on the server: the caller deletes the stored one.
+    final token = await _api.currentToken();
+    if (token == null) return;
+    unawaited(_api
+        .post('/auth/logout',
+            token: token,
+            signalSessionEnd: false,
+            timeout: AppConfig.sessionRestoreRequestTimeout)
+        .then<void>((_) {}, onError: (_) {}));
   }
 
   @override

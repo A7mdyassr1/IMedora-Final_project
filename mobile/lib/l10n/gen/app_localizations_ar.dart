@@ -644,6 +644,13 @@ class AppLocalizationsAr extends AppLocalizations {
   String get pointCamera => 'وجّه الكاميرا إلى رمز QR الخاص بالجهاز';
 
   @override
+  String get cameraDenied =>
+      'الكاميرا غير مسموح بها. اسمح بها من إعدادات الهاتف، أو اكتب الكود بالأسفل.';
+
+  @override
+  String get cameraUnavailable => 'تعذّر استخدام الكاميرا. اكتب الكود بالأسفل.';
+
+  @override
   String get lookingUpDevice => 'جارٍ البحث عن الجهاز...';
 
   @override
@@ -1473,6 +1480,10 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get send => 'إرسال';
+
+  @override
+  String get aiSafetyNotice =>
+      'للمعلومات فقط. لا أغني عن المهندسين الطبيين أو الفنيين. في حالات الطوارئ اتبع إجراءات المستشفى.';
 
   @override
   String get aiDisclaimer =>

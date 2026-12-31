@@ -647,6 +647,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get pointCamera => 'Point the camera at the device QR code';
 
   @override
+  String get cameraDenied =>
+      'The camera is not allowed. Allow it in the phone settings, or type the code below.';
+
+  @override
+  String get cameraUnavailable =>
+      'The camera cannot be used. Type the code below.';
+
+  @override
   String get lookingUpDevice => 'Looking up device...';
 
   @override
@@ -1482,6 +1490,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get send => 'Send';
+
+  @override
+  String get aiSafetyNotice =>
+      'Informational only. I can\'t replace biomedical engineers or technicians. In an emergency, follow your hospital\'s procedures.';
 
   @override
   String get aiDisclaimer =>

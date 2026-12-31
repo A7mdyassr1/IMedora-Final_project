@@ -162,17 +162,14 @@ class ProfileScreen extends StatelessWidget {
                           segments: [
                             ButtonSegment(
                               value: AppThemeMode.system,
-                              icon: Icon(Icons.brightness_auto_outlined),
                               label: Text(context.l10n.themeSystem),
                             ),
                             ButtonSegment(
                               value: AppThemeMode.light,
-                              icon: Icon(Icons.light_mode_outlined),
                               label: Text(context.l10n.themeLight),
                             ),
                             ButtonSegment(
                               value: AppThemeMode.dark,
-                              icon: Icon(Icons.dark_mode_outlined),
                               label: Text(context.l10n.themeDark),
                             ),
                           ],
@@ -195,7 +192,6 @@ class ProfileScreen extends StatelessWidget {
                           segments: [
                             ButtonSegment(
                               value: AppLanguage.system,
-                              icon: const Icon(Icons.phone_android_outlined),
                               label: Text(context.l10n.languageSystem),
                             ),
                             // Each language is written in itself.
@@ -394,7 +390,15 @@ class _AvatarState extends State<_Avatar> {
             child: IconButton.filledTonal(
               tooltip: context.l10n.changeProfilePicture,
               onPressed: _busy ? null : _change,
-              icon: const Icon(Icons.photo_camera_outlined, size: 18),
+              // A small mark that leaves the picture visible; the area that
+              // reacts to touch stays 48 dp.
+              style: IconButton.styleFrom(
+                fixedSize: const Size.square(28),
+                minimumSize: const Size.square(28),
+                padding: EdgeInsets.zero,
+                tapTargetSize: MaterialTapTargetSize.padded,
+              ),
+              icon: const Icon(Icons.photo_camera_outlined, size: 16),
             ),
           ),
         ],
