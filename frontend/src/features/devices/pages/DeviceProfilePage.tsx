@@ -22,6 +22,7 @@ import {
   BadgeCheck,
   Ticket as TicketIcon,
 } from 'lucide-react'
+import QrImage from '../components/QrImage'
 
 import { deviceService } from '../../../services/device.service'
 import { maintenanceService } from '../../../services/maintenance.service'
@@ -559,7 +560,7 @@ function DeviceProfilePage() {
           </div>
 
           <div className="flex flex-col items-center justify-center rounded-xl bg-slate-50 px-4 py-8">
-            <QrCode size={64} strokeWidth={1.2} className="text-slate-400" />
+            <QrImage value={device.qr_identifier} label={text('رمز QR للجهاز', 'QR code of the device')} />
             <p className="mt-4 text-xs text-slate-400">{text('معرّف QR', 'QR ID')}</p>
             <p dir="ltr" className="mt-1 font-mono text-sm font-bold text-slate-800">
               {device.qr_identifier}

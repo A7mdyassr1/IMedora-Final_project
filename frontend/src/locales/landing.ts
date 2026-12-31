@@ -15,6 +15,7 @@ const ar = {
     openMenu: "فتح القائمة",
   },
   hero: {
+    imageAlt: "أجهزة طبية متصلة بنظام IMedora",
     eyebrow: "من أول يوم للجهاز… لكل مرحلة في رحلته",
     intro: "من لحظة دخول الجهاز للمستشفى، مرورًا بالتشغيل والصيانة والأعطال، لحد ما نحتاج نراجع تاريخه بالكامل… كل معلومة جزء من الصورة الكبيرة.",
     description: "هنا بييجي دور IMedora؛ نظام بيربط بيانات الأجهزة بسجلات الصيانة والتذاكر الفنية وقطع الغيار والجودة والمخاطر، علشان كل التفاصيل تبقى واضحة ومترابطة في مكان واحد.",
@@ -42,6 +43,7 @@ const ar = {
     note: "كل جهاز له رحلة. خلّي تفاصيلها مترابطة.",
     title: "الجهاز الطبي مش مجرد رقم في سجل.",
     titleAccent: "دي رحلة لازم تفاصيلها تفضل مترابطة.",
+    imageAlt: "جهاز طبي مرتبط بسجلات هويته وصيانته وفحوصاته",
   },
   features: {
     items: {
@@ -163,6 +165,7 @@ const ar = {
     failed: "تعذر إتمام الطلب ولم يتم إرسال رسالتك. ما كتبته ما زال موجودًا، حاول مرة أخرى.",
   },
   footer: {
+    tagline: "حيث تلتقي التكنولوجيا بالرعاية الصحية",
     intro: "إدارة أكثر تنظيمًا للأجهزة الطبية، والصيانة، والجودة داخل مؤسستك.",
     explore: "استكشف النظام",
     home: "الرئيسية",
@@ -192,6 +195,7 @@ const en: LandingText = {
     openMenu: "Open menu",
   },
   hero: {
+    imageAlt: "IMedora - Connected Medical Equipment",
     eyebrow: "From day one… through every stage of a device's journey",
     intro: "From the moment a device enters the hospital, through operation, maintenance, and breakdowns, to reviewing its complete history… every detail is part of the bigger picture.",
     description: "That's where IMedora comes in. It connects device data with maintenance records, technical tickets, spare parts, quality, and risk assessments, bringing every detail together in one organized place.",
@@ -219,6 +223,7 @@ const en: LandingText = {
     note: "Every device has a journey. Keep its details connected.",
     title: "A medical device is more than a record number.",
     titleAccent: "It's a journey that deserves connected details.",
+    imageAlt: "A medical device connected to its identity, maintenance and inspection records",
   },
   features: {
     items: {
@@ -340,6 +345,7 @@ const en: LandingText = {
     failed: "The request could not be completed and your message was not sent. Your text is still here, so you can try again.",
   },
   footer: {
+    tagline: "Where Technology Meets Healthcare",
     intro: "A more organized approach to medical equipment, maintenance, and quality management within your organization.",
     explore: "Explore",
     home: "Home",

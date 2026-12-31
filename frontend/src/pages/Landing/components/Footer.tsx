@@ -30,7 +30,7 @@ export default function Footer({ language }: { language: Language }) {
             <p>{t.intro}</p>
 
             <span className="im-footer-tagline">
-              Where Technology Meets Healthcare
+              {t.tagline}
             </span>
           </div>
 

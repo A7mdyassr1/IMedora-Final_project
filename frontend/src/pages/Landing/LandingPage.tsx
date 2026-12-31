@@ -44,6 +44,24 @@ export default function LandingPage() {
     return () => window.scrollTo({ top: 0, behavior: "instant" });
   }, []);
 
+  useEffect(() => {
+    // The highlighted link follows the page: the last section whose top has passed the upper third of the window.
+    const update = () => {
+      const passed = ["about", "features", "faq", "contact"].filter((id) => {
+        const section = document.getElementById(id);
+        return section && section.getBoundingClientRect().top <= window.innerHeight / 3;
+      });
+      setActiveLink(`#${passed.at(-1) ?? "home"}`);
+    };
+    update();
+    window.addEventListener("scroll", update, { passive: true });
+    window.addEventListener("resize", update);
+    return () => {
+      window.removeEventListener("scroll", update);
+      window.removeEventListener("resize", update);
+    };
+  }, []);
+
   const navItems = [
     { label: t.nav.home, href: "#home" },
     { label: t.nav.about, href: "#about" },
@@ -53,10 +71,7 @@ export default function LandingPage() {
     { label: t.nav.contact, href: "#contact" },
   ];
 
-  const navigate = (href: string) => {
-    setActiveLink(href);
-    setMenuOpen(false);
-  };
+  const closeMenu = () => setMenuOpen(false);
 
   return (
     // The original line weight of the icons, not the application's.
@@ -72,7 +87,7 @@ export default function LandingPage() {
           <a
             className="brand"
             href="#home"
-            onClick={() => navigate("#home")}
+            onClick={closeMenu}
             aria-label="IMedora"
           >
             <img className="brand-logo" src={logo} alt="IMedora" />
@@ -89,7 +104,7 @@ export default function LandingPage() {
                 className={`nav-link ${
                   activeLink === item.href ? "nav-link-active" : ""
                 }`}
-                onClick={() => navigate(item.href)}
+                onClick={closeMenu}
               >
                 {item.label}
               </a>
@@ -154,7 +169,7 @@ export default function LandingPage() {
           <div className="hero-3d-scene">
             <img
               src={heroImage}
-              alt="IMedora - Connected Medical Equipment"
+              alt={t.hero.imageAlt}
               className="hero-image"
             />
             <div className="hero-floating-ui" />
